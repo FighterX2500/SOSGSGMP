@@ -20,6 +20,7 @@ import snake2d.util.misc.ACTION;
 import snake2d.util.sprite.SPRITE;
 import sosgsgmp.campaign.DataLayout;
 import sosgsgmp.game.DataFolders;
+import sosgsgmp.game.LauncherSettings;
 import sosgsgmp.lobby.Builds;
 import sosgsgmp.lobby.LobbyPrefs;
 import sosgsgmp.net.SteamNode;
@@ -55,6 +56,7 @@ final class MpMenu {
 	 */
 	static CLICKABLE button(Menu menu) {
 		moveOldData();
+		LauncherSettings.restore(); // back from a multiplayer game, or never in one: single player keeps the launcher's settings
 		CLICKABLE b = GUI.getNavButt("multiplayer");
 		MpInviteWatch invites = new MpInviteWatch();
 		MpMenu[] mp = new MpMenu[1];
@@ -114,6 +116,7 @@ final class MpMenu {
 	private MpMenu(Menu menu, MpInviteWatch invites) {
 		this.menu = menu;
 		this.invites = invites;
+		LauncherSettings.multiplayer(); // every multiplayer game is built after this, a restart's too
 		DataLayout layout = DataFolders.layout();
 		prefsFile = layout.lobbyPrefs();
 		prefs = loadPrefs(layout.lobbyPrefsToRead()); // an older version's file until it moves; saved to the new one (SOS-155)
