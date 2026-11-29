@@ -418,4 +418,35 @@ public interface SetupSession {
     default String takeJoinPicked() {
         return null;
     }
+
+    // ------------------------------------------------------------------ co-op: joining the running game (spec §5 Co-op)
+
+    /**
+     * Host, co-op, once {@link #answerJoin} let the asking PC in: it joins the running game at {@code hold}, a step no
+     * PC can have passed. It gets a PC number no player of this game had; every other PC holds at {@code hold}, and the
+     * newcomer gets what its engine session needs: the AI log's {@code startId}, the load {@code seed} and every player's
+     * PC number. At {@code hold} the host's {@link #resync} reaches every PC, the newcomer too, and every PC loads it.
+     * Returns the newcomer's PC number.
+     */
+    default int coopJoinAt(long hold, long startId, int seed) {
+        throw new UnsupportedOperationException("SOSGSGMP: only the host lets a player into a running co-op game");
+    }
+
+    /** A joined PC in a running co-op game: the step the host holds every PC at for a player who joins; -1 when none. */
+    default long coopJoinHold() {
+        return -1;
+    }
+
+    /** A PC that joins a running co-op game: what the host sent its engine session; null otherwise, or before it came. */
+    default Message.CoopEnter coopEnter() {
+        return null;
+    }
+
+    /**
+     * Host, co-op, at a desync that PC {@code pc}'s game differs in: counts it, and once that PC has desynced
+     * {@link CoopDrops#DESYNCS} times, drops it, so the others are resynced without it. Returns whether it was dropped.
+     */
+    default boolean dropIfDesyncing(int pc) {
+        return false;
+    }
 }

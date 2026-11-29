@@ -693,6 +693,165 @@ class LoopbackSetupTest {
         assertEquals(c, bob.campaign());
     }
 
+    /** Ann, Bob and Cid play a co-op game from a save (spec §5 Co-op) with these engines. */
+    private void coopPlaying(EnginePort hp, EnginePort bp, EnginePort cp) throws Exception {
+        byte[] save = gameSave();
+        startFromSave(new CoopSave(save, null), "Jamtopia");
+        for (SetupSession s : List.of(host, bob, cid))
+            world(s);
+        for (SetupSession s : List.of(host, bob, cid))
+            s.worldLoaded(77);
+        until("every PC loaded, on the host", () -> host.factions().progress(2) == Progress.LANDING);
+        host.resync(new WorldResync(0, new byte[] {4, 2}, save));
+        assertNotNull(host.takeResync());
+        until("the host's game at Bob", () -> bob.takeResync() != null);
+        until("the host's game at Cid", () -> cid.takeResync() != null);
+        for (SetupSession s : List.of(host, bob, cid))
+            s.startSpot();
+        until("started everywhere", () -> host.factions().started() && bob.factions().started() && cid.factions().started());
+        host.play(hp);
+        bob.play(bp);
+        cid.play(cp);
+    }
+
+    /**
+     * Spec §5 Co-op: a joining player who leaves goes off every roster, every PC's chat says so, and nobody holds: the
+     * city plays on.
+     */
+    @Test
+    void aCoopPlayerWhoLeavesGoesOffEveryRosterAndNobodyHolds() throws Exception {
+        coopPlaying(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        cid.leave();
+        playUntil("Cid off every roster, and Bob told", () -> names(host.players()).equals(List.of("Ann", "Bob"))
+                && names(bob.players()).equals(List.of("Ann", "Bob")) && said(bob, "Cid left the game. The city plays on."));
+        assertTrue(said(host, "Cid left the game. The city plays on."));
+        assertFalse(host.departures().waiting() || bob.departures().waiting(), "nobody holds");
+        assertFalse(host.closed() || bob.closed());
+    }
+
+    /**
+     * Spec §5 Co-op: a joining PC silent for {@link Departures#LOST_MS} is dropped instead of holding every PC; the city
+     * plays on, and the PC is told once it is heard again, so it can join again.
+     */
+    @Test
+    void aSilentCoopPlayerIsDroppedAndToldSoWhileTheCityPlaysOn() throws Exception {
+        System.setProperty(NetConditions.PROPERTY, "delay=0");
+        coopPlaying(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        cid.testNetwork().outage(12);
+        cid.testNetwork().cutAll();
+        playUntil("Cid dropped on the host and Bob", 10_000, () -> names(host.players()).equals(List.of("Ann", "Bob"))
+                && names(bob.players()).equals(List.of("Ann", "Bob")));
+        assertFalse(host.departures().waiting() || bob.departures().waiting(), "nobody holds");
+        assertTrue(said(bob, "Cid lost the connection, so their PC was dropped. The city plays on; Cid can join again."));
+        playUntil("Cid told it was dropped", 15_000, () -> cid.closed());
+        assertEquals(Refusal.DROPPED.text, cid.closedReason());
+        assertFalse(bob.closed() || host.closed());
+    }
+
+    /** Spec §5 Co-op: a PC that desyncs {@link CoopDrops#DESYNCS} times is dropped at the last, not resynced again. */
+    @Test
+    void aCoopPcThatKeepsDesyncingIsDropped() throws Exception {
+        coopPlaying(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        assertFalse(bob.dropIfDesyncing(2), "only the host drops");
+        for (int i = 1; i < CoopDrops.DESYNCS; i++)
+            assertFalse(host.dropIfDesyncing(2), "desync " + i + " is resynced");
+        assertTrue(host.dropIfDesyncing(2));
+        playUntil("Cid told it was dropped", () -> cid.closed() && names(bob.players()).equals(List.of("Ann", "Bob")));
+        assertEquals(Refusal.OUT_OF_SYNC.text, cid.closedReason());
+    }
+
+    /**
+     * Spec §5 Co-op: Cid leaves the running game and asks to join it again, while Eve is turned away. The host lets Cid
+     * in at a step every PC holds at; Cid's PC gets a number nobody had, the AI log's start and every player's PC; at the
+     * step the host's game reaches every PC, Cid's too, which loads it. Then Cid plays: its copy of the AI log starts
+     * with the log's first bytes and goes on from the join, none of the hashes made before it came reach it, its own
+     * reach every PC, and every PC's chat says it joined.
+     */
+    @Test
+    void aPlayerJoinsTheRunningCoopGameAtOneStepWithANewPcNumber() throws Exception {
+        EngineLinkTest.FakePort hp = new EngineLinkTest.FakePort();
+        EngineLinkTest.FakePort bp = new EngineLinkTest.FakePort();
+        coopPlaying(hp, bp, new EngineLinkTest.FakePort());
+        hp.make(StreamKind.AI_LOG, (byte) 1, (byte) 2, (byte) 3); // the log's first bytes: its header
+        playUntil("the log's head at Bob", () -> bp.took(StreamKind.AI_LOG, 0).length == 3);
+        hp.make(StreamKind.AI_LOG, (byte) 4, (byte) 5);
+        cid.leave();
+        playUntil("Cid gone", () -> names(host.players()).equals(List.of("Ann", "Bob")) && bp.took(StreamKind.AI_LOG, 0).length == 5);
+        setups.remove(cid);
+
+        JoinedLobby jc = join(lobby, "Cid");
+        playUntil("Cid's ask at the host", () -> {
+            jc.update();
+            return "Cid".equals(host.joinAsk()) && jc.running();
+        });
+        assertTrue(jc.settings().coop(), "the Welcome says the game is co-op");
+        JoinedLobby je = join(lobby, "Eve");
+        playUntil("Eve turned away", () -> {
+            je.update();
+            return je.closedReason() != null;
+        });
+        assertTrue(je.closedReason().contains(Refusal.JOIN_BUSY.text), je.closedReason());
+        host.answerJoin(null);
+        assertEquals("Cid", host.joining());
+        playUntil("Cid let in", () -> {
+            jc.update();
+            return jc.state() == LobbyState.STARTED;
+        });
+        FakeWorld cidWorld2 = new FakeWorld();
+        SetupSession cid2 = jc.handOver(cidWorld2, cidWorld2);
+        setups.add(cid2);
+        assertTrue(cid2.coop() && cid2.candidate());
+        int cidId = jc.localPlayerId();
+
+        hp.step = 700;
+        assertEquals(3, host.coopJoinAt(760, 0xABCDEFL, 99), "a PC number nobody of this game had: Cid's old 2 stays unused");
+        playUntil("the hold at Bob, and Cid's entry", () -> bob.coopJoinHold() == 760 && cid2.coopEnter() != null);
+        assertEquals(0xABCDEFL, cid2.coopEnter().startId());
+        assertEquals(99, cid2.coopEnter().seed());
+        assertEquals(3, cid2.factions().slotOf(cidId));
+        assertEquals(1, cid2.factions().slotOf(idOf(bob, "Bob")));
+        assertEquals(3, bob.factions().slotOf(cidId), "every PC knows the newcomer's PC");
+        assertEquals(3, host.campaign().player("Cid".hashCode()).slot(), "the campaign has Cid back, as PC 3");
+        assertTrue(host.campaign().coop());
+        assertNotNull(cid2.campaign());
+        assertEquals(List.of("Ann", "Bob"), names(host.players()), "a player once the host's game goes out");
+        hp.make(StreamKind.AI_LOG, (byte) 6);
+        playUntil("the log before the join at Bob", () -> bp.took(StreamKind.AI_LOG, 0).length == 6);
+
+        byte[] save = gameSave();
+        host.resync(new WorldResync(760, new byte[] {9}, save));
+        assertNotNull(host.takeResync(), "the host loads it too");
+        playUntil("the host's game at Bob", () -> bob.takeResync() != null);
+        byte[][] got = new byte[1][];
+        playUntil("the host's game at Cid", () -> (got[0] = cid2.takeWorld()) != null);
+        assertArrayEquals(save, got[0], "Cid loads the save first");
+        WorldResync r = cid2.takeResync();
+        assertEquals(760, r.step(), "then takes the host's game at the join's step");
+        for (SetupSession s : List.of(host, bob, cid2))
+            assertEquals(List.of("Ann", "Bob", "Cid"), names(s.players()), "Cid in every roster");
+
+        hp.make(StreamKind.AI_LOG, (byte) 7, (byte) 8);
+        playUntil("the log after the join at Bob", () -> bp.took(StreamKind.AI_LOG, 0).length == 8);
+        cid2.startSpot();
+        assertTrue(cid2.factions().started(), "Cid plays at once");
+        EngineLinkTest.FakePort cp2 = new EngineLinkTest.FakePort();
+        cid2.play(cp2);
+        playUntil("Cid's log, and the join over on every PC", () -> cp2.took(StreamKind.AI_LOG, 0).length == 5
+                && host.joining() == null && said(bob, "Cid joined the game."));
+        assertArrayEquals(new byte[] {1, 2, 3, 7, 8}, cp2.took(StreamKind.AI_LOG, 0), "the log's head, then the log from the join on");
+        assertArrayEquals(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}, bp.took(StreamKind.AI_LOG, 0), "Bob's log, whole and once");
+        cp2.make(StreamKind.HASHES, (byte) 11);
+        playUntil("Cid's hashes at the host and Bob", () -> hp.took(StreamKind.HASHES, 3).length == 1 && bp.took(StreamKind.HASHES, 3).length == 1);
+        bp.make(StreamKind.HASHES, (byte) 12);
+        hp.make(StreamKind.HASHES, (byte) 13);
+        cp2.make(StreamKind.ORDERS, (byte) 14);
+        playUntil("Bob's hashes at the host, the host's at Bob, Cid's orders at the host", () -> hp.took(StreamKind.HASHES, 1).length == 1
+                && bp.took(StreamKind.HASHES, 0).length == 1 && hp.took(StreamKind.ORDERS, 3).length == 1);
+        assertEquals(0, cp2.took(StreamKind.HASHES, 1).length + cp2.took(StreamKind.HASHES, 0).length,
+                "no hashes that began before Cid came");
+        assertFalse(host.closed() || bob.closed() || cid2.closed());
+    }
+
     /** A save that loads into another world on a PC never starts, as a built world doesn't. */
     @Test
     void aCoopSaveLoadedDifferentlyNeverStarts() throws Exception {

@@ -139,6 +139,16 @@ public final class HostedSetup implements SetupSession {
     private boolean replaced;
     /** The host started the resume with its missing players frozen, not removed. */
     private final boolean freezeMissing;
+    /** Co-op (spec §5 Co-op): which joining PC is dropped, silent, stuck or desyncing, so the city plays on. */
+    private final CoopDrops coopDrops = new CoopDrops();
+    /**
+     * Co-op: the player let into the running game, from {@link #coopJoinAt} until their PC loaded the host's game; null
+     * otherwise. They are a player from the resync on, which every PC loads with them.
+     */
+    private Candidate coopEntering;
+    /** Co-op: the newcomer's PC number while {@link #coopEntering}, and whether the host's game went to them yet. */
+    private int coopEnteringPc = -1;
+    private boolean coopEnteringSent;
 
     /** Hot-join: a PC that said hello during play, its player id, name and key, and whether the host has answered. */
     private static final class Candidate {
@@ -255,6 +265,11 @@ public final class HostedSetup implements SetupSession {
                 }
                 case Node.Event.Received r -> received(r.peer(), r.message());
                 case Node.Event.Disconnected d -> {
+                    if (coopEnteringBefore(d.peer())) {
+                        notes.add(coopEntering.name + ", who was joining, disconnected: " + d.reason());
+                        coopAbandoned();
+                        continue;
+                    }
                     if (candidate != null && d.peer() == candidate.peer) {
                         notes.add(candidate.name + ", who was joining, disconnected: " + d.reason());
                         candidate = null;
@@ -480,6 +495,14 @@ public final class HostedSetup implements SetupSession {
             fromCandidate(m);
             return;
         }
+        if (coopEnteringBefore(peer)) { // co-op: let in, the host's game not yet sent: only its leaving counts
+            if (!(m instanceof Message.Chat)) {
+                notes.add(coopEntering.name + ", who was joining, sent " + m.getClass().getSimpleName() + ": the join ends");
+                node.disconnect(peer);
+                coopAbandoned();
+            }
+            return;
+        }
         Integer id = joined.get(peer);
         switch (m) {
             case Message.BuildReady b when id != null -> {
@@ -505,6 +528,8 @@ public final class HostedSetup implements SetupSession {
                 if (factions.onLoaded(id, l.transfer(), l.hash()))
                     progressChanged();
             }
+            case Message.StartSpot s when id != null && coopEntering != null && id == coopEntering.id && coopEnteringSent ->
+                coopEntered();
             case Message.StartSpot s when id != null && factions != null -> {
                 if (factions.onStartSpot(id, s.transfer())) {
                     progressChanged();
@@ -580,9 +605,9 @@ public final class HostedSetup implements SetupSession {
         }
         if (!link.in(s) || !EngineLink.relayed(s.kind()))
             return;
-        for (int other : joined.keySet())
-            if (other != peer)
-                node.send(other, s);
+        for (Map.Entry<Integer, Integer> other : joined.entrySet())
+            if (other.getKey() != peer && link.relays(s.pc(), factions.slotOf(other.getValue())))
+                node.send(other.getKey(), s);
     }
 
     /** A peer's view message: routed by the host; one that breaks the protocol is noted and dropped. */
@@ -660,14 +685,60 @@ public final class HostedSetup implements SetupSession {
      * off the roster, and the host's pace stops waiting for their PC ({@code MpPlay} paces by the players left).
      */
     private void coopGone(int id) {
-        notes.add(name(id) + " left the co-op game at step " + link.step());
-        chat.notice(name(id) + " left the game. The city plays on.");
+        coopGone(id, name(id) + " left the game. The city plays on.");
+    }
+
+    /**
+     * Co-op: player {@code id} is out of the running game, their PC gone or dropped; every PC's chat says {@code notice}.
+     * Their PC number is never given again in this game, so nothing of theirs still on its way can be taken for another's.
+     */
+    private void coopGone(int id, String notice) {
+        int pc = factions.slotOf(id);
+        notes.add(name(id) + " (PC " + pc + ") is out of the co-op game at step " + link.step());
         players.removeIf(p -> p.id() == id);
         cursors.removePlayer(id);
+        link.gone(pc);
+        coopDrops.gone(pc);
+        if (coopEntering != null && coopEntering.id == id) {
+            coopEntering = null; // the join ends with them: the others loaded the host's game, and play on
+            coopEnteringPc = -1;
+        }
         sendAll(new Message.Roster(players));
+        notice(notice);
         if (saveRound != null && saveRound.report(id, 0, "left the game"))
             saveDoneWhenComplete();
         changes++;
+    }
+
+    /** A line in every PC's chat, this one's too. */
+    private void notice(String text) {
+        chat.notice(text);
+        sendAll(new Message.Notice(text));
+    }
+
+    /**
+     * Host, co-op: drops player {@code id}'s PC from the running game, telling it {@code why}; the city plays on without
+     * it, and the player can join again.
+     */
+    private void coopDrop(int peer, int id, Refusal why, String notice) {
+        notes.add(name(id) + " is dropped: " + why);
+        refuse(peer, why);
+        joined.remove(peer);
+        coopGone(id, notice);
+    }
+
+    @Override
+    public boolean dropIfDesyncing(int pc) {
+        if (!coop || link == null || !coopDrops.desynced(pc))
+            return false;
+        for (Map.Entry<Integer, Integer> p : new ArrayList<>(joined.entrySet()))
+            if (factions.slotOf(p.getValue()) == pc) {
+                String name = name(p.getValue());
+                coopDrop(p.getKey(), p.getValue(), Refusal.OUT_OF_SYNC, name + "'s game kept getting out of step, so it was"
+                        + " dropped. The city plays on; " + name + " can join again.");
+                return true;
+            }
+        return false;
     }
 
     /**
@@ -692,6 +763,10 @@ public final class HostedSetup implements SetupSession {
     private void checkSilence() {
         if (link == null || closed || departures.choice() != null)
             return;
+        if (coop) {
+            coopCheck();
+            return;
+        }
         for (Map.Entry<Integer, Integer> p : joined.entrySet()) {
             int id = p.getValue();
             long silent = node.silentMs(p.getKey());
@@ -709,6 +784,25 @@ public final class HostedSetup implements SetupSession {
                 sendAll(new Message.PlayerLost(id, hold, silent));
                 changes++;
             }
+        }
+    }
+
+    /**
+     * Co-op (spec §5 Co-op), in play: a PC silent for {@link Departures#LOST_MS}, or standing still while the host runs
+     * ahead of it ({@link CoopDrops}), is dropped, and the city plays on; nobody holds for it, and it can join again.
+     */
+    private void coopCheck() {
+        long now = nowMs();
+        for (Map.Entry<Integer, Integer> p : new ArrayList<>(joined.entrySet())) {
+            int id = p.getValue();
+            int pc = factions.slotOf(id);
+            CoopDrops.Why why = coopDrops.check(pc, link.step(), link.peerStep(pc), node.silentMs(p.getKey()), now);
+            if (why == null)
+                continue;
+            String name = name(id);
+            coopDrop(p.getKey(), id, Refusal.DROPPED, why == CoopDrops.Why.SILENT
+                    ? name + " lost the connection, so their PC was dropped. The city plays on; " + name + " can join again."
+                    : name + "'s game stopped keeping up, so their PC was dropped. The city plays on; " + name + " can join again.");
         }
     }
 
@@ -909,7 +1003,7 @@ public final class HostedSetup implements SetupSession {
      * once the campaign lists {@link LobbySettings#MAX_PLAYERS} players, the removed ones included.
      */
     private void hello(int peer, Message.Hello h) {
-        if (link == null || restartInfo != null && !beforeRestarted.isEmpty() || coop) { // no hot-join into a shared city yet
+        if (link == null || restartInfo != null && !beforeRestarted.isEmpty()) {
             refuseHello(peer, h, Refusal.STARTED);
             return;
         }
@@ -918,6 +1012,10 @@ public final class HostedSetup implements SetupSession {
             notes.add(h.name() + " (peer " + peer + ") may not join: " + refusal);
             node.send(peer, new Message.Refused(refusal, builds.files().differences(h.builds().files())));
             node.disconnect(peer);
+            return;
+        }
+        if (coop) {
+            coopHello(peer, h, refusal);
             return;
         }
         Campaign.Player known = campaign == null ? null : campaign.player(h.playerKey());
@@ -945,6 +1043,93 @@ public final class HostedSetup implements SetupSession {
                 .withTitles(titles))); // a newcomer picks titles as the campaign's setting says (spec §5 Titles)
         node.send(peer, new Message.Running(known != null));
         notes.add(h.name() + (known == null ? " asks to join the running game" : " asks to come back from a freeze, slot " + known.slot()));
+    }
+
+    /**
+     * Co-op (spec §5 Co-op): anyone may ask to join the running game, a player who left or was dropped as well as a new
+     * one, while nobody else is joining, there is room and a PC number is left. The host is asked.
+     */
+    private void coopHello(int peer, Message.Hello h, Refusal refusal) {
+        boolean known = campaign != null && campaign.player(h.playerKey()) != null;
+        if (refusal == null && present(h.playerKey()))
+            refusal = Refusal.ALREADY_JOINED;
+        if (refusal == null && (players.size() >= LobbySettings.MAX_PLAYERS || !factions.coopRoom()
+                || !known && campaign != null && campaign.players().size() >= LobbySettings.MAX_PLAYERS))
+            refusal = Refusal.GAME_FULL;
+        if (refusal == null && (candidate != null || coopEntering != null))
+            refusal = Refusal.JOIN_BUSY;
+        if (refusal != null) {
+            refuseHello(peer, h, refusal);
+            return;
+        }
+        candidate = new Candidate(peer, nextPlayerId(), h.name(), h.playerKey(), -1);
+        node.send(peer, new Message.Welcome(candidate.id, new LobbySettings(difficulty, LobbySettings.MAX_PLAYERS).withTitles(titles)
+                .withCoop(true)));
+        node.send(peer, new Message.Running(false));
+        notes.add(h.name() + (known ? " asks to join the running co-op game again" : " asks to join the running co-op game"));
+    }
+
+    @Override
+    public int coopJoinAt(long hold, long startId, int seed) {
+        if (!coop || link == null || candidate == null || !candidate.accepted || coopEntering != null)
+            throw new IllegalStateException("SOSGSGMP: a co-op join without a player let in, or during another");
+        int pc = factions.coopAdd(candidate.id);
+        if (pc < 0)
+            throw new IllegalStateException("SOSGSGMP: no PC number left for " + candidate.name);
+        coopEntering = candidate;
+        coopEnteringPc = pc;
+        coopEnteringSent = false;
+        candidate = null;
+        keys.put(coopEntering.id, coopEntering.key);
+        campaign = campaign.coopJoining(coopEntering.key, coopEntering.name, pc);
+        sendAll(new Message.CoopJoin(coopEntering.id, pc, hold));
+        List<FactionStep.PlayerSlot> slots = new ArrayList<>();
+        for (LobbyPlayer p : players)
+            slots.add(new FactionStep.PlayerSlot(p.id(), factions.slotOf(p.id())));
+        slots.add(new FactionStep.PlayerSlot(coopEntering.id, pc));
+        node.send(coopEntering.peer, new Message.CoopEnter(startId, seed, factions.transfer(), campaign, slots));
+        notes.add(coopEntering.name + " joins the running co-op game as PC " + pc + "; every PC holds at step " + hold);
+        changes++;
+        return pc;
+    }
+
+    /**
+     * Co-op: the host's game at the join's step goes to the newcomer too, who is a player from now: in the roster of
+     * every PC, its own copy of the AI log from this step ({@link EngineLink#late}), and the host's pace.
+     */
+    private void coopEnteringResync(long step) {
+        Candidate c = coopEntering;
+        joined.put(c.peer, c.id);
+        players.add(new LobbyPlayer(c.id, c.name, false));
+        link.late(coopEnteringPc, step);
+        coopDrops.playing(coopEnteringPc, nowMs());
+        coopEnteringSent = true;
+        sendAll(new Message.Roster(players)); // the newcomer's too: its load sets every player's PC
+    }
+
+    /** Co-op: whether {@code peer} is the newcomer's, let in, before the host's game went to it. */
+    private boolean coopEnteringBefore(int peer) {
+        return coopEntering != null && !coopEnteringSent && peer == coopEntering.peer;
+    }
+
+    /**
+     * Co-op: the newcomer left before the host's game went to it. The others still hold for the join's step and load
+     * the host's game there, which costs a moment and changes nothing; its PC number is never given again.
+     */
+    private void coopAbandoned() {
+        coopEntering = null;
+        coopEnteringPc = -1;
+        changes++;
+    }
+
+    /** Co-op: the newcomer's PC loaded the host's game and plays: the join is over. */
+    private void coopEntered() {
+        String name = coopEntering.name;
+        notes.add(name + " plays in the co-op game from step " + link.step());
+        coopEntering = null;
+        coopEnteringPc = -1;
+        notice(name + " joined the game.");
+        changes++;
     }
 
     /** Whether a player of this game with {@code key} is in it now. */
@@ -994,6 +1179,8 @@ public final class HostedSetup implements SetupSession {
 
     @Override
     public String joining() {
+        if (coopEntering != null)
+            return coopEntering.name;
         return candidate != null && candidate.accepted ? candidate.name : null;
     }
 
@@ -1141,6 +1328,9 @@ public final class HostedSetup implements SetupSession {
         int pc = factions.slotOf(localPlayerId());
         link = new EngineLink(true, pc, pc, port);
         views = new ViewRequests(true, pc, pc, this::sendToSlot, System::nanoTime);
+        if (coop)
+            for (int id : joined.values())
+                coopDrops.playing(factions.slotOf(id), nowMs());
     }
 
     @Override
@@ -1163,12 +1353,25 @@ public final class HostedSetup implements SetupSession {
         return views;
     }
 
+    /**
+     * Every PC there at the start gets the pieces of this PC's streams; a PC that joined the running game gets its own
+     * copy of the AI log instead, and none of the streams that began before it came (co-op, {@link EngineLink#late}).
+     */
     @Override
     public void exchange() {
         if (closed || replaced)
             return;
-        for (Message.Stream s : link.out())
-            sendAll(s);
+        List<Message.Stream> pieces = link.out();
+        for (Map.Entry<Integer, Integer> p : joined.entrySet()) {
+            int pc = factions.slotOf(p.getValue());
+            if (!link.isLate(pc)) {
+                for (Message.Stream s : pieces)
+                    node.send(p.getKey(), s);
+                continue;
+            }
+            for (Message.Stream s : link.takeLate(pc))
+                node.send(p.getKey(), s);
+        }
     }
 
     @Override
@@ -1176,6 +1379,8 @@ public final class HostedSetup implements SetupSession {
         if (closed || link == null && !coopLanding())
             throw new IllegalStateException("SOSGSGMP: a resync outside the game");
         resyncTransfer++;
+        if (coopEntering != null && !coopEnteringSent) // co-op: the join's step; the newcomer loads it too
+            coopEnteringResync(r.step());
         List<byte[]> pieces = Pieces.split(r.pack());
         for (int i = 0; i < pieces.size(); i++)
             sendAll(new Message.Resync(resyncTransfer, r.step(), i, pieces.size(), pieces.get(i)));

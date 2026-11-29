@@ -97,6 +97,15 @@ public final class JoinedSetup implements SetupSession {
     private Message.Restart restartInfo;
     /** The host's Start froze a resume's missing players instead of removing them. */
     private final boolean freezeMissing;
+    /** Co-op (spec §5 Co-op), this PC joins the running game: what its engine session needs, once the host sent it; else null. */
+    private Message.CoopEnter coopEnter;
+    /**
+     * Co-op, this PC joins the running game: the host's game is all here. This PC reads nothing more until it plays, so
+     * no piece of the streams that follow arrives before its engine can take it.
+     */
+    private boolean coopEntered;
+    /** Co-op, in play: the step the host holds every PC at for a player who joins; -1 before the first. */
+    private long coopJoinHold = -1;
 
     /**
      * Takes over a started lobby's connection to the host, this PC's player id, the players, the chat and this PC's builds. A resume ({@code resume}
@@ -137,7 +146,7 @@ public final class JoinedSetup implements SetupSession {
             campaign = resume.campaign();
             factions = FactionStep.joiner(localId);
         }
-        if (fromSave)
+        if (fromSave || candidate && coop) // co-op, joining the running game too: the host's slots follow
             factions = FactionStep.coopJoiner(localId);
     }
 
@@ -305,6 +314,22 @@ public final class JoinedSetup implements SetupSession {
                     settleWorld = all;
             }
             case Message.JoinPicked p when candidate -> joinPicked = p.problem();
+            case Message.CoopEnter c when candidate && coop && coopEnter == null -> { // co-op: let into the running game
+                coopEnter = c;
+                campaign = c.campaign();
+                if (!factions.onSlotMap(c.transfer(), c.slots()))
+                    close("The host let you into its game without a PC number for you.");
+            }
+            case Message.CoopJoin j when link != null && coop -> { // co-op: a player joins; every PC holds for the host's game
+                if (j.playerId() == localPlayerId()) {
+                    close("The host said this PC joins the game it plays in.");
+                    return;
+                }
+                factions.coopAdded(j.playerId(), j.pc());
+                coopJoinHold = j.holdStep();
+                notes.add("player " + j.playerId() + " joins as PC " + j.pc() + "; holding at step " + j.holdStep());
+            }
+            case Message.Notice n -> chat.notice(n.text());
             case Message.Restart r -> restart(r);
             case Message.RejoinPart w -> { // the host's rejoin files, before its Restart (SOS-195)
                 byte[] all = rejoinParts.accept(1, w.index(), w.count(), w.bytes());
@@ -346,6 +371,11 @@ public final class JoinedSetup implements SetupSession {
                     resync = WorldResync.unpack(r.step(), all);
                 } catch (IllegalArgumentException e) {
                     close("The host sent a broken world resync: " + e.getMessage());
+                    return;
+                }
+                if (coopEnter != null && link == null) { // co-op, joining the running game: the save to load first
+                    save = resync.save();
+                    coopEntered = true;
                 }
             }
             case Message.ViewAsk v when views != null -> view(v);
@@ -477,7 +507,7 @@ public final class JoinedSetup implements SetupSession {
     }
 
     private boolean waitingToPlay() {
-        return factions != null && factions.started() && link == null;
+        return (coopEntered || factions != null && factions.started()) && link == null;
     }
 
     @Override
@@ -713,14 +743,28 @@ public final class JoinedSetup implements SetupSession {
     @Override
     public void worldLoaded(long hash) {
         factions.loaded(hash);
-        node.send(Node.HOST, new Message.Loaded(factions.transfer(), hash));
+        if (coopEnter == null) // joining the running co-op game, this PC loads the host's game next: the host waits for nothing
+            node.send(Node.HOST, new Message.Loaded(factions.transfer(), hash));
+        changes++;
+    }
+
+    /** Joining the running co-op game, this PC loaded the host's game: it plays at once, and the host hears it. */
+    @Override
+    public void startSpot() {
+        if (coopEnter != null)
+            factions.lateGo();
+        node.send(Node.HOST, new Message.StartSpot(factions.transfer()));
         changes++;
     }
 
     @Override
-    public void startSpot() {
-        node.send(Node.HOST, new Message.StartSpot(factions.transfer()));
-        changes++;
+    public Message.CoopEnter coopEnter() {
+        return coopEnter;
+    }
+
+    @Override
+    public long coopJoinHold() {
+        return coopJoinHold;
     }
 
     @Override
