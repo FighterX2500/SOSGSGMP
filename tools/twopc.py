@@ -718,17 +718,17 @@ def coop_actions(texts, data, sent):
 def coop_verdict(evs, from_save):
     """Spec 5 Co-op: the host sent its landing at step 0, both PCs loaded it before Go and started with people in the
     shared city, and every action ran on its PC; the hashes (checked by the caller) say both cities stayed one. From a
-    save (or a co-op campaign's resume): no landing went out, and both PCs started from the host's save."""
+    save (or a co-op campaign's resume): nobody landed; the host's game went out the same way once its save was loaded,
+    and both PCs started from it with the same people."""
     sent = [e for e in evs["host"] if e["event"] == "coopsent"]
     ready = {w: [e for e in evs[w] if e["event"] == "coopready"] for w in evs}
     log("co-op: landing sent %s; loaded %s" % (sent[:1], {w: r[:1] for w, r in ready.items()}))
-    landed = not sent if from_save else bool(sent) and sent[0]["step"] == 0
-    ok = landed and all(r and r[0]["step"] == 0 and r[0]["pop"] > 0 and r[0].get("fromSave", False) == from_save
-                        for r in ready.values())
+    ok = bool(sent) and sent[0]["step"] == 0 and all(r and r[0]["step"] == 0 and r[0]["pop"] > 0
+                                                     and r[0].get("fromSave", False) == from_save for r in ready.values())
     if from_save:
-        pops = {w: [r[0]["pop"] for r in [ready[w]] if r] for w in ready}
-        ok = ok and len({p[0] for p in pops.values() if p}) == 1
-        log("co-op from a save: the city's people as each PC loaded it: %s" % pops)
+        loaded = {w: r[0]["pop"] for w, r in ready.items() if r}
+        ok = ok and len(set(loaded.values())) == 1
+        log("co-op from a save: the city's people as each PC loaded it: %s" % loaded)
     pops = {w: [(e["step"], e["result"]) for e in evs[w] if e["event"] == "cmd" and e["action"] == "pop"] for w in evs}
     cmds = {w: [(e["action"], e["step"], e["result"]) for e in evs[w] if e["event"] == "cmd"] for w in evs}
     for w in evs:

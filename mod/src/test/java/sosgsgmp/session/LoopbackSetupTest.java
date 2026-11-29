@@ -630,7 +630,8 @@ class LoopbackSetupTest {
     /**
      * Spec §5 Co-op from a save: no map, no picks, no build and no landing. Every PC gets the host's save whole at the
      * start; every player has a slot, only their PC's number, and plays slot 0; the campaign is a new co-op one named
-     * after the save. Once every PC loaded it and its landing view closed, the game starts, and plays.
+     * after the save. Once every PC loaded it, the host's game at step 0 reaches every PC as the co-op resync, as a
+     * landing's does, and the game starts once every PC loaded that, and plays.
      */
     @Test
     void aCoopLobbyFromASaveSendsItToEveryPcAndStartsWithNoPicksOrLanding() throws Exception {
@@ -660,13 +661,22 @@ class LoopbackSetupTest {
         for (SetupSession s : List.of(host, bob, cid))
             s.worldLoaded(77);
         until("every PC loaded, on Bob's PC", () -> bob.factions().progress(2) == Progress.LANDING);
+        host.resync(new WorldResync(0, new byte[] {4, 2}, save));
+        assertNotNull(host.takeResync(), "the host loads its own game too");
+        WorldResync[] got = new WorldResync[2];
+        until("the host's game at both joiners", () -> {
+            if (got[0] == null)
+                got[0] = bob.takeResync();
+            if (got[1] == null)
+                got[1] = cid.takeResync();
+            return got[0] != null && got[1] != null;
+        });
         host.startSpot();
         bob.startSpot();
         until("a few more rounds", () -> true);
-        assertFalse(host.factions().started(), "Cid's landing view hasn't closed");
+        assertFalse(host.factions().started(), "Cid hasn't loaded the host's game");
         cid.startSpot();
         until("started everywhere", () -> host.factions().started() && bob.factions().started() && cid.factions().started());
-        assertNull(host.takeResync(), "no landing to resync");
 
         EngineLinkTest.FakePort hp = new EngineLinkTest.FakePort();
         EngineLinkTest.FakePort bp = new EngineLinkTest.FakePort();
