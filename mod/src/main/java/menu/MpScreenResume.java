@@ -168,7 +168,9 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 					.add(", ").add(WHEN.format(Instant.ofEpochMilli(r.time()))).add(": ");
 			for (int p = 0; p < r.campaign().players().size(); p++)
 				line.add(p == 0 ? "" : ", ").add(r.campaign().players().get(p).name());
-			if (!present.get(i))
+			if (r.campaign().coop())
+				line.add("  (co-op: can't be resumed yet)");
+			else if (!present.get(i))
 				line.add("  (its game save is gone)");
 			line.color(present.get(i) ? COLOR.WHITE100 : COLORS.inactive);
 			line.setMaxWidth(ROW_WIDTH - 24).setMultipleLines(false); // one line, cropped before the list's slider
@@ -189,6 +191,10 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 			return false;
 		CampaignRecord r = records.get(selected);
 		Campaign c = r.campaign();
+		if (c.coop()) { // spec §5 Co-op: a shared city's resume needs every PC to load one save, not each its own
+			error.clear().add("This is a co-op campaign: resuming a co-op campaign isn't supported yet.");
+			return false;
+		}
 		if (c.player(mp.prefs.playerKey) == null) {
 			error.clear().add("This PC's player key isn't in the campaign any more (its lobby settings were reset), so it can't host it.");
 			return false;
