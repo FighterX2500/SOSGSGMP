@@ -84,6 +84,8 @@ import world.WORLD;
  * {@code living} (host, {@code 1}: the lobby's world is a living world, every joiner settling on the host's map: SOS-187),
  * {@code coop} (host, {@code 1}: the lobby is co-op, spec §5 Co-op: only the host picks and lands; a joiner skips the
  * factions and the landing, and loads the host's landing),
+ * {@code fromsave} (host: co-op from this game save, a file name in vanilla's saves folder, as Create Lobby's Co-op from
+ * a save hosts it: spec §5 Co-op; with {@code resume=1}, a co-op campaign save resumes that way too),
  * {@code titles} (host: {@code NONE}, {@code HOST} or {@code UNIQUE}, the lobby's titles setting, spec §5 Titles; a
  * player who picks titles picks the first 5 its profile unlocked, and every PC reports each human's titles at the load),
  * {@code dealcancel} (join: from this step, cancel every treaty with the host at once, once there is one: SOS-76),
@@ -130,6 +132,10 @@ public final class MpAutopilot {
 	private final boolean living;
 	/** Host: the lobby is co-op (spec §5 Co-op). */
 	private final boolean coop;
+	/** Host: the game save's file name co-op starts from (spec §5 Co-op); empty for none. */
+	private final String fromSave;
+	/** Host: the save a co-op lobby starts from, once its settings are made; null otherwise. */
+	private sosgsgmp.session.CoopSave coopSave;
 	/** Host: the lobby's titles setting (spec §5 Titles). */
 	private final TitlesMode titles;
 	/** Join: the step to set a 50% tariff on what the host sells this player at (SOS-77); -1 for none. */
@@ -272,6 +278,7 @@ public final class MpAutopilot {
 		war = Long.parseLong(m.getOrDefault("war", "-1"));
 		living = "1".equals(m.getOrDefault("living", "0"));
 		coop = "1".equals(m.getOrDefault("coop", "0"));
+		fromSave = m.getOrDefault("fromsave", "");
 		titles = TitlesMode.byName(m.getOrDefault("titles", "NONE"));
 		if (titles == null)
 			throw new IllegalArgumentException("SOSGSGMP: " + VARIABLE + " titles=" + m.get("titles") + "; NONE, HOST or UNIQUE");
@@ -450,8 +457,7 @@ public final class MpAutopilot {
 			return;
 		}
 		try {
-			LobbySession s = host
-					? new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, port)
+			LobbySession s = host ? hosted(new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, port))
 					: new JoinedLobby(address, port, name, mp.prefs.playerKey, mp.builds);
 			lobbyOpened = true;
 			mp.openLobby(s, null);
@@ -470,7 +476,7 @@ public final class MpAutopilot {
 			SteamNode node = SteamNode.host(SteamworksPort::lease, sosgsgmp.lobby.LobbySettings.MAX_PLAYERS); // as the screens (SOS-190)
 			hostSteam = node;
 			lobbyOpened = true;
-			mp.openLobby(new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, node), node);
+			mp.openLobby(hosted(new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, node)), node);
 			event("lobby", "\"role\":\"host\",\"net\":\"steam\"");
 			return;
 		}
@@ -532,8 +538,13 @@ public final class MpAutopilot {
 		event("lobby", "\"role\":\"host\"");
 	}
 
-	/** A new game's settings, or with {@code resume=1} the newest campaign save's, as Load Saved Lobby hosts it. */
+	/**
+	 * A new game's settings, or with {@code resume=1} the newest campaign save's, as Load Saved Lobby hosts it; with
+	 * {@code fromsave}, co-op from that game save, as Create Lobby's Co-op from a save hosts it (spec §5 Co-op).
+	 */
 	private LobbySettings hostSettings(MpMenu mp) {
+		if (!resume && !fromSave.isEmpty())
+			return coopFrom(mp);
 		if (!resume)
 			// as Create Lobby: the remembered mode, or the game's first when none is (a fresh profile)
 			return new LobbySettings(difficulty.isEmpty() ? mp.modes.keys[mp.modes.index(mp.prefs.difficulty)] : difficulty,
@@ -543,8 +554,43 @@ public final class MpAutopilot {
 			throw new IllegalStateException("SOSGSGMP: " + VARIABLE + " resume=1, but this data folder has no campaign save");
 		CampaignRecord r = all.get(0);
 		event("resume", "\"campaign\":\"" + Long.toHexString(r.campaign().id()) + "\",\"number\":" + r.number() + ",\"file\":\""
-				+ clean(r.file()) + "\"");
+				+ clean(r.file()) + "\",\"coop\":" + r.campaign().coop());
+		if (r.campaign().coop()) // spec §5 Co-op: a co-op campaign resumes from this PC's save, whoever joins
+			return coopSettings(() -> MpCoopSave.ofCampaign(mp, r));
 		return LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number()));
+	}
+
+	/** Co-op from the game save {@code fromsave} names, in vanilla's saves folder (spec §5 Co-op). */
+	private LobbySettings coopFrom(MpMenu mp) {
+		for (game.save.SaveFile f : game.save.SaveFile.list())
+			if (f.path.getFileName().toString().equals(fromSave)) {
+				event("fromsave", "\"file\":\"" + clean(fromSave) + "\",\"name\":\"" + clean(f.name) + "\",\"pop\":" + f.pop);
+				mp.prefs.maxPlayers = Math.max(players, 2);
+				return coopSettings(() -> MpCoopSave.ofGameSave(mp, f.path, f.name));
+			}
+		throw new IllegalStateException("SOSGSGMP: " + VARIABLE + " fromsave=" + fromSave + ", but vanilla's saves folder has no such save");
+	}
+
+	/** A co-op lobby's settings from a save, its save kept for {@link #hosted}. */
+	private LobbySettings coopSettings(CoopSource source) {
+		try {
+			MpCoopSave c = source.read();
+			coopSave = c.save();
+			return c.settings();
+		} catch (IOException e) {
+			throw new java.io.UncheckedIOException("SOSGSGMP: " + VARIABLE + ": can't read the save co-op starts from", e);
+		}
+	}
+
+	private interface CoopSource {
+		MpCoopSave read() throws IOException;
+	}
+
+	/** The host's new lobby, given the save a co-op lobby starts from when there is one. */
+	private HostedLobby hosted(HostedLobby lobby) {
+		if (coopSave != null)
+			lobby.startFrom(coopSave);
+		return lobby;
 	}
 
 	/** The lobby screen, every frame: the host starts once every player is in. */

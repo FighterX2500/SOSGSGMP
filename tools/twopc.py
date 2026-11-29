@@ -252,7 +252,11 @@ def main():
     ap.add_argument("--coop", action="store_true",
                     help="the host's lobby is co-op (spec 5 Co-op): only the host picks and lands, every PC loads the"
                          " host's landing as a resync at step 0, and every player plays that one city; during play each"
-                         " PC does a few city and world actions (recruit, a new army) through command.txt")
+                         " PC does a few city and world actions (recruit, a new army) through command.txt. With --resume:"
+                         " the newest campaign save is co-op, and resumes as co-op from the host's save")
+    ap.add_argument("--from-save", default="", metavar="SAVE",
+                    help="with --coop: the host's lobby is co-op from this game save (a copy goes into the host's data"
+                         " folder's saves; the file itself is only read): every PC loads it, nobody lands (spec 5 Co-op)")
     ap.add_argument("--titles", choices=["NONE", "HOST", "UNIQUE"], default="NONE",
                     help="the host's lobby's titles setting (spec 5 Titles); every PC reports each human's titles at the load")
     ap.add_argument("--mods-from", default="", metavar="SOSDET_DIR",
@@ -378,8 +382,10 @@ def main():
         fail("--on-missing freeze is for --resume or --campaign: a new game has nobody missing")
     if args.no_joiner and not args.resume:
         fail("--no-joiner is for --resume")
-    if args.coop and (args.living or args.resume or args.campaign or args.hot_join >= 0 or args.local_joiner):
-        fail("--coop is for a new two-player game: not with --living, --resume, --campaign, --hot-join or --local-joiner")
+    if args.coop and (args.living or args.campaign or args.hot_join >= 0 or args.local_joiner):
+        fail("--coop is for a two-player game: not with --living, --campaign, --hot-join or --local-joiner")
+    if args.from_save and (not args.coop or args.resume or not pathlib.Path(args.from_save).is_file()):
+        fail("--from-save is a game save file, with --coop and without --resume")
     if args.hot_join >= 0 and args.resume:
         fail("--hot-join is for a new game or --campaign, not --resume")
     seeds = campaign_files(args.campaign) if args.campaign else []
@@ -444,6 +450,10 @@ def main():
         if args.extra_mod:
             add_mod(local, pathlib.Path(args.extra_mod))
             add_mod(local2, pathlib.Path(args.extra_mod))
+        if args.from_save:
+            # a copy: the save itself is never moved or changed
+            shutil.copy2(args.from_save, local / "saves" / "saves" / pathlib.Path(args.from_save).name)
+            log("co-op from the save %s, copied into the host's data folder" % pathlib.Path(args.from_save).name)
         log("data folders ready; sending the joiner's to the second PC")
         rdir = None if args.here else send_remote(remote_data.parent)
     local4 = data_folder(INST / "4", window or (1024, 640)) if args.hot_join >= 0 else INST / "4" / "songsofsyx"
@@ -463,6 +473,7 @@ def main():
     host_capital = ",capital=" + args.host_capital if args.host_capital else ""
     host_capital += ",living=1" if args.living else ""
     host_capital += ",coop=1" if args.coop else ""
+    host_capital += ",fromsave=" + pathlib.Path(args.from_save).name if args.from_save else ""
     host_capital += ",titles=" + args.titles if args.titles != "NONE" else ""
     host_capital += ",guipreview=%d" % args.gui_preview if args.gui_preview >= 0 else ""
     join_capital = ",capital=" + args.join_capital if args.join_capital else ""
@@ -671,7 +682,7 @@ def main():
         ok = (ok and picked and picked[0]["number"] == want and picked[0]["saves"] == args.copies + 1
               and "resumetop" in shots and "resumeoldest" in shots)
     if args.coop:
-        ok = ok and coop_verdict(evs)
+        ok = ok and coop_verdict(evs, bool(args.from_save) or args.resume)
     if args.save >= 0:
         saved = {w: [e for e in evs[w] if e["event"] == "save" and e["status"].startswith("Campaign saved")] for w in evs}
         log("campaign saved on: %s" % ", ".join(w for w in saved if saved[w]))
@@ -704,13 +715,20 @@ def coop_actions(texts, data, sent):
         log("co-op: %s does '%s' (host at step %d)" % (who, action, at))
 
 
-def coop_verdict(evs):
+def coop_verdict(evs, from_save):
     """Spec 5 Co-op: the host sent its landing at step 0, both PCs loaded it before Go and started with people in the
-    shared city, and every action ran on its PC; the hashes (checked by the caller) say both cities stayed one."""
+    shared city, and every action ran on its PC; the hashes (checked by the caller) say both cities stayed one. From a
+    save (or a co-op campaign's resume): no landing went out, and both PCs started from the host's save."""
     sent = [e for e in evs["host"] if e["event"] == "coopsent"]
     ready = {w: [e for e in evs[w] if e["event"] == "coopready"] for w in evs}
     log("co-op: landing sent %s; loaded %s" % (sent[:1], {w: r[:1] for w, r in ready.items()}))
-    ok = bool(sent) and sent[0]["step"] == 0 and all(r and r[0]["step"] == 0 and r[0]["pop"] > 0 for r in ready.values())
+    landed = not sent if from_save else bool(sent) and sent[0]["step"] == 0
+    ok = landed and all(r and r[0]["step"] == 0 and r[0]["pop"] > 0 and r[0].get("fromSave", False) == from_save
+                        for r in ready.values())
+    if from_save:
+        pops = {w: [r[0]["pop"] for r in [ready[w]] if r] for w in ready}
+        ok = ok and len({p[0] for p in pops.values() if p}) == 1
+        log("co-op from a save: the city's people as each PC loaded it: %s" % pops)
     pops = {w: [(e["step"], e["result"]) for e in evs[w] if e["event"] == "cmd" and e["action"] == "pop"] for w in evs}
     cmds = {w: [(e["action"], e["step"], e["result"]) for e in evs[w] if e["event"] == "cmd"] for w in evs}
     for w in evs:
