@@ -7,7 +7,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
+
+import sosgsgmp.log.IncidentCopies;
 
 /**
  * Where this PC keeps the mod's files (SOS-155): everything under {@code songsofsyx\sosgsgmp}, with the layout of
@@ -16,9 +20,13 @@ import java.util.stream.Stream;
  * <pre>
  * sosgsgmp\layout.txt         the layout's version, written once everything old has moved
  * sosgsgmp\saves\             every multiplayer save, file names as before
- * sosgsgmp\campaigns\         the campaign records
- * sosgsgmp\logs\              playtest and Steam logs
- * sosgsgmp\reports\           the joining PCs' files on the host
+ * sosgsgmp\campaigns\         the campaign records, each with the recorder as it was at its save (.rec)
+ * sosgsgmp\logs\              lobby-only and Steam logs
+ * sosgsgmp\logs\crashes\      copies of the game's crash files
+ * sosgsgmp\logs\&lt;campaign&gt;\  a campaign's session logs and recorder copies; on the host also a folder per joining PC
+ *                            with all it sent but its saves
+ * sosgsgmp\reports\           the joining PCs' saves on the host, a folder per campaign and per PC
+ * sosgsgmp\recorder\          the recorder's live files, one per role and player
  * sosgsgmp\autopilot\         test tooling
  * sosgsgmp\engine\            the engine's working saves
  * sosgsgmp\lobby.properties   the lobby settings
@@ -26,8 +34,11 @@ import java.util.stream.Stream;
  */
 public final class DataLayout {
 
-    /** Raise when the layout changes; {@link #migrate} moves what an older one left. */
-    public static final int VERSION = 1;
+    /**
+     * Raise when the layout changes; {@link #migrate} moves what an older one left. 2: the reports keep saves only, the
+     * rest goes to the logs, the recorder's incident copies too.
+     */
+    public static final int VERSION = 2;
 
     private static final String LAYOUT = "layout.txt";
 
@@ -65,6 +76,22 @@ public final class DataLayout {
         return home.resolve("logs");
     }
 
+    /** A campaign's logs, named as the reports name its folder. */
+    public Path logs(long campaignId) {
+        return logs().resolve(folder(campaignId));
+    }
+
+    /** A campaign's folder name in the logs and the reports: its id in 16 hex digits. */
+    public static String folder(long campaignId) {
+        return String.format(Locale.ROOT, "%016x", campaignId);
+    }
+
+    /** The copies of the game's crash files. */
+    public Path crashes() {
+        return logs().resolve("crashes");
+    }
+
+    /** The joining PCs' saves on the host. */
     public Path reports() {
         return home.resolve("reports");
     }
@@ -73,7 +100,7 @@ public final class DataLayout {
         return home.resolve("autopilot");
     }
 
-    /** The recorder's files (SOS-248): this PC's current one per role and player, and the incidents' copies. */
+    /** The recorder's live files (SOS-248), one per role and player; its copies are in the logs and the campaigns. */
     public Path recorder() {
         return home.resolve("recorder");
     }
@@ -148,23 +175,30 @@ public final class DataLayout {
     }
 
     /**
-     * Moves an older version's files into this layout, once: the records, logs, reports, autopilot files, lobby
-     * settings, and each save a campaign record names (never a save by its name alone, which a vanilla save can share).
-     * Each move is a rename on the same drive. A file the new place already has stays where it is; the lookups read
-     * the new one. A file that can't move (locked) stays and is named in the result, and {@code layout.txt} waits for
-     * a later start that moves it; every lookup reads the old place meanwhile.
+     * Moves an older version's files into this layout, once. From before version 1: the records, logs, reports,
+     * autopilot files, lobby settings, and each save a campaign record names (never a save by its name alone, which a
+     * vanilla save can share). From before version 2: every file of the reports but the saves, to the same place in the
+     * logs, and the recorder's incident copies into the logs. Each move is a rename on the same drive. A file the new
+     * place already has stays where it is; the lookups read the new one. A file that can't move (locked) stays and is
+     * named in the result, and {@code layout.txt} waits for a later start that moves it; every lookup reads the old
+     * place meanwhile.
      */
     public Migration migrate() {
         Migration m = new Migration();
-        if (version() >= VERSION)
+        int at = version();
+        if (at >= VERSION)
             return m;
-        moveTree(oldCampaigns(), campaigns(), m);
-        moveTree(oldLogs(), logs(), m);
-        moveTree(oldReports(), reports(), m);
-        moveTree(oldAutopilot(), autopilot(), m);
-        moveFile(oldLobbyPrefs(), lobbyPrefs(), m);
-        for (CampaignRecord r : campaignStore().all())
-            moveFile(oldSaves.resolve(r.file()), saves().resolve(r.file()), m);
+        if (at < 1) {
+            moveTree(oldCampaigns(), campaigns(), m);
+            moveTree(oldLogs(), logs(), m);
+            moveTree(oldReports(), reports(), m);
+            moveTree(oldAutopilot(), autopilot(), m);
+            moveFile(oldLobbyPrefs(), lobbyPrefs(), m);
+            for (CampaignRecord r : campaignStore().all())
+                moveFile(oldSaves.resolve(r.file()), saves().resolve(r.file()), m);
+        }
+        moveFiles(reports(), logs(), f -> !isSave(f), m);
+        moveFiles(recorder(), logs(), f -> IncidentCopies.isCopy(f) && recorder().equals(f.getParent()), m);
         if (!m.left.isEmpty())
             return m;
         try {
@@ -203,6 +237,21 @@ public final class DataLayout {
                 m.notes.add(from + " moves file by file: " + e); // a locked file inside: what can move, moves
             }
         }
+        moveFiles(from, to, f -> true, m);
+    }
+
+    /** A joining PC's save, the one kind of file the reports keep. */
+    public static boolean isSave(Path file) {
+        return file.getFileName().toString().endsWith(".save");
+    }
+
+    /**
+     * The files in {@code from} that {@code which} takes, each to the same place under {@code to}; the folders left
+     * empty go, {@code from} too.
+     */
+    private static void moveFiles(Path from, Path to, Predicate<Path> which, Migration m) {
+        if (!Files.isDirectory(from))
+            return;
         List<Path> files = new ArrayList<>();
         List<Path> dirs = new ArrayList<>();
         try (Stream<Path> all = Files.walk(from)) {
@@ -213,7 +262,8 @@ public final class DataLayout {
             return;
         }
         for (Path f : files)
-            moveFile(f, to.resolve(from.relativize(f).toString()), m);
+            if (which.test(f))
+                moveFile(f, to.resolve(from.relativize(f).toString()), m);
         dirs.sort(Comparator.comparingInt(Path::getNameCount).reversed());
         for (Path d : dirs) {
             try (Stream<Path> inside = Files.list(d)) {

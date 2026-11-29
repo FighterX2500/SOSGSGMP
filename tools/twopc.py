@@ -214,6 +214,14 @@ def running(pid):
     return str(pid) in out
 
 
+def session_logs(home):
+    """This PC's playtest logs in a data folder's sosgsgmp folder `home`: the lobby-only ones in logs, and each
+    session's in its campaign's folder (logs/<campaign id>, layout 2); not the joining PCs' logs a host keeps a level
+    deeper. Sorted by name, so by time."""
+    logs = home / "logs"
+    return sorted(list(logs.glob("*.log")) + list(logs.glob("*/*.log")), key=lambda p: p.name)
+
+
 def events(text):
     out = []
     for line in text.splitlines():

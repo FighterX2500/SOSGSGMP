@@ -1,5 +1,7 @@
 package menu;
 
+import java.io.IOException;
+
 import init.settings.S;
 import snake2d.CORE;
 import sosdet.View;
@@ -12,6 +14,7 @@ import sosgsgmp.game.DataFolders;
 import sosgsgmp.game.EnginePlay;
 import sosgsgmp.game.WorldSetupAdapter;
 import sosgsgmp.lobby.LobbySettings;
+import sosgsgmp.log.Recorder;
 import sosgsgmp.session.Pauses;
 import sosgsgmp.session.SetupSession;
 import sosgsgmp.session.ViewRequests;
@@ -297,6 +300,7 @@ final class MpSaves {
 					for (CampaignRecord gone : store.rotate(order.campaign().id(), order.keep(), goodAuto))
 						game.deleteSave(gone.file());
 				log.line(String.format("save %d written at step %d: %s, world hash %016x", order.number(), engine.step(), file, hash));
+				recorderCopy(order);
 				if (rejoinOutNext) { // the host's rejoin files at the founding save's own step, as every PC's save (SOS-195)
 					rejoinOutNext = false;
 					rejoinFiles = game.rejoinOut();
@@ -312,6 +316,23 @@ final class MpSaves {
 		if (problem != null)
 			log.line("save " + order.number() + " not made here: " + problem);
 		setup.saved(order.number(), hash, problem);
+	}
+
+	/**
+	 * The recorder as it is at save {@code o} beside its record (SOS-248), the newest saves' copies kept
+	 * ({@link CampaignStore#KEEP_RECORDER_COPIES}). A copy that can't be made is logged; the save stands.
+	 */
+	private void recorderCopy(SaveOrder o) {
+		Recorder rec = log.recorder();
+		if (rec == null || rec.failure() != null || rec.closed())
+			return;
+		try {
+			rec.copy(store.recorderFile(o.campaign().id(), o.number()));
+			store.pruneRecorderCopies(o.campaign().id(), CampaignStore.KEEP_RECORDER_COPIES);
+		} catch (IOException | RuntimeException e) {
+			// the copy's own boundary: the save is made, and the log says why it has no copy
+			log.line("save " + o.number() + ": no recorder copy: " + e);
+		}
 	}
 
 	/** Hot-join (SOS-190): the last save done on every PC, its outcome ("" when every PC saved) and this PC's file. */

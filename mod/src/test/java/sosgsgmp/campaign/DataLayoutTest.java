@@ -79,7 +79,8 @@ public class DataLayoutTest {
         assertEquals(List.of(2, 1), layout.campaignStore().all().stream().map(CampaignRecord::number).toList());
         assertFalse(Files.exists(layout.oldCampaigns()), "the old folder went whole");
         assertEquals("log", read(layout.logs().resolve("20261106-host-Ann.log")));
-        assertEquals("report", read(layout.reports().resolve("f00dcafe12345678").resolve("1-Bob").resolve("a.log")));
+        assertEquals("report", read(layout.logs(0xf00dcafe12345678L).resolve("1-Bob").resolve("a.log")), "a log: in the logs since version 2");
+        assertFalse(Files.exists(layout.reports()), "nothing but logs in the old reports: none left");
         assertEquals("{}", read(layout.autopilot().resolve("events.jsonl")));
         assertEquals("key=abc", read(layout.lobbyPrefs()));
         assertEquals(layout.lobbyPrefs(), layout.lobbyPrefsToRead());
@@ -91,6 +92,44 @@ public class DataLayoutTest {
         assertEquals(0, again.moved());
         assertFalse(again.done());
         assertTrue(Files.exists(layout.oldLogs().resolve("later.log")));
+    }
+
+    @Test
+    void version1sReportsKeepTheirSavesAndTheRestMovesToTheLogs() throws IOException {
+        write(layout.home().resolve("layout.txt"), "version=1\n");
+        Path bob = layout.reports().resolve("0b3e0f31fb15e7b4").resolve("1-Bob");
+        write(bob.resolve("MP Ann's campaign-1a1-47002c.save"), "save");
+        write(bob.resolve("20261109-010127-join-Bob.log"), "log");
+        write(bob.resolve("b3e0f31fb15e7b4-1.txt"), "record");
+        write(bob.resolve("recorder.stream"), "stream");
+        write(bob.resolve("error11-09-2026-01-00-00-000.txt"), "crash");
+        write(layout.reports().resolve("sent.txt"), "error11-01-2026-01-00-00-000.txt\n");
+        write(layout.recorder().resolve("host-Ann.rec"), "live");
+        write(layout.recorder().resolve("20261124-210010-host-Ann-600-desync.rec"), "incident");
+        write(layout.logs().resolve("20261109-005746-host-Ann.log"), "own log");
+
+        DataLayout.Migration m = layout.migrate();
+        assertTrue(m.done(), String.valueOf(m.left()));
+        assertEquals(2, layout.version());
+        assertEquals("save", read(bob.resolve("MP Ann's campaign-1a1-47002c.save")), "the save stays in the reports");
+        try (var s = Files.list(bob)) {
+            assertEquals(1, s.count(), "and alone");
+        }
+        Path logs = layout.logs(0x0b3e0f31fb15e7b4L).resolve("1-Bob");
+        assertEquals(layout.logs().resolve("0b3e0f31fb15e7b4"), layout.logs(0x0b3e0f31fb15e7b4L), "the reports' folder name");
+        assertEquals("log", read(logs.resolve("20261109-010127-join-Bob.log")));
+        assertEquals("record", read(logs.resolve("b3e0f31fb15e7b4-1.txt")));
+        assertEquals("stream", read(logs.resolve("recorder.stream")));
+        assertEquals("crash", read(logs.resolve("error11-09-2026-01-00-00-000.txt")));
+        assertEquals("error11-01-2026-01-00-00-000.txt\n", read(layout.logs().resolve("sent.txt")));
+        assertEquals("live", read(layout.recorder().resolve("host-Ann.rec")), "the live file stays");
+        assertEquals("incident", read(layout.logs().resolve("20261124-210010-host-Ann-600-desync.rec")));
+        assertFalse(Files.exists(layout.recorder().resolve("20261124-210010-host-Ann-600-desync.rec")));
+        assertEquals("own log", read(layout.logs().resolve("20261109-005746-host-Ann.log")), "this PC's own logs stay");
+
+        write(bob.resolve("later.log"), "an older version ran again");
+        assertEquals(0, layout.migrate().moved(), "once");
+        assertTrue(Files.exists(bob.resolve("later.log")));
     }
 
     @Test

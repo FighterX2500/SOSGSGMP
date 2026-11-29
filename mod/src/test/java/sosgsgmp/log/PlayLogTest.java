@@ -3,6 +3,7 @@ package sosgsgmp.log;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -59,6 +60,37 @@ class PlayLogTest {
         log.line("lost");
         log.close();
         assertEquals(List.of("a file where the folder goes"), lines(notADir));
+    }
+
+    @Test
+    void aLogMovedIntoItsCampaignsFolderGoesOnWritingThere() throws IOException {
+        try (PlayLog log = PlayLog.open(dir.resolve("logs"), "join-Bo", CLOCK)) {
+            log.line("in the lobby");
+            Path campaign = dir.resolve("logs").resolve("84ed6e7b50de7fff");
+            log.moveTo(campaign);
+            assertEquals(campaign.resolve("20261025-210405-join-Bo.log"), log.file());
+            assertTrue(Files.notExists(dir.resolve("logs").resolve("20261025-210405-join-Bo.log")));
+            log.line("in the game");
+            log.moveTo(campaign); // a hot-join's restart: there already
+            log.line("after the restart");
+            assertEquals(List.of("21:04:05.678 in the lobby", "21:04:05.678 in the game", "21:04:05.678 after the restart"),
+                    lines(log.file()));
+            assertNull(log.failure());
+        }
+    }
+
+    @Test
+    void aLogThatCantMoveGoesOnWhereItWas() throws IOException {
+        Path blocked = Files.writeString(dir.resolve("a file, not a folder"), "x");
+        try (PlayLog log = PlayLog.open(dir.resolve("logs"), "join-Bo", CLOCK)) {
+            Path was = log.file();
+            log.line("before");
+            assertThrows(IOException.class, () -> log.moveTo(blocked));
+            assertEquals(was, log.file());
+            log.line("after");
+            assertEquals(List.of("21:04:05.678 before", "21:04:05.678 after"), lines(was));
+            assertNull(log.failure(), "a move that failed doesn't stop the log");
+        }
     }
 
     @Test

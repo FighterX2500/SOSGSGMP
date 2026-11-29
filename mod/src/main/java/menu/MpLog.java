@@ -28,6 +28,7 @@ import sosgsgmp.lobby.GameFiles;
 import sosgsgmp.lobby.LobbyPlayer;
 import sosgsgmp.log.PlayLog;
 import sosgsgmp.log.Recorder;
+import sosgsgmp.log.SessionCopy;
 import sosgsgmp.log.SessionLog;
 import sosgsgmp.log.SameLine;
 import sosgsgmp.net.Protocol;
@@ -57,7 +58,7 @@ final class MpLog {
 	private final EnginePlay engine;
 	private int changes = -1;
 	private String players = "";
-	private boolean go, closed, ended, failureReported;
+	private boolean go, closed, ended, failureReported, inCampaign;
 	private long statusAt;
 	private long frames, statusFrames;
 	/** The streams' compressed bytes at the last status line: the rate since (SOS-96). */
@@ -162,6 +163,7 @@ final class MpLog {
 				+ setup.localPlayerId() + ")\nnetwork: " + setup.network() + "\nmod " + jar(MpLog.class) + ", engine "
 				+ jar(OwnBattle.class) + ", protocol " + Protocol.VERSION);
 		l.files(setup.builds().files());
+		l.promiseCopy();
 		return l;
 	}
 
@@ -239,8 +241,7 @@ final class MpLog {
 			return; // the same incident, seen again: its copy is made
 		lastIncident = incident;
 		incidents++;
-		String name = log.file().getFileName().toString().replaceFirst("[.]log$", "") + "-" + incident + ".rec";
-		Path to = DataFolders.layout().recorder().resolve(name);
+		Path to = log.file().resolveSibling(logName() + "-" + incident + ".rec");
 		try {
 			recorder.copy(to);
 			incidentCopies.add(to);
@@ -304,6 +305,7 @@ final class MpLog {
 			line("session closed: " + setup.closedReason());
 		}
 		loading();
+		campaignFolder();
 		if (!setup.playing())
 			return;
 		if (!engine.active()) {
@@ -597,11 +599,62 @@ final class MpLog {
 		ended = true;
 	}
 
-	/** The session's end on this PC: nothing more to log. */
+	/** The session's end on this PC: nothing more to log, and the recorder's copy beside the log, named after it. */
 	private void end() {
 		ended = true;
 		if (recorder != null)
 			recorder.text(Recorder.SESSION, -1, "end");
+		if (recorder != null && recorder.failure() == null && !recorder.closed()) {
+			Path to = log.file().resolveSibling(logName() + ".rec");
+			try {
+				recorder.copy(to);
+				SessionCopy.drop(recorder.file());
+				line("recorder: session copy " + to);
+			} catch (IOException | RuntimeException e) {
+				// a copy that can't be made: the log says why, and the session ends as it would
+				line("recorder: no session copy: " + e);
+			}
+		}
 		both.close();
+	}
+
+	/**
+	 * The recorder's session copy goes beside the log, made at {@link #end} or, when the process ends without it (Exit to
+	 * desktop, a closed window, a crash), at the next Host or Join ({@link SessionCopy}).
+	 */
+	private void promiseCopy() {
+		if (recorder == null || recorder.failure() != null)
+			return;
+		try {
+			SessionCopy.promise(recorder.file(), log.file().resolveSibling(logName() + ".rec"));
+		} catch (IOException e) {
+			line("recorder: no session copy if the game ends without its session's end: " + e);
+		}
+	}
+
+	/** The log's file name without {@code .log}: the recorder's copies are named after it. */
+	private String logName() {
+		return log.file().getFileName().toString().replaceFirst("[.]log$", "");
+	}
+
+	/**
+	 * Once the session knows its campaign (SOS-64; a joining PC of a new game at the host's first save order): the log
+	 * moves into the campaign's folder in the logs, where the recorder's copies then go too. A hot-join's restart finds
+	 * it there already.
+	 */
+	private void campaignFolder() {
+		if (inCampaign || setup.campaign() == null)
+			return;
+		inCampaign = true;
+		Path dir = DataFolders.layout().logs(setup.campaign().id());
+		if (dir.equals(log.file().getParent()) || log.failure() != null)
+			return;
+		try {
+			log.moveTo(dir);
+			line("log: moved into the campaign's folder " + dir);
+			promiseCopy();
+		} catch (IOException e) {
+			line("log: stays in " + log.file().getParent() + ", it can't move into " + dir + ": " + e);
+		}
 	}
 }

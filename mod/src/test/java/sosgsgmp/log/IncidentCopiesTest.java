@@ -34,4 +34,20 @@ class IncidentCopiesTest {
         }
         assertEquals(0, IncidentCopies.prune(dir.resolve("none"), 20));
     }
+
+    @Test
+    void theCopiesInTheCampaignsAndPlayersFoldersCountTogether() throws IOException {
+        Path campaign = Files.createDirectories(dir.resolve("84ed6e7b50de7fff"));
+        Path player = Files.createDirectories(campaign.resolve("1-Bo"));
+        Path oldest = Files.writeString(dir.resolve("20261101-100000-host-Ann-60-desync.rec"), "x");
+        Path session = Files.writeString(campaign.resolve("20261102-100000-host-Ann.rec"), "x");
+        Path joiners = Files.writeString(player.resolve("20261103-100000-join-Bo-600-error.rec"), "x");
+        Path stream = Files.writeString(player.resolve("recorder.stream"), "kept: no copy");
+        Files.setLastModifiedTime(oldest, FileTime.fromMillis(1_000));
+        Files.setLastModifiedTime(session, FileTime.fromMillis(2_000));
+        Files.setLastModifiedTime(joiners, FileTime.fromMillis(3_000));
+        assertEquals(1, IncidentCopies.prune(dir, 2));
+        assertFalse(Files.exists(oldest));
+        assertTrue(Files.exists(session) && Files.exists(joiners) && Files.exists(stream));
+    }
 }

@@ -28,8 +28,12 @@ class ReportsTest {
 
     @TempDir
     Path joiner;
+    /** The host's logs folder for the joining PC: all it sends but its saves. */
     @TempDir
     Path host;
+    /** The host's reports folder for the joining PC: its saves only. */
+    @TempDir
+    Path hostSaves;
 
     /** Every piece the outbox gives over {@code seconds}, one frame each 1/60 s, into the store. */
     private static int run(ReportOutbox out, ReportStore store, long from, double seconds) {
@@ -51,26 +55,64 @@ class ReportsTest {
         Path saveFile = Files.write(joiner.resolve("MP campaign-1.save"), save);
         Path log = Files.writeString(joiner.resolve("20261103-join-Adam_Smith.log"), "first line\n", StandardCharsets.UTF_8);
         ReportOutbox out = new ReportOutbox();
-        ReportStore store = new ReportStore(host, "Adam Smith");
+        ReportStore store = new ReportStore(hostSaves, host, "Adam Smith");
         boolean[] done = new boolean[1];
         out.follow(log);
         out.add(saveFile, () -> done[0] = true);
 
         run(out, store, 0, 3);
-        assertTrue(Files.size(host.resolve(saveFile.getFileName())) <= 4 * ReportOutbox.BYTES_PER_SECOND, "the budget holds");
+        assertTrue(Files.size(hostSaves.resolve(saveFile.getFileName())) <= 4 * ReportOutbox.BYTES_PER_SECOND, "the budget holds");
         assertEquals("first line\n", Files.readString(host.resolve(log.getFileName())));
 
         Files.writeString(log, "second line\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
         run(out, store, 3 * SECOND, 10);
         assertTrue(done[0]);
-        assertArrayEquals(save, Files.readAllBytes(host.resolve(saveFile.getFileName())));
+        assertArrayEquals(save, Files.readAllBytes(hostSaves.resolve(saveFile.getFileName())));
         assertEquals("first line\nsecond line\n", Files.readString(host.resolve(log.getFileName())));
         assertEquals(0, out.waiting());
     }
 
     @Test
+    void theHostKeepsSavesInTheReportsAndEverythingElseInTheLogs() throws IOException {
+        Path save = Files.write(joiner.resolve("MP campaign-2.save"), new byte[] { 1, 2, 3 });
+        Path record = Files.writeString(joiner.resolve("84ed6e7b50de7fff-2.txt"), "format=3\n", StandardCharsets.UTF_8);
+        Path crash = Files.writeString(joiner.resolve("error11-29-2026-10-00-00-000.txt"), "crash", StandardCharsets.UTF_8);
+        Path log = Files.writeString(joiner.resolve("20261129-join-Bo.log"), "a line\n", StandardCharsets.UTF_8);
+        ReportOutbox out = new ReportOutbox();
+        out.follow(log);
+        for (Path f : new Path[] { save, record, crash })
+            out.add(f, () -> {
+            });
+        run(out, new ReportStore(hostSaves, host, "Bo"), 0, 3);
+
+        try (var s = Files.list(hostSaves)) {
+            assertEquals(java.util.List.of(save.getFileName()), s.map(Path::getFileName).toList(), "the reports hold the save alone");
+        }
+        assertArrayEquals(new byte[] { 1, 2, 3 }, Files.readAllBytes(hostSaves.resolve(save.getFileName())));
+        assertEquals("format=3\n", Files.readString(host.resolve(record.getFileName())));
+        assertEquals("crash", Files.readString(host.resolve(crash.getFileName())));
+        assertEquals("a line\n", Files.readString(host.resolve(log.getFileName())));
+        assertTrue(Files.notExists(host.resolve(save.getFileName())), "no save in the logs");
+    }
+
+    @Test
+    void aFollowedLogThatMovesGoesOnFromItsNewPlace() throws IOException {
+        Path[] at = { Files.writeString(joiner.resolve("20261129-join-Cy.log"), "before\n", StandardCharsets.UTF_8) };
+        ReportOutbox out = new ReportOutbox();
+        ReportStore store = new ReportStore(hostSaves, host, "Cy");
+        out.follow(() -> at[0]);
+        run(out, store, 0, 1);
+        Path moved = Files.createDirectories(joiner.resolve("84ed6e7b50de7fff")).resolve(at[0].getFileName());
+        Files.move(at[0], moved);
+        at[0] = moved;
+        Files.writeString(moved, "after\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+        run(out, store, SECOND, 10);
+        assertEquals("before\nafter\n", Files.readString(host.resolve(moved.getFileName())), "the same file at the host, whole");
+    }
+
+    @Test
     void aRepeatOrAGapChangesNothingAndNamesAreCleaned() throws IOException {
-        ReportStore store = new ReportStore(host, "Bob");
+        ReportStore store = new ReportStore(hostSaves, host, "Bob");
         assertNull(store.accept(new Message.Report("..\\..\\evil.log", -1, 0, new byte[] {1, 2})));
         Path written = host.resolve("_.._evil.log");
         assertArrayEquals(new byte[] {1, 2}, Files.readAllBytes(written));
@@ -86,7 +128,7 @@ class ReportsTest {
 
     @Test
     void theCapStopsTheRestOnce() {
-        ReportStore store = new ReportStore(host, "Cid");
+        ReportStore store = new ReportStore(hostSaves, host, "Cid");
         byte[] piece = new byte[48 * 1024];
         long offset = 0;
         String capLine = null;
@@ -110,7 +152,7 @@ class ReportsTest {
         byte[] save = new byte[100 * 1024];
         Path saveFile = Files.write(joiner.resolve("a.save"), save);
         ReportOutbox out = new ReportOutbox();
-        ReportStore store = new ReportStore(host, "Dee");
+        ReportStore store = new ReportStore(hostSaves, host, "Dee");
         out.stream(new RecorderStream(rec));
         out.add(saveFile, () -> {
         });
@@ -142,13 +184,13 @@ class ReportsTest {
         byte[] kept = Files.readAllBytes(host.resolve(RecorderStream.NAME));
         assertArrayEquals(ReportStore.STREAM_MAGIC, Arrays.copyOf(kept, ReportStore.STREAM_MAGIC.length));
         assertEquals(ReportStore.STREAM_MAGIC.length + 601 * Recorder.ENTRY, kept.length, "every frame's entry is at the host");
-        assertArrayEquals(save, Files.readAllBytes(host.resolve("a.save")), "the save came too, behind the stream");
+        assertArrayEquals(save, Files.readAllBytes(hostSaves.resolve("a.save")), "the save came too, behind the stream");
         rec.close();
     }
 
     @Test
     void theHostKeepsTheStreamAsARingOfTwoFilesOutsideTheCaps() throws IOException {
-        ReportStore store = new ReportStore(host, "Eve");
+        ReportStore store = new ReportStore(hostSaves, host, "Eve");
         byte[] piece = new byte[48 * 1024];
         long offset = 0;
         while (offset < 3 * ReportStore.STREAM_FILE) {
@@ -167,9 +209,9 @@ class ReportsTest {
     @Test
     void aNewSessionsStreamStartsItsOwnFile() throws IOException {
         byte[] first = { 1, 2, 3 }, second = { 7, 8 };
-        new ReportStore(host, "Fay").accept(new Message.Report(RecorderStream.NAME, -1, 0, first));
+        new ReportStore(hostSaves, host, "Fay").accept(new Message.Report(RecorderStream.NAME, -1, 0, first));
         // a resume or a hot-join's restart: a new store for the same folder, its joining PC's stream from offset 0 again
-        new ReportStore(host, "Fay").accept(new Message.Report(RecorderStream.NAME, -1, 0, second));
+        new ReportStore(hostSaves, host, "Fay").accept(new Message.Report(RecorderStream.NAME, -1, 0, second));
         byte[] now = Files.readAllBytes(host.resolve(RecorderStream.NAME));
         byte[] before = Files.readAllBytes(host.resolve(RecorderStream.NAME + ".1"));
         int m = ReportStore.STREAM_MAGIC.length;

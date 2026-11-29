@@ -1,7 +1,9 @@
 package menu;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 
 import snake2d.LOG;
 import sosgsgmp.game.DataFolders;
@@ -11,7 +13,9 @@ import sosgsgmp.lobby.LobbyState;
 import sosgsgmp.log.IncidentCopies;
 import sosgsgmp.log.PlayLog;
 import sosgsgmp.log.Recorder;
+import sosgsgmp.log.SessionCopy;
 import sosgsgmp.log.SessionLog;
+import sosgsgmp.report.CrashCopies;
 import sosgsgmp.session.LobbySession;
 import sosgsgmp.session.SetupSession;
 
@@ -50,16 +54,30 @@ final class MpLobbyLog {
 		log.line(MpLog.system(builds));
 		log.line("lobby: " + (session.isHost() ? "hosting" : "joining") + " as " + name + ", network: " + session.network());
 		try {
-			int gone = IncidentCopies.prune(DataFolders.layout().recorder(), IncidentCopies.KEEP);
+			int gone = IncidentCopies.prune(DataFolders.layout().logs(), IncidentCopies.KEEP);
 			if (gone > 0)
-				log.line("recorder: " + gone + " older incident copies deleted, the newest " + IncidentCopies.KEEP + " kept");
+				log.line("recorder: " + gone + " older copies deleted in the logs, the newest " + IncidentCopies.KEEP + " kept");
 		} catch (IOException e) {
-			log.line("recorder: the older incident copies can't be deleted: " + e);
+			log.line("recorder: the older copies in the logs can't be deleted: " + e);
+		}
+		try {
+			List<String> crashes = CrashCopies.copy(DataFolders.layout().gameLogs(), DataFolders.layout().crashes(), System.currentTimeMillis());
+			if (!crashes.isEmpty())
+				log.line("crash files copied to " + DataFolders.layout().crashes() + ": " + String.join(", ", crashes));
+		} catch (IOException e) {
+			log.line("crash files: not copied to " + DataFolders.layout().crashes() + ": " + e);
+		}
+		Path live = DataFolders.layout().recorder().resolve(role + PlayLog.fileName(name) + ".rec");
+		try {
+			Path copy = SessionCopy.keep(live); // the last session's, when its game ended before its session did
+			if (copy != null)
+				log.line("recorder: the last session's copy " + copy);
+		} catch (IOException e) {
+			log.line("recorder: the last session's copy can't be made: " + e);
 		}
 		Recorder recorder = null;
 		try {
-			recorder = Recorder.open(DataFolders.layout().recorder().resolve(role + PlayLog.fileName(name) + ".rec"), session.isHost(), name,
-					System.currentTimeMillis());
+			recorder = Recorder.open(live, session.isHost(), name, System.currentTimeMillis());
 			log.line("recorder: " + recorder.file());
 		} catch (IOException e) {
 			log.line("recorder: off, its file can't be made: " + e);
