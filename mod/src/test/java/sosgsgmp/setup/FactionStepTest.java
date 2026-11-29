@@ -91,6 +91,24 @@ class FactionStepTest {
         assertEquals(-1, host().humanSlotOf(5), "no slot before the build");
     }
 
+    /** Spec §5 Co-op from a save: every slot given at once, only a PC's number; nobody picks; slot 0 is every player's. */
+    @Test
+    void coopFromASaveStartsInitializedWithEveryPlayerOnSlotZero() {
+        FactionStep h = FactionStep.coopFromSave(0, java.util.Map.of(0, 0, 5, 1, 9, 2));
+        assertTrue(h.coop() && h.initialized());
+        assertFalse(h.onPick(0, pick("Ann", 10, 10)), "the picks are over");
+        assertEquals(2, h.slotOf(9));
+        assertEquals(0, h.humanSlotOf(9));
+        h.loaded(1);
+        assertTrue(h.onLoaded(5, 1, 1));
+        assertTrue(h.onLoaded(9, 1, 1));
+        h.startSpot();
+        assertTrue(h.onStartSpot(5, 1));
+        assertFalse(h.canGo(), "Cid's PC isn't ready");
+        assertTrue(h.onStartSpot(9, 1));
+        assertTrue(h.canGo());
+    }
+
     @Test
     void aLocationTooCloseToAnotherIsClearedAndTheFirstWins() {
         FactionStep h = host();

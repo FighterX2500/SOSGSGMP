@@ -14,7 +14,7 @@ import sosgsgmp.setup.TitlesMode;
  * every PC's records. The id is the first game's start id, so it is the same on every PC from the start. {@code titles}:
  * the lobby's titles setting (spec §5 Titles), which a hot-join's newcomer follows. {@code coop}: a co-op campaign
  * (spec §5 Co-op), where every player plays the host's one city and a player's slot is only their PC's number; it
- * can't be resumed yet.
+ * resumes as co-op from its host's save, with any players.
  */
 public record Campaign(long id, String name, int seed, String difficulty, List<Player> players, TitlesMode titles,
         boolean coop) {
@@ -184,6 +184,19 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SOSGSGMP: no SHA-256 in this Java", e);
         }
+    }
+
+    /** A co-op campaign's name from the game save it starts from (spec §5 Co-op), cut to {@link #MAX_NAME}. */
+    public static String nameOfSave(String save) {
+        return save.length() > MAX_NAME ? save.substring(0, MAX_NAME) : save;
+    }
+
+    /**
+     * The seed of a session that starts from a game save (spec §5 Co-op), the engine's simulation stream and the load's:
+     * from the save's bytes, so the same on every PC.
+     */
+    public static int seedOf(byte[] save) {
+        return (int) idOf(save);
     }
 
     /** A campaign name from the first host's player name, cut to {@link #MAX_NAME}. */

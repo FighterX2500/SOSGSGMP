@@ -78,6 +78,12 @@ public interface SetupSession {
      */
     boolean coop();
 
+    /**
+     * Co-op from a save (spec §5 Co-op): the city stands in the host's game save, which every PC gets at the start and
+     * loads; nobody picks or lands. Also a co-op campaign's resume.
+     */
+    boolean fromSave();
+
     /** The titles setting when this PC's player picks titles in the setup (spec §5 Titles); null when they pick none. */
     default TitlesMode titlesToPick() {
         return titles().picks(isHost()) ? titles() : null;

@@ -131,9 +131,21 @@ public final class FactionStep {
      * the host may be alone, the others removed or missing (SOS-65).
      */
     public static FactionStep resumed(int hostId, Map<Integer, Integer> slots) {
+        return resumed(hostId, slots, false);
+    }
+
+    /**
+     * The host's side of co-op from a save (spec §5 Co-op): as {@link #resumed}, every player's slot given, only their
+     * PC's number, and the world "initialized"; every PC loads the host's save, where the one city stands already.
+     */
+    public static FactionStep coopFromSave(int hostId, Map<Integer, Integer> slots) {
+        return resumed(hostId, slots, true);
+    }
+
+    private static FactionStep resumed(int hostId, Map<Integer, Integer> slots, boolean coop) {
         if (!slots.containsKey(hostId))
             throw new IllegalArgumentException("SOSGSGMP: a resume of slots " + slots + " by host " + hostId);
-        FactionStep step = new FactionStep(true, hostId, null, false, null, false);
+        FactionStep step = new FactionStep(true, hostId, null, false, null, coop);
         slots.entrySet().stream().sorted(Map.Entry.comparingByValue()).forEach(e -> step.order.add(e.getKey()));
         step.slots.putAll(slots);
         step.transfer = 1;

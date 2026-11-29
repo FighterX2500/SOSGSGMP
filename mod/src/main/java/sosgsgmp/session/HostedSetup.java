@@ -43,6 +43,8 @@ public final class HostedSetup implements SetupSession {
     private final TitlesMode titles;
     /** Co-op (spec §5 Co-op): every player plays the one city the host founds. */
     private final boolean coop;
+    /** Co-op from a save (spec §5 Co-op): the city stands in the host's save, which every PC loads; no map, no picks. */
+    private final boolean fromSave;
     /** A living world built to settle on, until this PC takes it to load; null otherwise. */
     private byte[] settleWorld;
     /** Connected peers in the setup, to their player ids. */
@@ -161,11 +163,13 @@ public final class HostedSetup implements SetupSession {
      * Takes over a started lobby's connection, its joined peers (peer to player id), its players (the host first), their
      * keys, its settings, its chat and this PC's builds. A resume starts at the world-loaded step: every player has the campaign's slot, and every
      * PC loads its own save (SOS-64). {@code freezeMissing}: the host started the resume with its missing players frozen,
-     * not removed.
+     * not removed. {@code coopSave}: co-op from a save (spec §5 Co-op), the save the settings name; null otherwise.
      */
     HostedSetup(Node node, Map<Integer, Integer> joined, List<LobbyPlayer> players, Map<Integer, Long> keys, MapWorld world,
-            FactionWorld factionWorld, LobbySettings settings, Chat chat, Builds builds, boolean freezeMissing) {
+            FactionWorld factionWorld, LobbySettings settings, Chat chat, Builds builds, boolean freezeMissing, CoopSave coopSave) {
         this(node, joined, players, keys, world, factionWorld, settings, chat, builds, java.util.Set.of(), freezeMissing);
+        if (fromSave)
+            startFromSave(coopSave, settings.fromSave());
     }
 
     /**
@@ -188,6 +192,7 @@ public final class HostedSetup implements SetupSession {
         this.livingWorld = settings.livingWorld();
         this.titles = settings.titles();
         this.coop = settings.coop();
+        this.fromSave = settings.fromSave() != null;
         this.joined = new HashMap<>(joined);
         this.players = new ArrayList<>(players);
         this.keys = new HashMap<>(keys);
@@ -205,6 +210,36 @@ public final class HostedSetup implements SetupSession {
             announceLoading(Loading.Kind.WORLD_INITIALIZATION, ++loadingKey, "Loading the campaign. Every PC loads the world.", true);
             sendAll(new Message.SlotMap(factions.transfer(), factions.slotMap()));
         }
+    }
+
+    /**
+     * Co-op from a save (spec §5 Co-op), at the start: no map and no picks. Every player gets a slot in join order, the
+     * host's 0, which is only their PC's number; the campaign is the save's co-op campaign with these players, or a new
+     * one named after the save; and every PC, this one too, gets the save to load, where the one city stands already.
+     */
+    private void startFromSave(CoopSave from, String name) {
+        if (from == null)
+            throw new IllegalArgumentException("SOSGSGMP: co-op from save " + name + " without its bytes");
+        byte[] bytes = from.save();
+        Map<Integer, Integer> slots = new HashMap<>();
+        List<Campaign.Player> inCampaign = new ArrayList<>();
+        for (int i = 0; i < players.size(); i++) {
+            LobbyPlayer p = players.get(i);
+            slots.put(p.id(), i);
+            inCampaign.add(new Campaign.Player(keys.get(p.id()), p.name(), i));
+        }
+        Campaign c = from.campaign();
+        campaign = c != null ? new Campaign(c.id(), c.name(), c.seed(), c.difficulty(), inCampaign, c.titles(), true)
+                : new Campaign(Campaign.idOf(bytes), Campaign.nameOfSave(name), Campaign.seedOf(bytes), difficulty, inCampaign,
+                        titles, true);
+        factions = FactionStep.coopFromSave(players.get(0).id(), slots);
+        announceLoading(Loading.Kind.WORLD_INITIALIZATION, ++loadingKey, "Loading " + name + ". Every PC loads the shared city.", true);
+        sendAll(new Message.SlotMap(factions.transfer(), factions.slotMap()));
+        List<byte[]> pieces = Pieces.split(bytes);
+        for (int i = 0; i < pieces.size(); i++)
+            sendAll(new Message.WorldPart(factions.transfer(), i, pieces.size(), pieces.get(i)));
+        save = bytes;
+        notes.add("co-op from " + name + ": " + bytes.length + " bytes to every PC, in " + pieces.size() + " pieces");
     }
 
     @Override
@@ -1163,6 +1198,11 @@ public final class HostedSetup implements SetupSession {
     @Override
     public boolean coop() {
         return coop;
+    }
+
+    @Override
+    public boolean fromSave() {
+        return fromSave;
     }
 
     @Override

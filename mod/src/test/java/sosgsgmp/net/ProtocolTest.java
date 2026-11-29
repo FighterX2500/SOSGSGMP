@@ -36,6 +36,7 @@ class ProtocolTest {
             new Message.Welcome(5, new LobbySettings("hard", 16).withLivingWorld(true)),
             new Message.Welcome(6, new LobbySettings("hard", 16).withTitles(sosgsgmp.setup.TitlesMode.HOST)),
             new Message.Welcome(7, new LobbySettings("hard", 4).withCoop(true)),
+            new Message.Welcome(8, new LobbySettings("hard", 4).withFromSave("Jamtopia, save 3")),
             new Message.Roster(List.of(new LobbyPlayer(0, "Ann", true), new LobbyPlayer(5, "Bøb", false))),
             new Message.Refused(Refusal.FULL),
             new Message.Hello("Bob", 7L, new Builds("0.71.44", 1, 2, new GameFiles(-5, List.of(
