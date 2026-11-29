@@ -249,6 +249,10 @@ def main():
                          " an outside player's actions go to command.txt beside each PC's autopilot events")
     ap.add_argument("--tag", default="twopc")
     ap.add_argument("--living", action="store_true", help="the host's lobby builds a living world (SOS-187)")
+    ap.add_argument("--coop", action="store_true",
+                    help="the host's lobby is co-op (spec 5 Co-op): only the host picks and lands, every PC loads the"
+                         " host's landing as a resync at step 0, and every player plays that one city; during play each"
+                         " PC does a few city and world actions (recruit, a new army) through command.txt")
     ap.add_argument("--titles", choices=["NONE", "HOST", "UNIQUE"], default="NONE",
                     help="the host's lobby's titles setting (spec 5 Titles); every PC reports each human's titles at the load")
     ap.add_argument("--mods-from", default="", metavar="SOSDET_DIR",
@@ -374,6 +378,8 @@ def main():
         fail("--on-missing freeze is for --resume or --campaign: a new game has nobody missing")
     if args.no_joiner and not args.resume:
         fail("--no-joiner is for --resume")
+    if args.coop and (args.living or args.resume or args.campaign or args.hot_join >= 0 or args.local_joiner):
+        fail("--coop is for a new two-player game: not with --living, --resume, --campaign, --hot-join or --local-joiner")
     if args.hot_join >= 0 and args.resume:
         fail("--hot-join is for a new game or --campaign, not --resume")
     seeds = campaign_files(args.campaign) if args.campaign else []
@@ -456,6 +462,7 @@ def main():
     join_view = ",view=" + args.view if args.view else ""
     host_capital = ",capital=" + args.host_capital if args.host_capital else ""
     host_capital += ",living=1" if args.living else ""
+    host_capital += ",coop=1" if args.coop else ""
     host_capital += ",titles=" + args.titles if args.titles != "NONE" else ""
     host_capital += ",guipreview=%d" % args.gui_preview if args.gui_preview >= 0 else ""
     join_capital = ",capital=" + args.join_capital if args.join_capital else ""
@@ -499,6 +506,7 @@ def main():
     chain = args.freeze and args.hot_join >= 0 and args.rejoin >= 0
     seen = {w: 0 for w in who_all}
     chose_lost = False
+    coop_sent = set()
     rejoin_started = False
     done = {}
     deadline = time.time() + args.timeout
@@ -560,6 +568,8 @@ def main():
                 start_here(local4, late, NETEM["local"])
                 late_started = True
                 log("the late game started on this PC: it asks to join the running game (SOS-190)")
+        if args.coop:
+            coop_actions(texts, {"host": local, "join": local2}, coop_sent)
         if len(done) == len(who_all) or args.expect_refused and "join" in done:
             break
         if "host" not in done and not running(game_pid):
@@ -660,6 +670,8 @@ def main():
                                                          picked[0]["saves"] if picked else None, shots))
         ok = (ok and picked and picked[0]["number"] == want and picked[0]["saves"] == args.copies + 1
               and "resumetop" in shots and "resumeoldest" in shots)
+    if args.coop:
+        ok = ok and coop_verdict(evs)
     if args.save >= 0:
         saved = {w: [e for e in evs[w] if e["event"] == "save" and e["status"].startswith("Campaign saved")] for w in evs}
         log("campaign saved on: %s" % ", ".join(w for w in saved if saved[w]))
@@ -667,6 +679,47 @@ def main():
     log("RESULT: %s: %d common hash steps, %d differ%s" % ("PASS" if ok else "FAIL", len(common_steps), len(differ),
                                                           (", first at step %d" % differ[0]) if differ else ""))
     sys.exit(0 if ok else 1)
+
+
+# Co-op's city and world actions (spec 5 Co-op): at a host's hash step, who does what through command.txt. Each is a
+# command the engine applies at one step on every PC, whichever PC gave it; "pop" reads the shared city's people.
+COOP_ACTIONS = (
+    (1200, "join", "recruit 5"), (1200, "host", "pop"), (1200, "join", "pop"),
+    (3000, "host", "army"), (3000, "join", "recruit 3"),
+    (6000, "join", "army"), (6000, "host", "recruit 2"),
+    (9000, "host", "pop"), (9000, "join", "pop"),
+)
+
+
+def coop_actions(texts, data, sent):
+    """Writes each co-op action due by the host's last hash step to its PC's command.txt, once."""
+    steps = [e["step"] for e in events(texts.get("host", "")) if e["event"] == "hash"]
+    at = max(steps) if steps else -1
+    for i, (step, who, action) in enumerate(COOP_ACTIONS):
+        if i in sent or at < step:
+            continue
+        with open(data[who] / EVENTS.parent / "command.txt", "a", encoding="utf-8") as f:
+            f.write(action + chr(10))
+        sent.add(i)
+        log("co-op: %s does '%s' (host at step %d)" % (who, action, at))
+
+
+def coop_verdict(evs):
+    """Spec 5 Co-op: the host sent its landing at step 0, both PCs loaded it before Go and started with people in the
+    shared city, and every action ran on its PC; the hashes (checked by the caller) say both cities stayed one."""
+    sent = [e for e in evs["host"] if e["event"] == "coopsent"]
+    ready = {w: [e for e in evs[w] if e["event"] == "coopready"] for w in evs}
+    log("co-op: landing sent %s; loaded %s" % (sent[:1], {w: r[:1] for w, r in ready.items()}))
+    ok = bool(sent) and sent[0]["step"] == 0 and all(r and r[0]["step"] == 0 and r[0]["pop"] > 0 for r in ready.values())
+    pops = {w: [(e["step"], e["result"]) for e in evs[w] if e["event"] == "cmd" and e["action"] == "pop"] for w in evs}
+    cmds = {w: [(e["action"], e["step"], e["result"]) for e in evs[w] if e["event"] == "cmd"] for w in evs}
+    for w in evs:
+        log("co-op: %s's actions %s" % (w, cmds[w]))
+    failed = [c for w in cmds for c in cmds[w] if c[2].startswith("failed") or c[2].startswith("refused")]
+    if failed:
+        log("co-op: actions that failed: %s" % failed)
+    log("co-op: population as each PC read it: %s" % pops)
+    return ok and not failed
 
 
 def view_verdict(args, evs):
