@@ -69,6 +69,9 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 		} catch (RuntimeException | Error e) {
 			// the world load's boundary: the playtest log keeps what broke, and the game reports it as before
 			log.error("loading the host's world failed", e);
+			MpAutopilot autopilot = MpAutopilot.fromEnv();
+			if (autopilot != null)
+				autopilot.fatal(e); // a test game never leaves the game's error window on the screen
 			throw e;
 		}
 	}

@@ -1006,6 +1006,8 @@ public final class MpAutopilot {
 			}
 			return;
 		}
+		if (setup.playing() && !engine.active())
+			return; // the session ended here: nothing calls the engine any more
 		if (VIEW.inters().load.isActivated())
 			VIEW.inters().load.deactivate(); // vanilla's "click to continue" after a load holds the game until a click
 		if (first("ingame"))
@@ -1040,8 +1042,13 @@ public final class MpAutopilot {
 			event("freeze", "\"step\":" + engine.step());
 		}
 		if (quit >= 0 && engine.step() >= quit && !quitPreview(exit) && first("quit")) {
+			long at = engine.step();
 			exit.quitConfirmed(true); // the escape menu's Exit, confirmed
-			event("quit", "\"step\":" + engine.step());
+			event("quit", "\"step\":" + at);
+			if (!engine.active()) { // co-op: this PC left at once (spec §5 Co-op), and the game closes
+				CORE.annihilate();
+				return;
+			}
 		}
 		if (saves.changes() != shownSaves) {
 			shownSaves = saves.changes();
@@ -1184,6 +1191,15 @@ public final class MpAutopilot {
 			throw new IllegalStateException("SOSGSGMP autopilot: corrupt", e);
 		}
 		event("corrupt", "\"step\":" + step);
+	}
+
+	/**
+	 * The game over the network broke on this PC: the event says what, and the test game stops dead instead of leaving the
+	 * game's error window on the screen of whoever uses the PC; its playtest log and crash files keep the rest.
+	 */
+	void fatal(Throwable e) {
+		event("error", "\"what\":\"" + clean(String.valueOf(e)) + "\"");
+		Runtime.getRuntime().halt(3);
 	}
 
 	/** The load is done: this PC's world hash, the view it shows, and every human's titles (spec §5 Titles). */

@@ -68,6 +68,8 @@ final class MpPlay implements ACTION {
 	private final MpCoopStart coopStart;
 	/** Co-op: a player who joins the running game, and the hold every PC loads the host's game at for them. */
 	private final MpCoopJoin coopJoin;
+	/** Whether the next frame runs: not once this PC's engine session ended in play (a Leave, a save that ended it). */
+	private final sosgsgmp.session.PlayGate gate = new sosgsgmp.session.PlayGate();
 	/** Host, co-op: the PCs the pace waits for, as last set; a player who leaves is dropped from it, one who joins added. */
 	private int[] pacedPcs = new int[0];
 
@@ -94,14 +96,22 @@ final class MpPlay implements ACTION {
 
 	@Override
 	public void exe() {
+		// the session ended here, in the last frame or by a button since (a Leave): the game keeps this action until it
+		// leaves for the menu, and it does nothing more
+		if (!gate.after(setup.playing(), engine.active()))
+			return;
 		try {
 			frame();
 		} catch (RuntimeException | Error e) {
 			// the mod's per-frame boundary: the playtest log keeps what broke, and the game reports it as before
 			log.error("the game over the network failed at step " + (engine.active() ? engine.step() : -1), e);
+			if (autopilot != null)
+				autopilot.fatal(e); // a test game never leaves the game's error window on the screen
 			throw e;
 		}
 		log.frame(desync, exit);
+		if (!gate.after(setup.playing(), engine.active()))
+			log.line("this PC's engine session has ended: the game over the network stops here");
 	}
 
 	private void frame() {
