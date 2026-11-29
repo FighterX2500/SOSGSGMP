@@ -40,9 +40,12 @@ public final class EnginePlay implements EnginePort {
     /** A co-op resync outside a battle opens no view of its own: the save's view comes with the load. */
     private static final Runnable NO_VIEW = () -> { };
 
-    /** Who holds the engine at a step: a campaign save (SOS-64), or a player gone (SOS-65). */
+    /**
+     * Who holds the engine at a step: a campaign save (SOS-64), a player gone (SOS-65), or in co-op a player who joins
+     * the running game, until every PC loads the host's game at that step (spec §5 Co-op).
+     */
     public enum Hold {
-        SAVE, GONE
+        SAVE, GONE, JOIN
     }
 
     /** Each hold's step: the engine runs to the earliest, and freely once there is none. */
@@ -289,6 +292,11 @@ public final class EnginePlay implements EnginePort {
         applyHolds();
     }
 
+    /** Whether {@code who} holds the engine. */
+    public boolean holds(Hold who) {
+        return holds.containsKey(who);
+    }
+
     /** {@code who}'s hold ends; the steps run on unless another holds them. */
     public void release(Hold who) {
         holds.remove(who);
@@ -422,6 +430,7 @@ public final class EnginePlay implements EnginePort {
     }
 
     /** The last step PC {@code pc}'s hashes reached, -1 before its first. */
+    @Override
     public long peerStep(int pc) {
         return Engine.peerStep(pc);
     }
@@ -507,6 +516,9 @@ public final class EnginePlay implements EnginePort {
             Files.write(file, r.save());
             if (coop) {
                 coopResyncFile = file; // the load reads it later, with the next frames: the file goes after it
+                // a join's hold ends with this load: the engine holds at the step until the load is done, and
+                // resumeAfterLoad lets it on; letting it go here would run it past the step before the load
+                holds.remove(Hold.JOIN);
                 Engine.resyncLoad(file, r.state(), NO_VIEW); // a whole game's load
                 return; // the load holds the engine at its step; resumeAfterLoad lets it on
             }

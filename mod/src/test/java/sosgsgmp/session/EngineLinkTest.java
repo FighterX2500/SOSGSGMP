@@ -62,6 +62,14 @@ class EngineLinkTest {
         public long stepPastPeers() {
             return pastPeers < 0 ? step : pastPeers;
         }
+
+        /** Each PC's last hashed step, as a test sets it; -1 before the first. */
+        final java.util.Map<Integer, Long> peerSteps = new java.util.concurrent.ConcurrentHashMap<>();
+
+        @Override
+        public long peerStep(int pc) {
+            return peerSteps.getOrDefault(pc, -1L);
+        }
     }
 
     @Test
@@ -207,5 +215,59 @@ class EngineLinkTest {
         EngineLink peer = new EngineLink(false, 0, 2, new FakePort()); // a resumed campaign hosted by slot 2 (SOS-64)
         assertNull(peer.problem(new Message.Stream(StreamKind.AI_LOG, 2, 0, 0, new byte[] {1})), "the log is slot 2's");
         assertNotNull(peer.problem(new Message.Stream(StreamKind.AI_LOG, 1, 0, 0, new byte[] {1})));
+    }
+
+    /**
+     * Co-op: a PC that joins the running game takes its own copy of the AI log, which starts with the log's first bytes
+     * and goes on from the join, as one Deflate stream; the PCs there at the start take theirs as before.
+     */
+    @Test
+    void aPcThatJoinsLateTakesTheLogsHeadThenTheLogFromItsJoin() {
+        FakePort hp = new FakePort();
+        FakePort ap = new FakePort();
+        FakePort lp = new FakePort();
+        EngineLink host = new EngineLink(true, 0, 0, hp);
+        EngineLink a = new EngineLink(false, 1, 0, ap);
+        EngineLink late = new EngineLink(false, 3, 0, lp);
+        byte[] head = noise(500, 3);
+        hp.make(StreamKind.AI_LOG, head);
+        assertTrue(pass(host, a));
+        hp.make(StreamKind.AI_LOG, noise(Protocol.MAX_STREAM_PIECE + 9, 4)); // before the join: not the newcomer's
+        assertTrue(pass(host, a));
+        assertFalse(host.isLate(3));
+        host.late(3, 760);
+        assertTrue(host.isLate(3));
+        assertThrows(IllegalArgumentException.class, () -> host.late(3, 760), "once");
+        byte[] after = noise(Protocol.MAX_STREAM_PIECE * 2 + 1, 5);
+        hp.make(StreamKind.AI_LOG, after);
+        assertTrue(pass(host, a));
+        List<Message.Stream> pieces = host.takeLate(3);
+        assertEquals(0, pieces.get(0).offset(), "its own stream, from offset 0");
+        for (Message.Stream s : pieces)
+            assertTrue(late.in(s));
+        assertTrue(host.takeLate(3).isEmpty(), "taken once");
+        byte[] got = lp.took(StreamKind.AI_LOG, 0);
+        byte[] want = java.util.Arrays.copyOf(head, head.length + after.length);
+        System.arraycopy(after, 0, want, head.length, after.length);
+        assertArrayEquals(want, got);
+        assertEquals(500 + Protocol.MAX_STREAM_PIECE + 9 + after.length, ap.took(StreamKind.AI_LOG, 0).length);
+        host.gone(3);
+        assertFalse(host.isLate(3));
+        assertTrue(host.takeLate(3).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> a.late(4, 1), "only the host");
+    }
+
+    /** Co-op: a relayed stream reaches only the PCs there when it began, so each has it from its first byte. */
+    @Test
+    void relayedStreamsReachThePcsThereWhenTheyBegan() {
+        EngineLink host = new EngineLink(true, 0, 0, new FakePort());
+        host.late(3, 760);
+        host.late(5, 9000);
+        assertTrue(host.relays(1, 2), "two PCs of the start");
+        assertTrue(host.relays(3, 1), "a newcomer's hashes reach the PCs of the start");
+        assertFalse(host.relays(1, 3), "but theirs, begun before, never reach it");
+        assertFalse(host.relays(0, 3), "nor the host's");
+        assertTrue(host.relays(5, 3), "a later newcomer's reach an earlier one");
+        assertFalse(host.relays(3, 5));
     }
 }

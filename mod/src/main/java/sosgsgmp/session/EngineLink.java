@@ -3,7 +3,9 @@ package sosgsgmp.session;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
@@ -27,6 +29,12 @@ import sosgsgmp.net.StreamKind;
  * came. A receiver keeps one Inflater per stream and maker, fed only the bytes the exactly-once check lets through.
  * Consecutive city reports are nearly the same, so in Deflate's window they shrink 13-16 times. A link lives for one
  * game in one process and its streams start with it, so nothing is ever reset.
+ *
+ * <p>Co-op (spec §5 Co-op): a PC can join the running game at a resync. A stream it takes must reach it from the stream's
+ * first byte, as one Deflate stream, so the host gives each such PC its own copy of the AI log ({@link #late}): its own
+ * Deflater, fed the log's first bytes (the engine's header), then everything the log makes from the join on. The engine
+ * drops the entries it already has from the resync and reads the header and every later entry. The others' hashes, which
+ * began before it came, never reach it ({@link #relays}); its own streams are new to every PC, as its PC number is.
  */
 public final class EngineLink {
 
@@ -47,6 +55,19 @@ public final class EngineLink {
     /** The engine's bytes before compression: made here, and taken from the other PCs. */
     private long rawOut;
     private long rawIn;
+    /** Host: the AI log's first bytes as the engine made them, its header first; null before the first. */
+    private byte[] aiLogHead;
+    /** Host: each PC that joined the running game, by PC number, with its own copy of the AI log (co-op). */
+    private final Map<Integer, Late> late = new HashMap<>();
+    /** Host: the step each PC's streams began at, by PC number: 0 for every PC there at the start. */
+    private final long[] beganAt = new long[LobbySettings.MAX_SLOTS];
+
+    /** A PC that joined the running game: its AI log's Deflater, the bytes it was sent, and the pieces still to send. */
+    private static final class Late {
+        final Deflater deflater = new Deflater(Deflater.BEST_SPEED);
+        long sent;
+        final List<Message.Stream> pending = new ArrayList<>();
+    }
 
     public EngineLink(boolean host, int localPc, int hostPc, EnginePort port) {
         if (localPc < 0 || localPc >= LobbySettings.MAX_SLOTS || hostPc < 0 || host != (localPc == hostPc))
@@ -66,6 +87,11 @@ public final class EngineLink {
     /** Host: a step no PC can have passed when word of it arrives. */
     long stepPastPeers() {
         return port.stepPastPeers();
+    }
+
+    /** How far PC {@code pc} has got: the last step its hashes reached, -1 before the first. */
+    long peerStep(int pc) {
+        return port.peerStep(pc);
     }
 
     /** Whether this PC makes stream {@code kind}. */
@@ -99,14 +125,71 @@ public final class EngineLink {
             if (raw.length == 0)
                 continue;
             rawOut += raw.length;
-            byte[] bytes = deflate(kind, raw);
-            for (int from = 0; from < bytes.length; from += Protocol.MAX_STREAM_PIECE) {
-                int to = Math.min(bytes.length, from + Protocol.MAX_STREAM_PIECE);
-                pieces.add(new Message.Stream(kind, localPc, sent[kind.ordinal()], step, Arrays.copyOfRange(bytes, from, to)));
-                sent[kind.ordinal()] += to - from;
+            if (kind == StreamKind.AI_LOG) {
+                if (aiLogHead == null)
+                    aiLogHead = raw.clone();
+                for (Late l : late.values())
+                    l.sent = split(kind, deflate(l.deflater, raw), l.sent, step, l.pending);
             }
+            sent[kind.ordinal()] = split(kind, deflate(kind, raw), sent[kind.ordinal()], step, pieces);
         }
         return pieces;
+    }
+
+    /** {@code bytes} of stream {@code kind} as pieces from offset {@code at}, added to {@code into}; returns the offset after. */
+    private long split(StreamKind kind, byte[] bytes, long at, long step, List<Message.Stream> into) {
+        for (int from = 0; from < bytes.length; from += Protocol.MAX_STREAM_PIECE) {
+            int to = Math.min(bytes.length, from + Protocol.MAX_STREAM_PIECE);
+            into.add(new Message.Stream(kind, localPc, at, step, Arrays.copyOfRange(bytes, from, to)));
+            at += to - from;
+        }
+        return at;
+    }
+
+    /**
+     * Host, co-op: PC {@code pc} joins the running game at the resync of {@code step}, which it loads. From now on it
+     * takes its own copy of the AI log ({@link #takeLate}), which starts with the log's first bytes; {@link #out} is for
+     * the PCs that were there at the start. Call it after the resync is saved and before the next {@link #out}.
+     */
+    void late(int pc, long step) {
+        if (!host || pc == localPc || pc < 0 || pc >= beganAt.length || late.containsKey(pc) || step < 0)
+            throw new IllegalArgumentException("SOSGSGMP: PC " + pc + " joins at step " + step + " on PC " + localPc
+                    + (host ? "" : ", not the host") + (late.containsKey(pc) ? ", which joined already" : ""));
+        Late l = new Late();
+        if (aiLogHead != null)
+            l.sent = split(StreamKind.AI_LOG, deflate(l.deflater, aiLogHead), 0, port.step(), l.pending);
+        late.put(pc, l);
+        beganAt[pc] = step;
+    }
+
+    /** Host: whether PC {@code pc} joined the running game and takes its own copy of the AI log. */
+    boolean isLate(int pc) {
+        return late.containsKey(pc);
+    }
+
+    /** Host: the pieces of PC {@code pc}'s own copy of the AI log made since the last call; empty for a PC that didn't join late. */
+    List<Message.Stream> takeLate(int pc) {
+        Late l = late.get(pc);
+        if (l == null || l.pending.isEmpty())
+            return List.of();
+        List<Message.Stream> pieces = new ArrayList<>(l.pending);
+        l.pending.clear();
+        return pieces;
+    }
+
+    /**
+     * Host: whether a relayed stream made by PC {@code from} goes to PC {@code to}: only if {@code to} was there when
+     * {@code from}'s streams began, so it has them from their first byte.
+     */
+    boolean relays(int from, int to) {
+        return beganAt[to] <= beganAt[from];
+    }
+
+    /** Host: PC {@code pc} left; its own copy of the AI log ends. Its number is never given again in this game. */
+    void gone(int pc) {
+        Late l = late.remove(pc);
+        if (l != null)
+            l.deflater.end();
     }
 
     /** Why a piece from the network breaks the protocol: one this PC doesn't take, or one past a gap; null if it doesn't. */
@@ -146,6 +229,11 @@ public final class EngineLink {
         Deflater d = deflaters[kind.ordinal()];
         if (d == null)
             d = deflaters[kind.ordinal()] = new Deflater(Deflater.BEST_SPEED);
+        return deflate(d, raw);
+    }
+
+    /** {@code raw} through {@code d}, flushed. */
+    private byte[] deflate(Deflater d, byte[] raw) {
         d.setInput(raw);
         ByteArrayOutputStream out = new ByteArrayOutputStream(raw.length / 4 + 64);
         int n;
