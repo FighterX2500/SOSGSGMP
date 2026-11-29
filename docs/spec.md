@@ -114,7 +114,7 @@ The host chooses one of three in Create Lobby:
 
 A player picks up to 5 on vanilla's title screen, after the race, in a classic world, a living world and a join to a running campaign (section 11), and can change them until they press Ready. Each title is as strong as the profile of the player who picked it makes it (vanilla's bonus for every race it was earned with), and the same on every PC; in Host-Titles that is the host's for every faction. The lobby list shows the choice, and the campaign keeps it: a player who joins later follows it, holding the host's titles as the world has them in Host-Titles. A campaign from before this choice has no titles.
 
-**Co-op** (Stonefletcher fork, 2026-11-29; proposed, for the owner's approval; [ADR 0013](decisions/0013-coop-shared-city.md))
+**Co-op** (Stonefletcher fork, 2026-11-29; proposed, for the owner's approval; [ADR 0013](decisions/0013-coop-shared-city.md), from a save [ADR 0014](decisions/0014-coop-from-a-save.md))
 
 Create Lobby's world row has a third choice, Co-op (shared city): every player plays one city together, the SOSDET engine's default mode, where every PC runs the same city and world in lockstep and every player's action is a command applied at one step on every PC.
 
@@ -123,7 +123,9 @@ Create Lobby's world row has a third choice, Co-op (shared city): every player p
 3. Every PC loads the world. Only the host places the landing party, in vanilla's landing view; the others wait ("waiting for the host to place the landing party"). Once the party is placed and the landing view has closed, the host's whole game goes to every PC as a resync at step 0, and every PC, the host too, loads it. The game unpauses on every PC once every PC has loaded it.
 4. In play every player commands the one city and its armies. What needs separate cities is not there: deals, treaties, tariffs and war between players, the other players' faction window, viewing another player's city, stationing, Sally out on the multiplayer panel, a battle's restart vote, Leave and freeze, and joining the running game. A player whose PC leaves goes off the roster and the city plays on; nobody holds for them. A player who goes silent holds every PC as in section 11, and the host's only choice that works is Return to the last save.
 5. A world desync's Resync reloads the host's whole game on every PC, the shared city too.
-6. The campaign records that it is co-op. A co-op campaign can't be resumed yet: Load Saved Lobby marks it and says so.
+6. The campaign records that it is co-op.
+7. **From a save.** With Co-op chosen, Create Lobby's Co-op from a save lists the game's own saves (vanilla's saves folder, a single player game say), newest first; the host picks one and hosts it over IP or Steam, with Create Lobby's name, port, player limit and difficulty. Anyone can join; the lobby says which save it starts from. There is no map step, no picks and no landing: at the start the host's PC sends the save to every PC, every player gets a slot in join order (only their PC's number), and every PC loads the save, the save's player faction being the one human every player plays. The game unpauses once every PC has loaded it with the same world. A new co-op campaign starts, named after the save.
+8. **Resuming.** Load Saved Lobby lists a co-op campaign's saves as any campaign's ("co-op: anyone can join"). Hosting one opens a co-op lobby from the host's save of it, as in 7, which anyone can join, whoever played it before; the campaign goes on under its name, with the players who joined.
 
 **World rules**
 
@@ -423,6 +425,7 @@ A v1 feature is accepted when every criterion below passes. **[AT]** marks an au
 - Carving a city-state into a region of an NPC realm of 4 or more regions that isn't its capital, or into unowned land, makes a new neutral NPC state; with no free faction slot the land stays as it was; every PC's world hash matches after the carve. [AT]
 - Every player starts with the same resources and difficulty. [AT]
 - In co-op, only the host picks and is ready, the world has one human, the host's landing reaches every PC as a resync at step 0, and the game starts once every PC has loaded it; the state hashes then stay equal on every PC. [AT]
+- In co-op from a save, every PC loads the host's save, nobody lands, and the state hashes stay equal on every PC; a co-op campaign's save resumes the same way, with any players. [AT]
 
 ### World sync
 
