@@ -11,6 +11,7 @@ prints both PCs' events as they come and says whether both reached the end with 
 nothing here is part of the mod.
 """
 import argparse
+import atexit
 import base64
 import json
 import os
@@ -216,6 +217,15 @@ def game_running_here():
     return False
 
 
+def stop_own_games():
+    """At the runner's end: every game of this runner's data folders still running, and an error window one of them
+    opened, is stopped, so nothing is left on the screen. Other tools' and the player's games are never touched."""
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    "Get-CimInstance Win32_Process -Filter \"Name='java.exe' OR Name='javaw.exe'\" | Where-Object { $_.CommandLine -like '*%s*' }"
+                    " | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+                    % str(INST).replace("/", "\\")], capture_output=True, text=True)
+
+
 def running(pid):
     out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"], capture_output=True, text=True, errors="replace").stdout
     return str(pid) in out
@@ -362,6 +372,7 @@ def main():
                     help="with --hot-join: the host's answer to the late game")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds before the runner gives up")
     args = ap.parse_args()
+    atexit.register(stop_own_games)  # pass or fail, none of this run's games or their error windows stay up
     if args.mods_from:
         MOD_DIRS["SOSDET"] = pathlib.Path(args.mods_from) / "build" / "mod" / "SOSDET"
         MOD_DIRS["SOSGSGMP"] = ROOT / "build" / "mod" / "SOSGSGMP"
