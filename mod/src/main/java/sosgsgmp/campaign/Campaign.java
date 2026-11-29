@@ -152,6 +152,25 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         return new Campaign(id, this.name, seed, difficulty, now, titles, coop);
     }
 
+    /**
+     * A co-op campaign (spec §5 Co-op) with a player who joined its running game as PC {@code slot}: a player of the
+     * campaign with {@code key} comes back as that PC under {@code name}, anyone else is added.
+     */
+    public Campaign coopJoining(long key, String name, int slot) {
+        if (!coop)
+            throw new IllegalStateException("SOSGSGMP: campaign " + this.name + " isn't co-op: a player joins it through a restart");
+        List<Player> now = new ArrayList<>(players.size() + 1);
+        boolean known = false;
+        for (Player p : players) {
+            boolean them = p.key() == key && !known;
+            known |= them;
+            now.add(them ? new Player(key, name, slot) : p);
+        }
+        if (!known)
+            now.add(new Player(key, name, slot));
+        return new Campaign(id, this.name, seed, difficulty, now, titles, coop);
+    }
+
     /** This campaign with the player in {@code slot} eliminated (spec §9): they may come back as a spectator. */
     public Campaign eliminating(int slot) {
         List<Player> now = new ArrayList<>(players.size());

@@ -33,7 +33,7 @@ import sosgsgmp.setup.TitlesMode;
 public final class Protocol {
 
     /** Raise whenever any message's layout changes. */
-    public static final int VERSION = 39;
+    public static final int VERSION = 40;
 
     /** Largest message accepted, in bytes. */
     public static final int MAX_MESSAGE = 64 * 1024;
@@ -55,6 +55,9 @@ public final class Protocol {
     private static final int FREEZE_ASK = 55; // freeze (SOS-194)
     private static final int REJOIN_PART = 56; // rejoin (SOS-195)
     private static final int RESTART_CALL = 57, RESTART_VOTE = 58, RESTART_ANSWER = 59; // a battle's restart by vote (SOS-231)
+    private static final int COOP_JOIN = 60, COOP_ENTER = 61, NOTICE = 62; // co-op: a join while the game runs
+    /** The longest chat notice the host sends, in characters. */
+    private static final int MAX_NOTICE = 512;
     /** The bytes {@link Message.Sequenced} adds in front of its message: version, type and sequence number. */
     private static final int SEQUENCED_HEADER = 2 + 1 + 8;
     /** Largest frame on a connection: a message, or one wrapped in {@link Message.Sequenced} (SOS-178). */
@@ -241,11 +244,7 @@ public final class Protocol {
                 case Message.SlotMap s -> {
                     out.writeByte(SLOT_MAP);
                     out.writeInt(s.transfer());
-                    out.writeByte(s.slots().size());
-                    for (FactionStep.PlayerSlot ps : s.slots()) {
-                        out.writeInt(ps.playerId());
-                        out.writeByte(ps.slot());
-                    }
+                    writeSlots(out, s.slots());
                 }
                 case Message.WorldPart w -> {
                     out.writeByte(WORLD_PART);
@@ -361,6 +360,24 @@ public final class Protocol {
                     out.writeByte(PLAYER_BACK);
                     out.writeInt(b.playerId());
                     out.writeLong(b.holdStep());
+                }
+                case Message.CoopJoin j -> {
+                    out.writeByte(COOP_JOIN);
+                    out.writeInt(j.playerId());
+                    out.writeByte(j.pc());
+                    out.writeLong(j.holdStep());
+                }
+                case Message.CoopEnter e -> {
+                    out.writeByte(COOP_ENTER);
+                    out.writeLong(e.startId());
+                    out.writeInt(e.seed());
+                    out.writeInt(e.transfer());
+                    writeCampaign(out, e.campaign());
+                    writeSlots(out, e.slots());
+                }
+                case Message.Notice n -> {
+                    out.writeByte(NOTICE);
+                    out.writeUTF(n.text());
                 }
                 case Message.Heartbeat h -> {
                     out.writeByte(HEARTBEAT);
@@ -545,6 +562,21 @@ public final class Protocol {
             }
             case PLAYER_LOST -> new Message.PlayerLost(playerId(in), step(in, "player lost hold"), step(in, "player lost silence"));
             case PLAYER_BACK -> new Message.PlayerBack(playerId(in), step(in, "player back hold"));
+            case COOP_JOIN -> {
+                int id = playerId(in);
+                int pc = in.readUnsignedByte();
+                if (pc < 1 || pc >= LobbySettings.MAX_SLOTS)
+                    throw new IOException("SOSGSGMP: a co-op join as PC " + pc);
+                yield new Message.CoopJoin(id, pc, step(in, "co-op join hold"));
+            }
+            case COOP_ENTER -> {
+                long startId = in.readLong();
+                int seed = in.readInt();
+                int transfer = number(in, "transfer");
+                Campaign campaign = campaign(in);
+                yield new Message.CoopEnter(startId, seed, transfer, campaign, slots(in));
+            }
+            case NOTICE -> new Message.Notice(text(in, MAX_NOTICE, "notice"));
             case HEARTBEAT -> new Message.Heartbeat(in.readLong(), in.readLong(), in.readInt(), received(in));
             case RESUME -> {
                 long token = in.readLong();
@@ -1019,6 +1051,18 @@ public final class Protocol {
 
     private static Message.SlotMap slotMap(DataInputStream in) throws IOException {
         int transfer = number(in, "transfer");
+        return new Message.SlotMap(transfer, slots(in));
+    }
+
+    private static void writeSlots(DataOutputStream out, List<FactionStep.PlayerSlot> slots) throws IOException {
+        out.writeByte(slots.size());
+        for (FactionStep.PlayerSlot ps : slots) {
+            out.writeInt(ps.playerId());
+            out.writeByte(ps.slot());
+        }
+    }
+
+    private static List<FactionStep.PlayerSlot> slots(DataInputStream in) throws IOException {
         int n = players(in, "slot map");
         List<FactionStep.PlayerSlot> all = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
@@ -1028,7 +1072,7 @@ public final class Protocol {
                 throw new IOException("SOSGSGMP: slot " + slot);
             all.add(new FactionStep.PlayerSlot(id, slot));
         }
-        return new Message.SlotMap(transfer, all);
+        return all;
     }
 
     private static Message.WorldPlayers worldPlayers(DataInputStream in) throws IOException {

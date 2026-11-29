@@ -20,6 +20,9 @@ import java.util.Set;
  */
 public final class FactionStep {
 
+    /** The PC numbers a session can give: the engine's 64 (SOSDET {@code Session.SLOTS}, {@code LobbySettings.MAX_SLOTS}). */
+    static final int MAX_PCS = 64;
+
     /** Why a location can't be picked, or null: the engine's rule (the terrain, and 6 tiles from the others). */
     @FunctionalInterface
     public interface LocationRule {
@@ -429,7 +432,57 @@ public final class FactionStep {
         return true;
     }
 
+    /**
+     * Host, co-op, in play (spec §5 Co-op): player {@code playerId} joins the running game. They get the lowest PC number
+     * no player of this game has had, which the engine has never heard from, and are added to the slots. Returns it, or
+     * -1 when every number is taken.
+     */
+    public int coopAdd(int playerId) {
+        requireHost("add a player to a running game");
+        if (!coop || !go)
+            throw new IllegalStateException("SOSGSGMP: a player joins a running game only in co-op");
+        if (slots.containsKey(playerId))
+            throw new IllegalArgumentException("SOSGSGMP: player " + playerId + " has slot " + slots.get(playerId) + " already");
+        int pc = freePc();
+        if (pc < 0)
+            return -1;
+        order.add(playerId);
+        slots.put(playerId, pc);
+        return pc;
+    }
+
+    /** Host, co-op: whether {@link #coopAdd} has a PC number left. */
+    public boolean coopRoom() {
+        return freePc() >= 0;
+    }
+
+    private int freePc() {
+        for (int pc = 1; pc < MAX_PCS; pc++)
+            if (!slots.containsValue(pc))
+                return pc;
+        return -1;
+    }
+
     // ------------------------------------------------------------ joining PC
+
+    /** Joining PC, co-op, in play: the host says player {@code playerId} joins the running game as PC {@code pc}. */
+    public void coopAdded(int playerId, int pc) {
+        requireJoiner("add a player");
+        if (!coop || pc < 1 || pc >= MAX_PCS || slots.containsValue(pc) && slotOf(playerId) != pc)
+            throw new IllegalArgumentException("SOSGSGMP: player " + playerId + " joins as PC " + pc + " (slots " + slots + ")");
+        slots.put(playerId, pc);
+    }
+
+    /**
+     * Joining PC that joined a running co-op game: it loaded the host's game, so it starts at once; the others play
+     * already, and nobody waits for it.
+     */
+    public void lateGo() {
+        requireJoiner("join a running game");
+        if (!coop || transfer == 0)
+            throw new IllegalStateException("SOSGSGMP: a late start without the host's slots");
+        go = true;
+    }
 
     /** Joining PC: the host's table of picks. Returns whether it changed; nothing changes once the world is built. */
     public boolean onPicks(List<PlayerPick> table) {

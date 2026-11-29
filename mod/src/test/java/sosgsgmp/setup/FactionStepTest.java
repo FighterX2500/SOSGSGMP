@@ -327,4 +327,43 @@ class FactionStepTest {
         assertThrows(IllegalStateException.class, () -> j.onPick(5, pick("Bob", 1, 1)));
         assertThrows(IllegalStateException.class, () -> host().onPicks(List.of()));
     }
+
+    /**
+     * Spec §5 Co-op: a player who joins the running game gets the lowest PC number no player of this game had; a number
+     * whose player left is never given again, and a joining PC learns the newcomer's.
+     */
+    @Test
+    void aCoopJoinGivesAPcNumberNobodyHad() {
+        FactionStep host = FactionStep.coopFromSave(0, java.util.Map.of(0, 0, 1, 1, 2, 2));
+        assertThrows(IllegalStateException.class, () -> host.coopAdd(5), "only once the game runs");
+        host.loaded(7);
+        host.startSpot();
+        for (int id : List.of(1, 2)) {
+            host.onLoaded(id, 1, 7);
+            host.onStartSpot(id, 1);
+        }
+        host.go();
+        assertEquals(3, host.coopAdd(5), "player 2 may have left: their 2 stays theirs");
+        assertEquals(3, host.slotOf(5));
+        assertThrows(IllegalArgumentException.class, () -> host.coopAdd(5), "once");
+        assertEquals(4, host.coopAdd(6));
+        for (int id = 7; id < 7 + 59; id++)
+            assertTrue(host.coopAdd(id) > 0);
+        assertFalse(host.coopRoom(), "every one of the 64 numbers is taken");
+        assertEquals(-1, host.coopAdd(99));
+        assertThrows(IllegalStateException.class, () -> FactionStep.resumed(0, java.util.Map.of(0, 0)).coopAdd(1), "co-op only");
+
+        FactionStep joiner = FactionStep.coopJoiner(1);
+        assertTrue(joiner.onSlotMap(1, List.of(new PlayerSlot(0, 0), new PlayerSlot(1, 1))));
+        joiner.coopAdded(5, 3);
+        assertEquals(3, joiner.slotOf(5));
+        assertThrows(IllegalArgumentException.class, () -> joiner.coopAdded(6, 3), "a number someone has");
+        assertThrows(IllegalArgumentException.class, () -> joiner.coopAdded(6, 0), "the host's");
+
+        FactionStep late = FactionStep.coopJoiner(5);
+        assertThrows(IllegalStateException.class, late::lateGo, "not before the host's slots");
+        assertTrue(late.onSlotMap(1, List.of(new PlayerSlot(0, 0), new PlayerSlot(1, 1), new PlayerSlot(5, 3))));
+        late.lateGo();
+        assertTrue(late.started());
+    }
 }

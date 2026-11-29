@@ -119,6 +119,14 @@ class ProtocolTest {
             new Message.RestartAnswer(Integer.MAX_VALUE, false),
             new Message.PlayerLost(2, 530, 5100),
             new Message.PlayerBack(2, 530),
+            new Message.CoopJoin(4, 63, 9000),
+            new Message.CoopJoin(0, 1, 0),
+            new Message.CoopEnter(0x1234_5678_9ABC_DEF0L, -5, 2, CampaignStoreTest.CAMPAIGN_FOR_TESTS,
+                    List.of(new FactionStep.PlayerSlot(0, 0), new FactionStep.PlayerSlot(9, 63))),
+            new Message.Notice("Cid joined the game."),
+            new Message.Notice(""),
+            new Message.Refused(Refusal.DROPPED),
+            new Message.Refused(Refusal.OUT_OF_SYNC),
             new Message.Heartbeat(1794149400266L, 0, 0, 0),
             new Message.Heartbeat(5, 1794149400266L, 37, 912),
             new Message.Sequenced(1, new Message.Leave()),
@@ -298,6 +306,7 @@ class ProtocolTest {
         assertRefused(new Message.Loading(sosgsgmp.session.Loading.Kind.values().length, 1, "x", true));
         assertRefused(new Message.Loading(0, -1, "x", true));
         assertRefused(new Message.Loading(0, 1, "x".repeat(257), true));
+        assertRefused(new Message.Notice("x".repeat(513)));
     }
 
     private static void assertRefused(Message m) {
