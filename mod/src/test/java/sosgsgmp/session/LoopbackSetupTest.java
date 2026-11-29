@@ -197,8 +197,13 @@ class LoopbackSetupTest {
 
     /** As {@link #startSetup(boolean)}, with the lobby's titles setting (spec §5 Titles). */
     private void startSetup(boolean living, sosgsgmp.setup.TitlesMode titles) throws Exception {
-        HostedLobby h = new HostedLobby(new LobbySettings("normal", 4).withLivingWorld(living).withTitles(titles), "Ann",
-                "Ann".hashCode(), BUILDS, 0);
+        startSetup(living, titles, false);
+    }
+
+    /** As {@link #startSetup(boolean, sosgsgmp.setup.TitlesMode)}; {@code coop}: the lobby is co-op (spec §5 Co-op). */
+    private void startSetup(boolean living, sosgsgmp.setup.TitlesMode titles, boolean coop) throws Exception {
+        HostedLobby h = new HostedLobby(new LobbySettings("normal", 4).withLivingWorld(living).withTitles(titles).withCoop(coop),
+                "Ann", "Ann".hashCode(), BUILDS, 0);
         lobby = h;
         lobbies.add(h);
         JoinedLobby jb = join(h, "Bob");
@@ -532,6 +537,66 @@ class LoopbackSetupTest {
         byte[][] got = new byte[1][];
         until("the world on a joining PC", () -> (got[0] = s.takeWorld()) != null);
         return got[0];
+    }
+
+    /**
+     * Spec §5 Co-op: every PC knows the lobby is co-op; only the host picks and is ready, and a joiner's pick changes
+     * nothing; the world is built with the host's pick alone. Every player keeps their slot as their PC's number, but
+     * plays slot 0. Before the start, the host's landing reaches every PC as a resync at step 0, and the game starts
+     * once every PC said it loaded it.
+     */
+    @Test
+    void aCoopSetupBuildsOneHumanAndTheHostsLandingReachesEveryPcBeforeTheStart() throws Exception {
+        startSetup(false, sosgsgmp.setup.TitlesMode.NONE, true);
+        assertTrue(host.coop() && bob.coop() && cid.coop(), "the Welcome carries co-op");
+        build(256);
+        host.generate(A);
+        until("matching results", host.step()::canConfirm);
+        host.confirm();
+        until("factions everywhere", () -> bob.factions() != null && cid.factions() != null);
+        assertTrue(host.factions().coop() && bob.factions().coop());
+        bob.pick(pick("Bob", 20, 10));
+        host.pick(pick("Ann", 10, 10));
+        until("the host's pick on every PC", () -> names(bob).equals(List.of("Ann")) && names(cid).equals(List.of("Ann")));
+        until("a few more rounds", () -> true);
+        assertEquals(List.of("Ann"), names(host), "a joiner's pick changes nothing");
+        assertFalse(host.factions().canInitialize(), "the host isn't ready");
+        host.ready(true);
+        until("only the host's Ready is needed", host.factions()::canInitialize);
+        host.initialize();
+        byte[] save = world(host);
+        assertEquals(List.of(List.of("Ann")), hostWorld.built.stream().map(h -> h.stream().map(FactionPick::name).toList()).toList(),
+                "one human: the host's pick");
+        assertArrayEquals(save, world(bob));
+        assertArrayEquals(save, world(cid));
+        assertEquals(2, bob.factions().slotOf(2), "Cid's PC number");
+        assertEquals(0, bob.factions().humanSlotOf(2), "every player plays slot 0");
+        assertEquals(-1, bob.factions().humanSlotOf(9), "a player without a slot");
+        assertTrue(host.campaign().coop());
+        for (SetupSession s : List.of(host, bob, cid))
+            s.worldLoaded(77);
+        WorldResync landing = new WorldResync(0, new byte[] {4, 2}, save);
+        assertThrows(IllegalStateException.class, () -> bob.resync(landing), "only the host resyncs");
+        host.resync(landing);
+        assertNotNull(host.takeResync(), "the host loads its own landing too");
+        WorldResync[] got = new WorldResync[2];
+        until("the landing at both joiners", () -> {
+            if (got[0] == null)
+                got[0] = bob.takeResync();
+            if (got[1] == null)
+                got[1] = cid.takeResync();
+            return got[0] != null && got[1] != null;
+        });
+        for (WorldResync r : got) {
+            assertEquals(0, r.step());
+            assertArrayEquals(save, r.save());
+        }
+        host.startSpot();
+        bob.startSpot();
+        until("Ann and Bob ready on Cid's PC", () -> cid.factions().progress(1) == Progress.READY);
+        assertFalse(host.factions().started(), "Cid hasn't loaded the landing");
+        cid.startSpot();
+        until("started everywhere", () -> host.factions().started() && bob.factions().started() && cid.factions().started());
     }
 
     @Test
