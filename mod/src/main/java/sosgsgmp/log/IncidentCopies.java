@@ -1,35 +1,45 @@
 package sosgsgmp.log;
 
 import java.io.IOException;
-import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
- * The recorder's incident copies (SOS-248) in its folder: {@code <log name>-<step>-<why>.rec}, whose log name starts
- * with the log's date, so with a digit. The current files, {@code <host|join>-<player>.rec}, are never touched. Plain
- * Java.
+ * The recorder's copies (SOS-248) in the logs and their folders: an incident's, {@code <log name>-<step>-<why>.rec}, and
+ * a session end's, {@code <log name>.rec}, whose log name starts with the log's date, so with a digit; on the host also
+ * the joining PCs' incident copies. The live files, {@code <host|join>-<player>.rec}, are never touched, nor the copies
+ * beside the campaign records, which the campaigns keep. Plain Java.
  */
 public final class IncidentCopies {
 
-    /** The copies kept, the newest. */
-    public static final int KEEP = 20;
+    /** The copies kept, the newest: 4 MB each. */
+    public static final int KEEP = 40;
 
     private IncidentCopies() {
     }
 
-    /** Deletes all but the {@code keep} newest copies in {@code dir}; how many went. A folder not there has none. */
+    /** A copy of the recorder by its name, not a live file. */
+    public static boolean isCopy(Path file) {
+        String name = file.getFileName().toString();
+        return name.endsWith(".rec") && Character.isDigit(name.charAt(0));
+    }
+
+    /**
+     * Deletes all but the {@code keep} newest copies in {@code dir} and the folders in it; how many went. A folder not
+     * there has none.
+     */
     public static int prune(Path dir, int keep) throws IOException {
         if (!Files.isDirectory(dir))
             return 0;
         List<Path> copies = new ArrayList<>();
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(dir, "*.rec")) {
-            for (Path f : files)
-                if (Character.isDigit(f.getFileName().toString().charAt(0)))
+        try (Stream<Path> files = Files.walk(dir)) {
+            for (Path f : (Iterable<Path>) files::iterator)
+                if (Files.isRegularFile(f) && isCopy(f))
                     copies.add(f);
         }
         if (copies.size() <= keep)

@@ -13,7 +13,8 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 /**
- * This PC's campaign records (SOS-64): one file per save, {@code <campaign id>-<number>.txt}, in one folder. A record
+ * This PC's campaign records (SOS-64): one file per save, {@code <campaign id>-<number>.txt}, in one folder, the newest
+ * saves' with the recorder's copy beside them ({@link #recorderFile}). A record
  * that can't be read is left out of the list with the reason kept in {@link #problems()}, so one broken file doesn't
  * hide the others. An older version's folder, if given, is read too; a record in both counts once, the new one (SOS-155).
  * Plain Java; the game's save files are the caller's.
@@ -21,6 +22,9 @@ import java.util.stream.Stream;
 public final class CampaignStore {
 
     private static final String ENDING = ".txt";
+    private static final String RECORDER = ".rec";
+    /** The recorder copies kept per campaign, the newest saves': 4 MB each. */
+    public static final int KEEP_RECORDER_COPIES = 20;
     /** No save number: save numbers start at 1. */
     public static final int NO_SAVE = 0;
 
@@ -136,6 +140,7 @@ public final class CampaignStore {
                 continue;
             try {
                 Files.deleteIfExists(file(campaignId, r.number()));
+                Files.deleteIfExists(recorderFile(campaignId, r.number()));
                 if (old != null)
                     Files.deleteIfExists(old.resolve(file(campaignId, r.number()).getFileName()));
             } catch (IOException e) {
@@ -144,6 +149,46 @@ public final class CampaignStore {
             gone.add(r);
         }
         return gone;
+    }
+
+    /**
+     * The recorder's copy as it was at save {@code number} (SOS-248), {@code <campaign id>-<number>.rec} beside its
+     * record, made or not.
+     */
+    public Path recorderFile(long campaignId, int number) {
+        return dir.resolve(Long.toHexString(campaignId) + "-" + number + RECORDER);
+    }
+
+    /**
+     * Deletes {@code campaignId}'s recorder copies but the {@code keep} of its highest-numbered saves, the newest; how
+     * many went.
+     */
+    public int pruneRecorderCopies(long campaignId, int keep) {
+        String prefix = Long.toHexString(campaignId) + "-";
+        List<Integer> numbers = new ArrayList<>();
+        if (!Files.isDirectory(dir))
+            return 0;
+        try (Stream<Path> files = Files.list(dir)) {
+            for (Path f : (Iterable<Path>) files::iterator) {
+                String name = f.getFileName().toString();
+                if (!name.startsWith(prefix) || !name.endsWith(RECORDER))
+                    continue;
+                try {
+                    numbers.add(Integer.parseInt(name.substring(prefix.length(), name.length() - RECORDER.length())));
+                } catch (NumberFormatException e) {
+                    // another file of that pattern: not a copy this store made
+                }
+            }
+            numbers.sort(Comparator.reverseOrder());
+            int gone = 0;
+            for (int i = keep; i < numbers.size(); i++) {
+                Files.deleteIfExists(recorderFile(campaignId, numbers.get(i)));
+                gone++;
+            }
+            return gone;
+        } catch (IOException e) {
+            throw new UncheckedIOException("SOSGSGMP: can't delete the older recorder copies in " + dir, e);
+        }
     }
 
     private Path file(long campaignId, int number) {

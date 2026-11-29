@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Supplier;
 
 import sosgsgmp.log.RecorderStream;
 import sosgsgmp.net.Message;
@@ -49,7 +50,15 @@ public final class ReportOutbox {
 
     /** A log that grows: sent from its start, then each new part. */
     public void follow(Path file) {
-        logs.add(new Followed(file, file.getFileName().toString()));
+        follow(() -> file);
+    }
+
+    /**
+     * A log that grows and may move (this PC's playtest log, into its campaign's folder): read where {@code file} says
+     * it is now, under the name it has now.
+     */
+    public void follow(Supplier<Path> file) {
+        logs.add(new Followed(file, file.get().getFileName().toString()));
     }
 
     /**
@@ -156,12 +165,12 @@ public final class ReportOutbox {
     }
 
     private static final class Followed {
-        private final Path file;
+        private final Supplier<Path> file;
         private final String name;
         private long size;
         private long sent;
 
-        Followed(Path file, String name) {
+        Followed(Supplier<Path> file, String name) {
             this.file = file;
             this.name = name;
         }
@@ -169,7 +178,7 @@ public final class ReportOutbox {
         /** Its size now; a file that went or can't be read is left as it was. */
         void look() {
             try {
-                size = Math.max(sent, Files.size(file));
+                size = Math.max(sent, Files.size(file.get()));
             } catch (IOException e) {
                 // the log isn't there (yet): nothing to send from it
             }
@@ -177,7 +186,7 @@ public final class ReportOutbox {
 
         Message.Report piece(int n) {
             ByteBuffer buffer = ByteBuffer.allocate(n);
-            try (SeekableByteChannel in = Files.newByteChannel(file)) {
+            try (SeekableByteChannel in = Files.newByteChannel(file.get())) {
                 in.position(sent);
                 while (buffer.hasRemaining() && in.read(buffer) > 0) {
                     // reads until the piece is full or the file ends

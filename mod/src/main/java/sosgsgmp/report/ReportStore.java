@@ -9,12 +9,14 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.Locale;
 
+import sosgsgmp.campaign.DataLayout;
 import sosgsgmp.log.RecorderStream;
 import sosgsgmp.net.Message;
 
 /**
- * The host's reports from one joining PC (SOS-133): each piece written at its offset into that PC's folder, under a
- * name made here from the one sent, never a path. A repeated piece, or one past a gap, changes nothing, so a file
+ * The host's reports from one joining PC (SOS-133): each piece written at its offset into one of that PC's two folders,
+ * its saves into the reports' and everything else into the logs' ({@link DataLayout#isSave}), under a name made here
+ * from the one sent, never a path. A repeated piece, or one past a gap, changes nothing, so a file
  * already here is never sent twice. Per session, at most {@link #MAX_LOGS} of logs and {@link #MAX_FILES} of whole
  * files. A joining PC's recorder stream ({@value RecorderStream#NAME}, SOS-248) is kept apart, outside the caps, as a
  * ring of two files of at most {@link #STREAM_FILE} bytes each: the stream itself, and {@code recorder.stream.1}, the
@@ -31,6 +33,7 @@ public final class ReportStore {
     /** The first bytes of a stream file: the magic, then format 1 as an int, then an int of 0. */
     public static final byte[] STREAM_MAGIC = { 'S', 'O', 'S', 'G', 'S', 'T', 'R', 'M', 0, 0, 0, 1, 0, 0, 0, 0 };
 
+    private final Path saves;
     private final Path dir;
     /** The joining PC's stream offset this store expects next: this session's stream starts at 0. */
     private long streamNext;
@@ -42,8 +45,9 @@ public final class ReportStore {
     private long files;
     private boolean capped;
 
-    /** The folder for one PC's files, and its player's name for the log's lines. */
-    public ReportStore(Path dir, String who) {
+    /** The folders for one PC's saves and for its other files, and its player's name for the log's lines. */
+    public ReportStore(Path saves, Path dir, String who) {
+        this.saves = saves;
         this.dir = dir;
         this.who = who;
     }
@@ -71,8 +75,10 @@ public final class ReportStore {
             return "reports: " + who + "'s " + (log ? "logs" : "files") + " are over this session's cap; the rest is dropped";
         }
         Path file = dir.resolve(clean(r.name()));
+        if (DataLayout.isSave(file))
+            file = saves.resolve(file.getFileName());
         try {
-            Files.createDirectories(dir);
+            Files.createDirectories(file.getParent());
             long have = Files.isRegularFile(file) ? Files.size(file) : 0;
             if (r.offset() != have)
                 return null; // a repeat, a file already here, or a gap

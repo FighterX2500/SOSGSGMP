@@ -15,6 +15,7 @@ import sosgsgmp.game.DataFolders;
 import sosgsgmp.lobby.LobbyPrefs;
 import sosgsgmp.log.RecorderStream;
 import sosgsgmp.net.Message;
+import sosgsgmp.report.CrashCopies;
 import sosgsgmp.report.HsErr;
 import sosgsgmp.report.ReportOutbox;
 import sosgsgmp.session.SetupSession;
@@ -22,13 +23,14 @@ import sosgsgmp.session.SetupSession;
 /**
  * SOSGSGMP: reports (SOS-133). A joining PC sends the host, in the background, its playtest log and Steam log as they
  * grow, the game's crash files and the JVM's {@code hs_err} files (SOS-246) of the last week it hasn't sent before, and
- * each campaign save with its record. The host keeps them in {@code %APPDATA%/songsofsyx/sosgsgmp/reports} (SOS-155). {@code reports=false} in a PC's lobby settings
- * stops its sending.
+ * each campaign save with its record. The host keeps the saves in {@code %APPDATA%/songsofsyx/sosgsgmp/reports} and
+ * everything else in {@code sosgsgmp/logs} (SOS-155), a folder per campaign and per player in each. {@code reports=false}
+ * in a PC's lobby settings stops its sending.
  */
 final class MpReports {
 
 	/** Crash files older than this aren't sent: they belong to games long gone. */
-	private static final long CRASH_AGE_MS = 7L * 24 * 3600 * 1000;
+	private static final long CRASH_AGE_MS = CrashCopies.AGE_MS;
 
 	private final SetupSession setup;
 	private final MpLog log;
@@ -65,10 +67,10 @@ final class MpReports {
 
 	private void start() {
 		started = true;
-		Path reports = layout.reports();
+		Path reports = layout.logs(); // sent.txt, the crash files this PC sent
 		if (setup.isHost()) {
-			setup.reportsTo(reports);
-			log.line("reports: joining PCs' logs and saves go to " + reports);
+			setup.reportsTo(layout.reports(), layout.logs());
+			log.line("reports: joining PCs' saves go to " + layout.reports() + ", their logs to " + layout.logs());
 			return;
 		}
 		if (!on()) {
@@ -78,7 +80,7 @@ final class MpReports {
 		outbox = new ReportOutbox();
 		if (log.recorder() != null) // this PC's own entries, as they come (SOS-248)
 			outbox.stream(new RecorderStream(log.recorder()));
-		outbox.follow(log.file());
+		outbox.follow(log::file); // it moves into its campaign's folder once the campaign is known
 		if (setup.network().startsWith("Steam")) {
 			Path steam = newest(layout.logs(), "*-steam.log");
 			if (steam != null)

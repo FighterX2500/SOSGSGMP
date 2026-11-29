@@ -155,7 +155,7 @@ class Run:
         return [e for e in self.ev[w] if e.get("event") == kind and all(e.get(k) == v for k, v in match.items())]
 
     def log(self, w):
-        return "".join(p.read_text(encoding="utf-8", errors="replace") for p in sorted((self.home(w) / "logs").glob("*.log")))
+        return "".join(p.read_text(encoding="utf-8", errors="replace") for p in twopc.session_logs(self.home(w)))
 
     def shot(self, w, note):
         """A screenshot on w, unless a loading window is open there (a shot at its freeze would deadlock the game)."""
@@ -629,7 +629,7 @@ def keep_logs(name, run):
         folder = OUT / "logs" / name / w
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
-        for p in (run.home(w) / "logs").glob("*.log"):
+        for p in twopc.session_logs(run.home(w)):
             shutil.copy2(p, folder / p.name)
 
 
@@ -3002,7 +3002,7 @@ def received(text, b, n, good):
 
 
 def log_files(run, w):
-    return {p.name for p in (run.home(w) / "logs").glob("*.log")}
+    return {p.relative_to(run.home(w) / "logs").as_posix() for p in twopc.session_logs(run.home(w))}
 
 
 def log_of(run, w, names):

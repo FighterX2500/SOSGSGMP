@@ -293,10 +293,10 @@ public interface SetupSession {
     }
 
     /**
-     * Host: joining PCs' reports go under {@code dir}, a folder per campaign and per player (SOS-133). Until this is
-     * called, their pieces are dropped.
+     * Host: joining PCs' reports go under {@code saves} (their saves) and {@code logs} (all else), a folder per campaign
+     * and per player in each (SOS-133). Until this is called, their pieces are dropped.
      */
-    default void reportsTo(Path dir) {
+    default void reportsTo(Path saves, Path logs) {
     }
 
     /** What carries the session's connections, for the playtest log. */

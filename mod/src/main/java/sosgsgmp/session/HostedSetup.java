@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import sosgsgmp.campaign.Campaign;
+import sosgsgmp.campaign.DataLayout;
 import sosgsgmp.campaign.SaveOrder;
 import sosgsgmp.lobby.Builds;
 import sosgsgmp.lobby.LobbyPlayer;
@@ -98,8 +99,8 @@ public final class HostedSetup implements SetupSession {
     /** The world resync this PC sent, until it takes it to load; null otherwise. */
     private WorldResync resync;
     private final Chat chat;
-    /** Where joining PCs' reports go; null until {@link #reportsTo} (SOS-133). */
-    private Path reportsDir;
+    /** Where joining PCs' saves and their other reports go; null until {@link #reportsTo} (SOS-133). */
+    private Path reportsDir, reportLogsDir;
     /** Each joining player's reports this session, by player id. */
     private final Map<Integer, ReportStore> reports = new HashMap<>();
     private final Pauses pauses = new Pauses();
@@ -780,17 +781,20 @@ public final class HostedSetup implements SetupSession {
     }
 
     @Override
-    public void reportsTo(Path dir) {
-        reportsDir = dir;
+    public void reportsTo(Path saves, Path logs) {
+        reportsDir = saves;
+        reportLogsDir = logs;
     }
 
-    /** A piece of player {@code id}'s files: into their folder of this campaign's reports. */
+    /** A piece of player {@code id}'s files: into their folders of this campaign's reports and logs. */
     private void report(int id, Message.Report r) {
         if (reportsDir == null)
             return;
-        ReportStore store = reports.computeIfAbsent(id, i -> new ReportStore(reportsDir
-                .resolve(campaign == null ? "new game" : String.format("%016x", campaign.id()))
-                .resolve(factions.slotOf(i) + "-" + ReportStore.clean(name(i))), name(i)));
+        ReportStore store = reports.computeIfAbsent(id, i -> {
+            String folder = campaign == null ? "new game" : DataLayout.folder(campaign.id());
+            String player = factions.slotOf(i) + "-" + ReportStore.clean(name(i));
+            return new ReportStore(reportsDir.resolve(folder).resolve(player), reportLogsDir.resolve(folder).resolve(player), name(i));
+        });
         String line = store.accept(r);
         if (line != null)
             notes.add(line);

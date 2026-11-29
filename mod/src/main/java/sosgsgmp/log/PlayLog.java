@@ -24,7 +24,7 @@ public final class PlayLog implements AutoCloseable {
     private static final int MAX_NAME = 32;
 
     private final Clock clock;
-    private final Path file;
+    private Path file;
     private Writer out;
     private IOException failure;
 
@@ -77,6 +77,41 @@ public final class PlayLog implements AutoCloseable {
     private void fail(IOException e) {
         failure = e;
         close();
+    }
+
+    /**
+     * Moves the file into {@code dir} under its name, and goes on writing there: a session's log into its campaign's
+     * folder once the campaign is known. Nothing happens when it is there already or when the log has stopped. When the
+     * move fails the log goes on where it was, and the exception says why.
+     */
+    public void moveTo(Path dir) throws IOException {
+        if (out == null || dir.equals(file.getParent()))
+            return;
+        Path to = dir.resolve(file.getFileName());
+        Writer w = out;
+        out = null;
+        try {
+            w.close(); // Windows moves no file that is open
+        } catch (IOException e) {
+            failure = e; // what it held may be lost: the log stops, as at any failure
+            throw e;
+        }
+        IOException failed = null;
+        try {
+            Files.createDirectories(dir);
+            Files.move(file, to);
+            file = to;
+        } catch (IOException e) {
+            failed = e;
+        }
+        try {
+            out = Files.newBufferedWriter(file, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
+        } catch (IOException e) {
+            fail(e);
+            throw e;
+        }
+        if (failed != null)
+            throw failed;
     }
 
     /** The file, written or meant to be. */

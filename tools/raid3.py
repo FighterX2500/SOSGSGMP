@@ -69,6 +69,8 @@ def prep(source):
         else:
             records = first(source / "sosgsgmp" / "reports", source / "sosgsgmp-reports") / CAMPAIGN / reports
         manifest = records / ("%s-%s.txt" % (CAMPAIGN, NUMBER))
+        if reports is not None:  # layout 2: a joining PC's records are with its logs, its saves stay in the reports
+            manifest = first(source / "sosgsgmp" / "logs" / CAMPAIGN / reports / manifest.name, manifest)
         save = re.search(r"(?m)^file=(.+)$", manifest.read_text(encoding="utf-8")).group(1).strip()
         if reports is None:
             save_from = first(source / "sosgsgmp" / "saves" / save, source / "saves" / "saves" / save)
@@ -141,7 +143,7 @@ class Games:
         return out
 
     def log(self, k):
-        return "".join(p.read_text(encoding="utf-8", errors="replace") for p in sorted((self.home(k) / "logs").glob("*.log")))
+        return "".join(p.read_text(encoding="utf-8", errors="replace") for p in twopc.session_logs(self.home(k)))
 
 
 def drive(games, run):

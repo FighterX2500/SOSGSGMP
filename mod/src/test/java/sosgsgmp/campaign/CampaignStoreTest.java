@@ -2,6 +2,7 @@ package sosgsgmp.campaign;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -212,6 +213,30 @@ public class CampaignStoreTest {
         List<CampaignRecord> gone = store.rotate(CAMPAIGN_FOR_TESTS.id(), 2, CampaignStore.NO_SAVE);
         assertEquals(List.of(4, 3, 2), gone.stream().map(CampaignRecord::number).toList());
         assertEquals(List.of(6, 5, 1), store.all().stream().map(CampaignRecord::number).toList());
+    }
+
+    @Test
+    void recorderCopiesSitBesideTheirRecordsAndGoWithThemOrPastTheNewest() throws IOException {
+        CampaignStore store = new CampaignStore(dir);
+        long id = CAMPAIGN_FOR_TESTS.id();
+        Path other = Files.writeString(dir.resolve("abc-1.rec"), "another campaign's");
+        for (int n = 1; n <= 5; n++) {
+            store.write(record(n, CampaignRecord.Kind.AUTO, 100 + n));
+            Files.writeString(store.recorderFile(id, n), "rec " + n);
+        }
+        assertEquals(dir.resolve("f00dcafe12345678-3.rec"), store.recorderFile(id, 3), "named as its record, .rec");
+        assertEquals(5, store.all().size(), "a copy is no record");
+
+        store.rotate(id, 3, CampaignStore.NO_SAVE);
+        assertTrue(Files.notExists(store.recorderFile(id, 2)) && Files.notExists(store.recorderFile(id, 1)), "gone with their records");
+
+        assertEquals(1, store.pruneRecorderCopies(id, 2));
+        assertTrue(Files.notExists(store.recorderFile(id, 3)));
+        assertEquals("rec 5", Files.readString(store.recorderFile(id, 5)));
+        assertEquals("rec 4", Files.readString(store.recorderFile(id, 4)));
+        assertNotNull(store.find(id, 3), "the record stays");
+        assertTrue(Files.exists(other), "another campaign's copies are its own");
+        assertEquals(0, store.pruneRecorderCopies(id, 2));
     }
 
     /**
