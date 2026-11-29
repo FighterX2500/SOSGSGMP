@@ -79,7 +79,8 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 		if (autopilot != null)
 			autopilot.loading();
 		FactionStep f = setup.factions();
-		int seed = resumed == null ? setup.choices().seed() : resumed.campaign().seed();
+		// co-op from a save (spec §5 Co-op) has no map: its seed is the save's, the same on every PC
+		int seed = resumed != null ? resumed.campaign().seed() : setup.fromSave() ? Campaign.seedOf(save) : setup.choices().seed();
 		Message.Restart restart = setup.restartInfo();
 		// every PC names the same start: the host's world, or the campaign's save (a restart's, which a rejoining PC lacks)
 		long startId = resumed == null ? WorldSetupAdapter.startId(save)
@@ -112,8 +113,9 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 				}
 			}
 		if (setup.coop()) {
-			// co-op (spec §5 Co-op): one city, the host's; only the host lands, and its game reaches every PC (MpCoopStart)
-			if (setup.isHost())
+			// co-op (spec §5 Co-op): one city, the host's; only the host lands, and its game reaches every PC (MpCoopStart).
+			// From a save the city stands: nobody lands
+			if (setup.isHost() && !setup.fromSave())
 				game.openLanding();
 		} else if (resumed == null && !setup.isHost() && f.living()) {
 			int[] capital = game.capitalOf(f.slotOf(setup.localPlayerId())); // a carve may have moved it from the spot (SOS-187)

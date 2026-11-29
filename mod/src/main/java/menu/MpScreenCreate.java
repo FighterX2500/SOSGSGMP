@@ -69,6 +69,27 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 				create(true);
 			}
 		});
+		screen.addButt(new MenuScreen.ScreenButton("co-op from a save") {
+			@Override
+			protected void clickA() {
+				remember(LobbyPrefs.parsePort(port.text())); // the save's list hosts with this form's name, port and limit
+				mp.openCoopSave();
+			}
+
+			@Override
+			protected void renAction() {
+				activeSet(coop);
+			}
+
+			@Override
+			public boolean hover(COORDINATE mCoo) {
+				if (!super.hover(mCoo))
+					return false;
+				tip("Co-op from a save", "Instead of a new world, the shared city is one of your game's saves, a single player"
+						+ " game say: pick it from the list. Every player loads it at the start and plays that city together.");
+				return true;
+			}
+		});
 		add(screen);
 
 		GuiSection form = new GuiSection();
@@ -156,6 +177,7 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 	private CLICKABLE worldButton(CharSequence label, boolean living, boolean shared) {
 		CharSequence tip = shared ? "One city for everyone. Only the host picks the faction, its race and location, and places "
 				+ "the landing party; every player then plays that city together, and every player's actions apply on every PC."
+				+ " Or start from one of your game's saves: Co-op from a save."
 				: living ? "The world is built around the host. Every other player then picks a spot on the real map, "
 				+ "with its kingdoms, borders and roads, and their city-state is carved there."
 				: "The world is built as in vanilla, around every player's capital, picked on the bare terrain.";
@@ -286,13 +308,7 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 			error.clear().add("The port must be a number from 1 to 65535.");
 			return;
 		}
-		String n = Lobby.cleanName(name.text());
-		mp.prefs.name = n;
-		if (p > 0)
-			mp.prefs.port = p;
-		mp.prefs.maxPlayers = players.get();
-		mp.prefs.difficulty = mp.modes.keys[mode];
-		mp.savePrefs();
+		String n = remember(p);
 		LobbySettings settings = new LobbySettings(mp.modes.keys[mode], players.get()).withLivingWorld(livingWorld).withTitles(titles)
 				.withCoop(coop);
 		if (steam) {
@@ -309,6 +325,18 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 		} catch (IOException e) {
 			error.clear().add("Can't open port ").add(p).add(": ").add(String.valueOf(e.getMessage()));
 		}
+	}
+
+	/** Remembers the form's name, port (when {@code p} is one), player limit and difficulty; the name, cleaned. */
+	private String remember(int p) {
+		String n = Lobby.cleanName(name.text());
+		mp.prefs.name = n;
+		if (p > 0)
+			mp.prefs.port = p;
+		mp.prefs.maxPlayers = players.get();
+		mp.prefs.difficulty = mp.modes.keys[mode];
+		mp.savePrefs();
+		return n;
 	}
 
 	@Override
