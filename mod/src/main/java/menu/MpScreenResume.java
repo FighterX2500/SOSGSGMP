@@ -31,7 +31,8 @@ import view.menu.MenuScreen;
 /**
  * SOSGSGMP: Load Saved Lobby (spec §11 Resuming, SOS-64): this PC's campaign saves, newest first, in a list that scrolls
  * as vanilla's load screen does (SOS-228). The host picks one and opens a lobby over IP or Steam with its name and port
- * from Create Lobby; only the campaign's players can join it.
+ * from Create Lobby; only the campaign's players can join it. A co-op campaign (spec §5 Co-op) opens as co-op from
+ * this PC's save of it, which anyone can join.
  */
 final class MpScreenResume extends GUI.Shadower implements SC {
 
@@ -169,8 +170,8 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 			for (int p = 0; p < r.campaign().players().size(); p++)
 				line.add(p == 0 ? "" : ", ").add(r.campaign().players().get(p).name());
 			if (r.campaign().coop())
-				line.add("  (co-op: can't be resumed yet)");
-			else if (!present.get(i))
+				line.add("  (co-op: anyone can join)");
+			if (!present.get(i))
 				line.add("  (its game save is gone)");
 			line.color(present.get(i) ? COLOR.WHITE100 : COLORS.inactive);
 			line.setMaxWidth(ROW_WIDTH - 24).setMultipleLines(false); // one line, cropped before the list's slider
@@ -180,7 +181,8 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 			note.add("No campaign saves on this PC yet: the host saves a campaign from the multiplayer panel while playing.");
 		else
 			note.add("You host as ").add(mp.prefs.name).add(", on port ").add(mp.prefs.port)
-					.add(" over IP (set both on Create Lobby). Every player of the campaign has to join before the game can start.");
+					.add(" over IP (set both on Create Lobby). Every player of the campaign has to join before the game can start;")
+					.add(" anyone can join a co-op campaign.");
 		if (!store.problems().isEmpty())
 			error.add(store.problems().size()).add(" campaign record(s) couldn't be read: ").add(store.problems().get(0));
 	}
@@ -191,10 +193,8 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 			return false;
 		CampaignRecord r = records.get(selected);
 		Campaign c = r.campaign();
-		if (c.coop()) { // spec §5 Co-op: a shared city's resume needs every PC to load one save, not each its own
-			error.clear().add("This is a co-op campaign: resuming a co-op campaign isn't supported yet.");
-			return false;
-		}
+		if (c.coop()) // spec §5 Co-op: every PC loads this PC's save of the shared city, whoever joins
+			return hostCoop(r, steam);
 		if (c.player(mp.prefs.playerKey) == null) {
 			error.clear().add("This PC's player key isn't in the campaign any more (its lobby settings were reset), so it can't host it.");
 			return false;
@@ -211,6 +211,17 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 			return true;
 		} catch (IOException e) {
 			error.clear().add("Can't open port ").add(mp.prefs.port).add(": ").add(String.valueOf(e.getMessage()));
+			return false;
+		}
+	}
+
+	/** A co-op campaign's save: its lobby opens as co-op from this PC's save, which goes to every PC at the start. */
+	private boolean hostCoop(CampaignRecord r, boolean steam) {
+		try {
+			MpCoopSave.ofCampaign(mp, r).host(mp, steam);
+			return true;
+		} catch (IOException e) {
+			error.clear().add("Can't host ").add(r.campaign().name()).add(": ").add(String.valueOf(e.getMessage()));
 			return false;
 		}
 	}
