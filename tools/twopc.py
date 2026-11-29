@@ -203,10 +203,17 @@ def relaunched(launcher):
 
 
 def game_running_here():
+    """A game of this runner's (in its data folders) or the player's own (the real data folder's mods, or none) runs
+    here. Other tools' games, each in data folders of its own (SOSDET's rig, another worktree's runner), don't count."""
     out = subprocess.run(["powershell", "-NoProfile", "-Command",
-                          "(Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { $_.ExecutablePath -like '%s\\*' }).ProcessId"
-                          % str(GAME).replace("/", "\\")], capture_output=True, text=True).stdout.split()
-    return bool(out)
+                          "(Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object { $_.ExecutablePath -like '%s\\*' }).CommandLine"
+                          % str(GAME).replace("/", "\\")], capture_output=True, text=True).stdout.splitlines()
+    for cmd in (c.lower() for c in out if c.strip()):
+        if "util.error.errormessage" in cmd:
+            continue
+        if str(INST).lower() in cmd or str(REAL).lower() in cmd or "\\mods\\" not in cmd:
+            return True
+    return False
 
 
 def running(pid):
@@ -345,6 +352,12 @@ def main():
                          " its end, picks the oldest and hosts it, with a shot of the list before and after (SOS-228)")
     ap.add_argument("--late-capital", default="", metavar="X:Y",
                     help="with --hot-join: the late game picks this world tile when the carving rule takes it (SOS-216)")
+    ap.add_argument("--coop-rejoin", type=int, default=-1, metavar="STEP",
+                    help="with --coop and --quit or --crash remote:STEP: once the joiner's game has left or died, and the"
+                         " host's game, playing on alone, is at this step, the joiner starts again and joins the running"
+                         " game (spec 5 Co-op); the host accepts, every PC loads the host's game at one step, and both play"
+                         " on with equal hashes. With --hot-join too, the late game joins the running co-op game as a new"
+                         " player")
     ap.add_argument("--join-answer", choices=("accept", "refuse"), default="accept",
                     help="with --hot-join: the host's answer to the late game")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds before the runner gives up")
@@ -382,8 +395,10 @@ def main():
         fail("--on-missing freeze is for --resume or --campaign: a new game has nobody missing")
     if args.no_joiner and not args.resume:
         fail("--no-joiner is for --resume")
-    if args.coop and (args.living or args.campaign or args.hot_join >= 0 or args.local_joiner):
-        fail("--coop is for a two-player game: not with --living, --campaign, --hot-join or --local-joiner")
+    if args.coop and (args.living or args.campaign or args.local_joiner):
+        fail("--coop is for a two-player game: not with --living, --campaign or --local-joiner")
+    if args.coop_rejoin >= 0 and (not args.coop or args.resume or not (args.quit >= 0 or crash_who == "remote")):
+        fail("--coop-rejoin is for --coop with --quit STEP or --crash remote:STEP, without --resume")
     if args.from_save and (not args.coop or args.resume or not pathlib.Path(args.from_save).is_file()):
         fail("--from-save is a game save file, with --coop and without --resume")
     if args.hot_join >= 0 and args.resume:
@@ -519,6 +534,7 @@ def main():
     chose_lost = False
     coop_sent = set()
     rejoin_started = False
+    coop_rejoined = False
     done = {}
     deadline = time.time() + args.timeout
     while time.time() < deadline:
@@ -534,7 +550,8 @@ def main():
             evs = events(text)
             for e in evs[seen[who]:]:
                 log("%s %s" % (who, json.dumps(e)))
-                if e["event"] in ("done", "closed", "desyncexit", "quitexit", "crash", "mismatch", "frozeexit"):
+                if e["event"] in ("done", "closed", "desyncexit", "quitexit", "crash", "mismatch", "frozeexit") or (
+                        args.coop and e["event"] == "quit"):
                     if not (who == "local" and rejoin_started and e["event"] == "frozeexit"):
                         done[who] = e
             seen[who] = len(evs)
@@ -579,8 +596,23 @@ def main():
                 start_here(local4, late, NETEM["local"])
                 late_started = True
                 log("the late game started on this PC: it asks to join the running game (SOS-190)")
+        if args.coop_rejoin >= 0 and not coop_rejoined:
+            # the joiner's game left (its Quit) or died (--crash); once the host, playing on, is at the step, it comes back
+            gone = [e for e in events(texts["join"]) if e["event"] in ("quit", "crash", "closed")]
+            steps = [e["step"] for e in events(texts["host"]) if e["event"] == "hash"]
+            if gone and steps and max(steps) >= args.coop_rejoin:
+                if args.here:
+                    start_here(local2, joiner.replace(",crash=%s," % crash_at, ",crash=-1,", 1)
+                               .replace(",quit=%d," % args.quit, ",quit=-1,", 1), NETEM["join"])
+                else:
+                    start_remote(rdir, joiner.replace(",crash=%s," % crash_at, ",crash=-1,", 1)
+                                 .replace(",quit=%d," % args.quit, ",quit=-1,", 1))
+                coop_rejoined = True
+                done.pop("join", None)  # its leaving was not its end
+                log("the joiner's game started again at host step %d: it joins the running co-op game" % max(steps))
         if args.coop:
-            coop_actions(texts, {"host": local, "join": local2}, coop_sent)
+            coop_actions(texts, {"host": local, "join": local2, "late": local4}, coop_sent,
+                         rejoin=args.coop_rejoin >= 0 or args.hot_join >= 0)
         if len(done) == len(who_all) or args.expect_refused and "join" in done:
             break
         if "host" not in done and not running(game_pid):
@@ -596,6 +628,8 @@ def main():
     evs = {w: events((run / ("%s-events.jsonl" % w)).read_text(encoding="utf-8")) for w in who_all}
     if args.expect_refused or args.same_files:
         sys.exit(0 if files_verdict(args, done, game_pid, (local, local2)) else 1)
+    if args.coop_rejoin >= 0 or args.coop and args.hot_join >= 0:
+        sys.exit(0 if coop_rejoin_verdict(args, evs, done) else 1)
     if args.crash and args.rejoin >= 0:
         sys.exit(0 if crash_rejoin_verdict(evs, done, "join" if crash_who == "remote" else "local") else 1)
     if args.crash:
@@ -702,10 +736,48 @@ COOP_ACTIONS = (
 )
 
 
-def coop_actions(texts, data, sent):
-    """Writes each co-op action due by the host's last hash step to its PC's command.txt, once."""
+# A co-op run where players leave and join (--coop-rejoin, --hot-join): who does what at a host hash step, before the
+# joiner leaves (its --quit or --crash comes later) and while it is gone; then, at host steps past each PC's own join
+# (its late coopready), what the PC that came back and the host do.
+COOP_REJOIN_ACTIONS = (
+    (600, "join", "recruit 5"), (600, "host", "pop"), (600, "join", "pop"),
+    (1800, "host", "army"), (1800, "join", "recruit 3"),
+    (4200, "host", "recruit 2"),
+)
+COOP_AFTER_JOIN = (
+    (1200, "join", "army"), (1200, "host", "recruit 2"), (1200, "late", "recruit 4"),
+    (2400, "host", "pop"), (2400, "join", "pop"), (2400, "late", "pop"),
+    (3600, "join", "recruit 3"), (3600, "late", "army"),
+)
+
+
+def coop_actions(texts, data, sent, rejoin=False):
+    """Writes each co-op action due by the host's last hash step to its PC's command.txt, once. With players who leave
+    and join (`rejoin`), a PC that came back gets its actions only once it plays again, counted from its join."""
     steps = [e["step"] for e in events(texts.get("host", "")) if e["event"] == "hash"]
     at = max(steps) if steps else -1
+    if rejoin:
+        joined = {w: [e["step"] for e in events(texts.get(w, "")) if e["event"] == "coopready" and e.get("late")]
+                  for w in ("join", "late")}
+        gone = [e for e in events(texts.get("join", "")) if e["event"] in ("quit", "crash")]
+        for i, (step, who, action) in enumerate(COOP_REJOIN_ACTIONS):
+            if ("b", i) in sent or at < step or who == "join" and gone:
+                continue
+            with open(data[who] / EVENTS.parent / "command.txt", "a", encoding="utf-8") as f:
+                f.write(action + chr(10))
+            sent.add(("b", i))
+            log("co-op: %s does '%s' (host at step %d)" % (who, action, at))
+        for w in ("join", "late"):
+            if not joined[w]:
+                continue
+            for i, (step, who, action) in enumerate(COOP_AFTER_JOIN):
+                if who not in (w, "host") or (w, i) in sent or at < joined[w][-1] + step:
+                    continue
+                with open(data[who] / EVENTS.parent / "command.txt", "a", encoding="utf-8") as f:
+                    f.write(action + chr(10))
+                sent.add((w, i))
+                log("co-op: %s does '%s' (host at step %d, %s joined at %d)" % (who, action, at, w, joined[w][-1]))
+        return
     for i, (step, who, action) in enumerate(COOP_ACTIONS):
         if i in sent or at < step:
             continue
@@ -741,6 +813,74 @@ def coop_verdict(evs, from_save):
     if held:
         log("co-op: desyncs, each resynced: %s" % held)
     return ok and not failed and not held
+
+
+def coop_rejoin_verdict(args, evs, done):
+    """Spec 5 Co-op, players leaving and joining the running game: the joiner left (--quit) or died (--crash) and the
+    host played on, with nobody holding; the joiner's game came back, asked, was accepted, and loaded the host's game at
+    one step every PC held at; a --hot-join late game joined as a new player the same way. After each join the host's
+    and the newcomer's hashes are equal on every common step, and nobody desynced; every action ran."""
+    ok = all(done.get(w, {}).get("event") == "done" for w in evs)
+    log("ended: %s" % {w: done.get(w, {}).get("event") for w in evs})
+    host = evs["host"]
+    hashes = {e["step"]: e["hash"] for e in host if e["event"] == "hash"}
+    joins = [e for e in host if e["event"] == "coopjoinat"]
+    sent = [e for e in host if e["event"] == "coopjoinsent"]
+    joined = [e for e in host if e["event"] == "coopjoined"]
+    log("host: joins at %s; sent %s; over %s" % ([(e["name"], e["pc"], e["hold"]) for e in joins],
+                                                 [(e["step"], e["bytes"]) for e in sent], [e["step"] for e in joined]))
+    want = (1 if args.coop_rejoin >= 0 else 0) + (1 if args.hot_join >= 0 else 0)
+    ok = ok and len(joins) == want and len(sent) == want and len(joined) == want
+    lines = [(e["t"], e["text"]) for e in host if e["event"] == "chatline"]
+    for who in [w for w in ("join", "late") if w in evs]:
+        e = evs[who]
+        if who == "join":
+            left = [x for x in e if x["event"] in ("quit", "crash")]
+            if not left:
+                log("join: never left")
+                ok = False
+                continue
+            told = [t for t, text in lines if t >= left[0]["t"] and ("left the game" in text or "dropped" in text)]
+            log("join %s at step %d; the host's chat said so %.1f s later" % (
+                left[0]["event"], left[0]["step"], (told[0] - left[0]["t"]) / 1000 if told else -1))
+            ok = ok and bool(told)
+            alone = [s for s in hashes if left[0]["step"] < s < (args.coop_rejoin if args.coop_rejoin >= 0 else 1 << 62)]
+            log("the host played on alone: %d hash steps from %s to %s" % (len(alone), min(alone, default=None), max(alone, default=None)))
+            ok = ok and len(alone) > 0
+        lobbies = [x["t"] for x in e if x["event"] == "lobby"]
+        ready = [x for x in e if x["event"] == "coopready" and x.get("late")]
+        if not ready:
+            log("%s: never joined the running game" % who)
+            ok = False
+            continue
+        r = ready[-1]
+        log("%s joined at step %d: %.1f s from its lobby, its loads %.1f s" % (
+            who, r["step"], (r["t"] - lobbies[-1]) / 1000 if lobbies else -1, r["loadSeconds"]))
+        mine = {x["step"]: x["hash"] for x in e if x["event"] == "hash" and x["step"] > r["step"]}
+        common = sorted(set(mine) & set(hashes))
+        differ = [s for s in common if mine[s] != hashes[s]]
+        span = common[-1] - common[0] if common else 0
+        log("after %s's join: %d common hash steps over %d steps, %d differ%s" % (
+            who, len(common), span, len(differ), (", first at %d" % differ[0]) if differ else ""))
+        ok = ok and len(common) >= 2 and not differ and span >= (5000 if who == "join" else 1200)
+    held = [(w, x["desyncStep"]) for w in evs for x in evs[w] if x["event"] == "desynchold"]
+    if held:
+        log("desyncs: %s" % held)
+    cmds = {w: [(x["action"], x["step"], x["result"]) for x in evs[w] if x["event"] == "cmd"] for w in evs}
+    for w in evs:
+        log("%s's actions %s" % (w, cmds[w]))
+    failed = [c for w in cmds for c in cmds[w] if c[2].startswith("failed") or c[2].startswith("refused")]
+    if failed:
+        log("actions that failed: %s" % failed)
+    joined_step = {w: [x["step"] for x in evs[w] if x["event"] == "coopready" and x.get("late")] for w in evs}
+    before = [c for c in cmds.get("join", []) if not joined_step.get("join") or c[1] < joined_step["join"][-1]]
+    after = [c for w in ("join", "late") for c in cmds.get(w, []) if joined_step.get(w) and c[1] >= joined_step[w][-1]]
+    host_after = [c for c in cmds["host"] if any(joined_step.get(w) and c[1] >= joined_step[w][-1] for w in ("join", "late"))]
+    log("actions: the joiner's before it left %d, the newcomers' after their join %d, the host's after %d" % (
+        len(before), len(after), len(host_after)))
+    ok = ok and not held and not failed and after and host_after and (before or args.coop_rejoin < 0)
+    log("RESULT: %s" % ("PASS" if ok else "FAIL"))
+    return bool(ok)
 
 
 def view_verdict(args, evs):
