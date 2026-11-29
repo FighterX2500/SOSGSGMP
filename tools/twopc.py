@@ -737,7 +737,10 @@ def coop_verdict(evs, from_save):
     if failed:
         log("co-op: actions that failed: %s" % failed)
     log("co-op: population as each PC read it: %s" % pops)
-    return ok and not failed
+    held = [(w, e["desyncStep"]) for w in evs for e in evs[w] if e["event"] == "desynchold"]
+    if held:
+        log("co-op: desyncs, each resynced: %s" % held)
+    return ok and not failed and not held
 
 
 def view_verdict(args, evs):
