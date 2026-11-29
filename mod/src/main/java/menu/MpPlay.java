@@ -66,8 +66,10 @@ final class MpPlay implements ACTION {
 	private final MpClosed closed;
 	/** Co-op: the host's landing, which every PC loads before the game starts (spec §5 Co-op). */
 	private final MpCoopStart coopStart;
-	/** Host, co-op: the players the pace waits for, as last set; a player who leaves is dropped from it. */
-	private int pacedPlayers;
+	/** Co-op: a player who joins the running game, and the hold every PC loads the host's game at for them. */
+	private final MpCoopJoin coopJoin;
+	/** Host, co-op: the PCs the pace waits for, as last set; a player who leaves is dropped from it, one who joins added. */
+	private int[] pacedPcs = new int[0];
 
 	MpPlay(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpLog log, MpSaves saves, MpExit exit, MpReports reports) {
 		this.setup = setup;
@@ -87,6 +89,7 @@ final class MpPlay implements ACTION {
 		this.hotJoin = new MpHotJoin(setup, game, saves, log, autopilot);
 		this.closed = new MpClosed(setup, engine, game);
 		this.coopStart = new MpCoopStart(setup, engine, game, log, autopilot);
+		this.coopJoin = new MpCoopJoin(setup, engine, game, saves, log, autopilot);
 	}
 
 	@Override
@@ -110,14 +113,14 @@ final class MpPlay implements ACTION {
 			setup.update();
 			coopStart.frame();
 			if (!setup.playing() && !setup.closed() && setup.factions().started()) {
-				engine.start(setup.isHost(), otherPcs(setup));
-				pacedPlayers = setup.players().size();
+				pacedPcs = otherPcs(setup);
+				engine.start(setup.isHost(), pacedPcs);
 				setup.play(engine);
 			}
-			if (setup.playing() && setup.coop() && setup.isHost() && setup.players().size() != pacedPlayers) {
-				pacedPlayers = setup.players().size(); // co-op: a player left, and the city plays on without their PC
-				engine.pace(true, otherPcs(setup));
-				log.line("co-op: the pace waits for PCs " + java.util.Arrays.toString(otherPcs(setup)) + " from step " + engine.step());
+			if (setup.playing() && setup.coop() && setup.isHost() && !java.util.Arrays.equals(otherPcs(setup), pacedPcs)) {
+				pacedPcs = otherPcs(setup); // co-op: a player left or joined, and the city plays on with the PCs there
+				engine.pace(true, pacedPcs);
+				log.line("co-op: the pace waits for PCs " + java.util.Arrays.toString(pacedPcs) + " from step " + engine.step());
 			}
 			if (setup.playing()) {
 				setup.exchange();
@@ -144,7 +147,10 @@ final class MpPlay implements ACTION {
 				if (!setup.coop()) // co-op: one city, nobody else's to view or station at (spec §5 Co-op)
 					views.frame();
 				saves.frame();
-				hotJoin.frame(); // after the saves: the snapshot and the founding save it waits for are done in their frame
+				if (setup.coop())
+					coopJoin.frame(); // co-op: a join while the game runs, one load for every PC (spec §5 Co-op)
+				else
+					hotJoin.frame(); // after the saves: the snapshot and the founding save it waits for are done in their frame
 				if (hotJoin.ended())
 					return;
 				exit.frame(); // after the saves: a save that ends the session ends it in the frame it is done

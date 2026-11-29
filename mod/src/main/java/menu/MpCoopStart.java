@@ -61,13 +61,14 @@ final class MpCoopStart {
 			WorldResync r = setup.takeResync();
 			if (r == null)
 				return;
-			if (r.step() != engine.step())
+			// a PC joining the running game takes the host's game at the join's step, from its engine's step 0
+			if (r.step() != engine.step() && setup.coopEnter() == null)
 				throw new IllegalStateException("SOSGSGMP: the host's co-op start is at step " + r.step() + ", this PC at "
 						+ engine.step());
 			loadsBefore = engine.loads();
 			loadStarted = System.nanoTime();
 			engine.worldResyncLoad(r);
-			log.line("co-op: loading the host's game at step " + r.step());
+			log.line("co-op: loading the host's game at step " + r.step() + (setup.coopEnter() != null ? ", joining the running game" : ""));
 			return;
 		}
 		// the load is done, and the landing view it opens again has closed (vanilla's, as for every save of a landed city)
@@ -80,8 +81,8 @@ final class MpCoopStart {
 		told = true;
 		log.line(String.format(Locale.ROOT, "co-op: the host's game loaded in %.1f s; this PC is ready", seconds));
 		if (autopilot != null)
-			autopilot.event("coopready", String.format(Locale.ROOT, "\"step\":%d,\"loadSeconds\":%.1f,\"pop\":%d,\"fromSave\":%b",
-					engine.step(), seconds, game.population(), setup.fromSave()));
+			autopilot.event("coopready", String.format(Locale.ROOT, "\"step\":%d,\"loadSeconds\":%.1f,\"pop\":%d,\"fromSave\":%b,\"late\":%b",
+					engine.step(), seconds, game.population(), setup.fromSave(), setup.coopEnter() != null));
 		setup.startSpot();
 	}
 }

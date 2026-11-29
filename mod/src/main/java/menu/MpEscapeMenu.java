@@ -42,10 +42,16 @@ public final class MpEscapeMenu {
 		/** Whether this PC's column has Leave and freeze: a joining PC's (spec §11 Freezing a player, SOS-194). */
 		boolean freezeOffered();
 
+		/** The Leave button's label: Leave and freeze, or in co-op Leave the game (spec §5 Co-op). */
+		CharSequence leaveLabel();
+
+		/** The line under Leave while it can run: what it does. */
+		CharSequence leaveInfo();
+
 		/** Why Leave and freeze can't run now; null when it can. */
 		CharSequence freezeRefusal();
 
-		/** Leave and freeze, once confirmed: the campaign is saved, this PC leaves, and its human is frozen. */
+		/** Leave and freeze, once confirmed: the campaign is saved, this PC leaves, and its human is frozen. In co-op: this PC leaves. */
 		void leaveFrozen();
 	}
 
@@ -56,7 +62,7 @@ public final class MpEscapeMenu {
 
 	private static final int REASON_WIDTH = 520;
 	/** Under Leave and freeze while it can run (owner, 2026-11-12; SOS-203). */
-	private static final CharSequence FREEZE_INFO = "Quit now and keep your city: it waits, frozen, and you continue later.";
+	static final CharSequence FREEZE_INFO = "Quit now and keep your city: it waits, frozen, and you continue later.";
 
 	private MpEscapeMenu() {
 	}
@@ -104,7 +110,7 @@ public final class MpEscapeMenu {
 		// vanilla's menu shows no hover boxes, so a greyed-out Save Campaign says why on the line below it
 		main.addDownC(2, reason(small, actions::saveRefusal));
 		if (actions.freezeOffered()) {
-			main.addDownC(6, new GButt.Glow(big.getText("leave and freeze")) {
+			main.addDownC(6, new GButt.Glow(big.getText(actions.leaveLabel())) {
 				@Override
 				protected void renAction() {
 					activeSet(actions.freezeRefusal() == null);
@@ -120,7 +126,7 @@ public final class MpEscapeMenu {
 			});
 			main.addDownC(2, reason(small, () -> { // why it is greyed out, or what it does
 				CharSequence why = actions.freezeRefusal();
-				return why != null ? why : FREEZE_INFO;
+				return why != null ? why : actions.leaveInfo();
 			}));
 		}
 		main.addDownC(6, button(big.getText(vanilla.options()), vanilla.openOptions()));

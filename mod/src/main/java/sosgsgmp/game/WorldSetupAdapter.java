@@ -37,6 +37,20 @@ public final class WorldSetupAdapter implements FactionWorld {
     /** The save's name in its temporary folder; the game adds its own file ending. */
     private static final String SAVE_NAME = "world";
 
+    /** The engine session's AI log start and seed, as {@link #beginSession} set them: a PC joining it needs both (co-op). */
+    private long sessionStartId;
+    private int sessionSeed;
+
+    /** The AI log's start ID of this PC's engine session, which every PC of it shares. */
+    public long sessionStartId() {
+        return sessionStartId;
+    }
+
+    /** The seed this PC's engine session began with (its load seed comes from it), which every PC of it shares. */
+    public int sessionSeed() {
+        return sessionSeed;
+    }
+
     /**
      * A living world's settling (owner, 2026-11-26): this PC's player takes on this PC's own picks (race, faction name,
      * ruler name, banner and titles), so the race screen and Customize Faction start from them and {@link #pick} reads
@@ -404,6 +418,8 @@ public final class WorldSetupAdapter implements FactionWorld {
     public void beginSession(boolean host, int pc, long startId, int seed, boolean coop) {
         if (Engine.active())
             throw new IllegalStateException("SOSGSGMP: an engine session is already running at the setup's load");
+        sessionStartId = startId;
+        sessionSeed = seed;
         Engine.begin();
         if (host)
             Engine.aiHost(startId);

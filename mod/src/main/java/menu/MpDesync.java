@@ -65,6 +65,11 @@ final class MpDesync {
 				message = null;
 				resyncChosen = setup.isHost();
 				LOG.ln("SOSGSGMP: the battle desynced at step " + h.desyncStep + ": every PC reloads the host's battle");
+			} else if (setup.isHost() && setup.coop() && setup.dropIfDesyncing(h.pc)) {
+				// co-op (spec §5 Co-op): a PC that keeps desyncing is dropped, and every PC left reloads the host's game
+				message = null;
+				resyncChosen = true;
+				LOG.ln("SOSGSGMP: PC " + h.pc + " desynced again at step " + h.desyncStep + ": dropped; every other PC resyncs");
 			} else {
 			message = setup.isHost()
 					? "The world desynced at step " + h.desyncStep + ": " + differs(h.pc) + "'s world differs from yours.\n"
@@ -108,7 +113,7 @@ final class MpDesync {
 		resyncedStep = pending.step();
 		LOG.ln("SOSGSGMP: world resync loaded at step " + resyncedStep + " in " + (System.nanoTime() - t) / 1_000_000 + " ms");
 		pending = null;
-		if (engine.desyncHold() == null) {
+		if (engine.desyncHold() == null && shown != null) { // a co-op join's resync comes with no hold or window of its own
 			shown = null;
 			if (message != null)
 				VIEW.inters().fullScreen.deactivate();

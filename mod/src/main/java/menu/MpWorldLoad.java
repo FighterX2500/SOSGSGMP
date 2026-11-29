@@ -79,11 +79,14 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 		if (autopilot != null)
 			autopilot.loading();
 		FactionStep f = setup.factions();
-		// co-op from a save (spec §5 Co-op) has no map: its seed is the save's, the same on every PC
-		int seed = resumed != null ? resumed.campaign().seed() : setup.fromSave() ? Campaign.seedOf(save) : setup.choices().seed();
+		// co-op from a save (spec §5 Co-op) has no map: its seed is the save's, the same on every PC; a PC joining the
+		// running co-op game takes the host's session's seed and start, and the save is the host's game at the join
+		Message.CoopEnter late = setup.coopEnter();
+		int seed = late != null ? late.seed() : resumed != null ? resumed.campaign().seed()
+				: setup.fromSave() ? Campaign.seedOf(save) : setup.choices().seed();
 		Message.Restart restart = setup.restartInfo();
 		// every PC names the same start: the host's world, or the campaign's save (a restart's, which a rejoining PC lacks)
-		long startId = resumed == null ? WorldSetupAdapter.startId(save)
+		long startId = late != null ? late.startId() : resumed == null ? WorldSetupAdapter.startId(save)
 				: resumed.campaign().id() ^ (restart != null ? restart.number() : resumed.number());
 		Path file = save != null ? game.saveFile(save) : game.savePath(resumed.file());
 		game.beginSession(setup.isHost(), f.slotOf(setup.localPlayerId()), startId, seed, setup.coop());
