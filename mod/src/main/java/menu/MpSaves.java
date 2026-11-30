@@ -23,7 +23,9 @@ import sosgsgmp.session.ViewRequests;
 /**
  * SOSGSGMP: campaign saves in the running game (spec §11 Saving, SOS-64; docs/archive/campaign-saves.md). The host orders a
  * save from the panel's button or on its autosave interval; every PC, the host too, holds at the order's step, saves
- * its own game and the campaign record there, and plays on once every PC has reported. A PC viewing a city has its own
+ * its own game there and plays on once its state is taken (its file, the campaign record and its report follow once the
+ * file is written); a save that ends the session or freezes a player, and the save before a battle, hold until every PC has
+ * reported. A PC viewing a city has its own
  * city unloaded and can't save, so a save waits until nobody views one; only the save before a battle can't, since the
  * world holds there and a view needs steps to end. Once per frame from {@link MpPlay}, between steps.
  */
