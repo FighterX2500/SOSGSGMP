@@ -769,4 +769,24 @@ public final class EnginePlay implements EnginePort {
         Desync d = Engine.desync();
         return d == null ? -1 : d.step;
     }
+
+    /**
+     * The engine's first desync in a few words, for the desync window: the sections that differ, and for the city
+     * report its parts (such as "trade settings"); null with none.
+     */
+    public String desyncWhat() {
+        Desync d = Engine.desync();
+        if (d == null)
+            return null;
+        java.util.List<String> parts = d.reportParts();
+        return String.join(", ", d.sections()) + (parts.isEmpty() ? "" : " (" + String.join(", ", parts) + ")");
+    }
+
+    /**
+     * A desync of the city report, value by value: each value that differs with both PCs' values, once the other PC's
+     * have come with its hashes (a round trip after the desync); null until then or with no such desync.
+     */
+    public String desyncDetail() {
+        return Engine.desyncDetail();
+    }
 }
