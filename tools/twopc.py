@@ -90,7 +90,9 @@ def data_folder(appdata, size):
         if not src.is_dir():
             fail("mod %s isn't in %s (gradlew installMod, or gradlew assemble for --mods-from)" % (m, src))
         shutil.copytree(src, data / "mods" / m)
-    s = (REAL / "settings" / "LauncherSettings.txt").read_bytes().decode("utf-8")
+    # a PC whose game never ran its launcher has none: SOSGSGMP_LAUNCHER_SETTINGS names one to start from instead
+    settings = os.environ.get("SOSGSGMP_LAUNCHER_SETTINGS") or str(REAL / "settings" / "LauncherSettings.txt")
+    s = pathlib.Path(settings).read_bytes().decode("utf-8")
     tw, th = window_twentieths(size)
     for key, value in (("SCREEN_MODE", "2"), ("WINDOW_WIDTH", str(tw)), ("WIDOW_HEIGHT", str(th)),
                        ("WIN_AUTO_ICONIFY", "0")):
