@@ -33,7 +33,9 @@ import sosgsgmp.setup.TitlesMode;
 public final class Protocol {
 
     /** Raise whenever any message's layout changes. */
-    public static final int VERSION = 41; // 41: the engine's hash records carry the city report's parts (hash format 10)
+    // 42: the engine's hash records carry the shared city's parts too (SOSDET hash format 11); 41: the city report's
+    // parts (hash format 10)
+    public static final int VERSION = 42;
 
     /** Largest message accepted, in bytes. */
     public static final int MAX_MESSAGE = 64 * 1024;

@@ -71,14 +71,17 @@ final class MpDesync {
 				resyncChosen = true;
 				LOG.ln("SOSGSGMP: PC " + h.pc + " desynced again at step " + h.desyncStep + ": dropped; every other PC resyncs");
 			} else {
+			String part = setup.coop() ? engine.desyncCityPart() : null; // co-op: the shared city's part, as this PC saw it
+			String title = part == null ? "The world desynced" : "The shared city desynced (" + part + ")";
+			String whose = part == null ? "'s world" : "'s city";
 			String what = engine.desyncWhat();
 			message = (setup.isHost()
-					? "The world desynced at step " + h.desyncStep + ": " + differs(h.pc) + "'s world differs from yours.\n"
+					? title + " at step " + h.desyncStep + ": " + differs(h.pc) + whose + " differs from yours.\n"
 							+ (setup.coop() ? "Resync: every player's game reloads your whole game, the shared city too.\n"
 									: "Resync: every player's game reloads your world, each keeping their own city.\n")
 							+ "Save and exit: the same resync, then every player saves the campaign and the session ends. Load "
 							+ "Saved Lobby resumes it."
-					: "The world desynced at step " + h.desyncStep + ": " + differs(h.pc) + "'s world differs from the host's.\n"
+					: title + " at step " + h.desyncStep + ": " + differs(h.pc) + whose + " differs from the host's.\n"
 							+ "Waiting for the host to resync, or to save and exit.")
 					+ (what == null ? "" : "\nWhat differs: " + what + " (the log has the details).");
 			show();

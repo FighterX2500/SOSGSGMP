@@ -559,6 +559,15 @@ public final class EnginePlay implements EnginePort {
         return Engine.desync() == null ? null : Engine.desyncReport();
     }
 
+    /**
+     * Co-op: the part of the shared city where this PC's engine first saw another PC's city differ (SOSDET's city
+     * section: a tile layer, the rooms, a room type, the stats, the player, a block of people); null when this PC found
+     * no desync or the city was the same.
+     */
+    public String desyncCityPart() {
+        return Engine.desync() == null ? null : Engine.desyncCityPart();
+    }
+
     /** Host: the seconds the slowest PC held it in so far, and the longest hold (SOS-42). */
     public double heldSeconds() {
         return Engine.heldSeconds();
