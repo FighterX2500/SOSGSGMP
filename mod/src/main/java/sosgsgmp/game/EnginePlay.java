@@ -96,8 +96,8 @@ public final class EnginePlay implements EnginePort {
 
     /** Host: paces by the slowest of {@code peerPcs}, again whenever they change (a co-op player left, spec §5 Co-op). */
     public void pace(boolean host, int[] peerPcs) {
-        if (host && peerPcs.length > 0)
-            Engine.pace(peerPcs, PACE_LEAD);
+        if (host) // with nobody left, pacing goes off (lead 0): the last PC's step would cap the host for good
+            Engine.pace(peerPcs, peerPcs.length > 0 ? PACE_LEAD : 0);
     }
 
     @Override
