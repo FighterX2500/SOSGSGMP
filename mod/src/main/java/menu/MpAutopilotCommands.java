@@ -20,6 +20,7 @@ import game.faction.npc.FactionNPC;
 import game.raiding.Raider;
 import init.constant.C;
 import init.race.RACES;
+import init.race.Race;
 import init.resources.RESOURCES;
 import init.trade.TR;
 import init.trade.TRADABLE;
@@ -125,6 +126,10 @@ import world.map.regions.Region;
  * for too, as {@code ongone} says, as for players who left);
  * {@code state} (the prompts, battle, view and terms open on this PC); {@code save} (host: the escape menu's Save
  * Campaign, at any time, a battle included).
+ *
+ * <p>Window and settings test tooling: {@code iconify} and {@code restore} (the game window minimises or comes back);
+ * {@code admitauto <n>} (the immigration panel's "Auto admit limit" of the capital's race set to n, as its input does)
+ * and {@code admitautoget} (that limit as the input shows it and the game's own value).
  *
  * <p>A battle's restart by vote (SOS-231): {@code restartcall [battle]} (this player calls a vote on the battle they
  * see: the multiplayer panel's Restart battle, or with {@code battle} the battle's own Restart); {@code restartanswer
@@ -255,6 +260,27 @@ final class MpAutopilotCommands {
 		}
 	}
 
+	/** Test aid: the immigration panel's "Auto admit limit" for the capital's race, as its input shows it and the game's. */
+	private static String admitAuto() {
+		Race race = FACTIONS.player().race();
+		int actual = SETT.ENTRY().immi().auto(race).get();
+		return "shown " + sosdet.game.cmd.Laws.admitAutoShown(race, actual) + " actual " + actual;
+	}
+
+	/** Test aid: the game window minimised or restored, on the GL thread, which owns the window. */
+	private static void window(boolean iconify) {
+		new CORE.GlJob() {
+			@Override
+			protected void doJob() {
+				long w = org.lwjgl.glfw.GLFW.glfwGetCurrentContext();
+				if (iconify)
+					org.lwjgl.glfw.GLFW.glfwIconifyWindow(w);
+				else
+					org.lwjgl.glfw.GLFW.glfwRestoreWindow(w);
+			}
+		}.perform();
+	}
+
 	/**
 	 * Test aid (SOS-197): the factions whose capitals this PC's human reaches by vanilla's diplomatic rule (SEA when over
 	 * water), and for each human how many of its regions this PC's fog leaves clear, with "reach" when vanilla's rule
@@ -332,6 +358,21 @@ final class MpAutopilotCommands {
 		case "pause":
 			GAME.SPEED.togglePause();
 			return "pause toggled";
+		case "iconify": // test tooling: the game window minimises, as its minimise button (Alt+Tab with Iconify on)
+			window(true);
+			return "iconified";
+		case "restore":
+			window(false);
+			return "restored";
+		case "admitauto": { // test tooling: the immigration panel's "Auto admit limit" input set to N, as its INTE does
+			Race race = FACTIONS.player().race();
+			int v = Integer.parseInt(a[1]);
+			if (!sosdet.game.cmd.Laws.admitAuto(race, v))
+				SETT.ENTRY().immi().auto(race).set(v);
+			return "admitauto " + v + ": " + admitAuto();
+		}
+		case "admitautoget":
+			return admitAuto();
 		case "status":
 			return status(engine);
 		case "reach":

@@ -273,6 +273,10 @@ def main():
                          " host's landing as a resync at step 0, and every player plays that one city; during play each"
                          " PC does a few city and world actions (recruit, a new army) through command.txt. With --resume:"
                          " the newest campaign save is co-op, and resumes as co-op from the host's save")
+    ap.add_argument("--ux-check", action="store_true",
+                    help="with --coop: the joiner's window minimises for 60 s from host step 1800 and comes back (the"
+                         " host's pace must hold), then the host pauses, sets the immigration auto admit limit, and"
+                         " unpauses: the input shows the new value at once and both PCs have it after the pause")
     ap.add_argument("--from-save", default="", metavar="SAVE",
                     help="with --coop: the host's lobby is co-op from this game save (a copy goes into the host's data"
                          " folder's saves; the file itself is only read): every PC loads it, nobody lands (spec 5 Co-op)")
@@ -546,6 +550,7 @@ def main():
     seen = {w: 0 for w in who_all}
     chose_lost = False
     coop_sent = set()
+    ux_state = {}
     rejoin_started = False
     coop_rejoined = False
     done = {}
@@ -626,6 +631,8 @@ def main():
         if args.coop:
             coop_actions(texts, {"host": local, "join": local2, "late": local4}, coop_sent,
                          rejoin=args.coop_rejoin >= 0 or args.hot_join >= 0)
+        if args.ux_check:
+            ux_actions(texts, {"host": local, "join": local2}, ux_state)
         if len(done) == len(who_all) or args.expect_refused and "join" in done:
             break
         if "host" not in done and not running(game_pid):
@@ -730,6 +737,8 @@ def main():
               and "resumetop" in shots and "resumeoldest" in shots)
     if args.coop:
         ok = ok and coop_verdict(evs, bool(args.from_save) or args.resume)
+    if args.ux_check:
+        ok = ok and ux_verdict(evs, ux_state)
     if args.save >= 0:
         saved = {w: [e for e in evs[w] if e["event"] == "save" and e["status"].startswith("Campaign saved")] for w in evs}
         log("campaign saved on: %s" % ", ".join(w for w in saved if saved[w]))
@@ -798,6 +807,76 @@ def coop_actions(texts, data, sent, rejoin=False):
             f.write(action + chr(10))
         sent.add(i)
         log("co-op: %s does '%s' (host at step %d)" % (who, action, at))
+
+
+# --ux-check (2026-11-29 live session): (seconds after the previous action, who, actions). The first waits for the
+# host's hash step 1800; each later one for the seconds after the one before, wall time, so a pause doesn't stop them.
+UX_ACTIONS = (
+    (0, "join", ["iconify"]),
+    (60, "join", ["restore"]),
+    (20, "host", ["pause"]),
+    (6, "host", ["admitautoget", "admitauto 1234", "admitautoget"]),
+    (0, "join", ["admitautoget"]),
+    (15, "host", ["admitautoget"]),  # still paused: the input shows 1234, the game still has its old value
+    (0, "host", ["pause"]),
+    (15, "host", ["admitautoget"]),
+    (0, "join", ["admitautoget"]),
+)
+UX_START_STEP = 1800
+
+
+def ux_actions(texts, data, state):
+    """Writes the --ux-check actions to each PC's command.txt in turn, timed as UX_ACTIONS says."""
+    i = state.get("next", 0)
+    if i >= len(UX_ACTIONS):
+        return
+    now = time.time()
+    if i == 0:
+        steps = [e["step"] for e in events(texts.get("host", "")) if e["event"] == "hash"]
+        if not steps or max(steps) < UX_START_STEP:
+            return
+    elif now - state["at"] < UX_ACTIONS[i][0]:
+        return
+    while True:
+        _, who, actions = UX_ACTIONS[i]
+        with open(data[who] / EVENTS.parent / "command.txt", "a", encoding="utf-8") as f:
+            f.write("".join(a + chr(10) for a in actions))
+        log("ux-check: %s does %s" % (who, actions))
+        state.setdefault("times", []).append((who, actions, int(now * 1000)))
+        i += 1
+        state["next"], state["at"] = i, now
+        if i >= len(UX_ACTIONS) or UX_ACTIONS[i][0] > 0:
+            return
+
+
+def ux_verdict(evs, state):
+    """The minimised joiner held nobody back: the host's steps a second while it was minimised stayed within 10% of
+    its steps a second before; no PC split. The auto admit limit set in the pause showed at once, applied on both PCs
+    after it, and both read the same value."""
+    times = state.get("times", [])
+    if len(times) < len(UX_ACTIONS):
+        log("ux-check: only %d of %d actions given" % (len(times), len(UX_ACTIONS)))
+        return False
+    t_min, t_back = times[0][2], times[1][2]
+    status = [e for e in evs["host"] if e["event"] == "status" and not e["paused"]]
+    before = [e["stepsPerS"] for e in status if t_min - 40000 <= e["t"] < t_min]
+    during = [e["stepsPerS"] for e in status if t_min + 10000 < e["t"] <= t_back]
+    jstat = [e for e in evs["join"] if e["event"] == "status" and t_min + 10000 < e["t"] <= t_back]
+    log("ux-check: host steps/s before the joiner minimised %s, while minimised %s; joiner while minimised %s" % (
+        before, during, [(e["step"], e["other"], e["fps"], e["stepsPerS"], e["agreed"]) for e in jstat]))
+    ok = bool(before) and bool(during) and min(during) >= 0.9 * (sum(before) / len(before))
+    ok = ok and all(e["agreed"] >= 1.0 for e in status if t_min < e["t"] <= t_back)
+    got = {w: [e["result"] for e in evs[w] if e["event"] == "cmd" and e["action"].startswith("admitauto")] for w in evs}
+    log("ux-check: auto admit limit as each PC read it: %s" % got)
+    host, join = got.get("host", []), got.get("join", [])
+    if len(host) < 5 or len(join) < 2:
+        return False
+    old = host[0].split()[-1]
+    ok = ok and host[1] == "admitauto 1234: shown 1234 actual %s" % old  # paused: shown at once, applied later
+    ok = ok and host[3] == "shown 1234 actual %s" % old  # 15 s into the pause: still waiting, still shown
+    ok = ok and host[4] == "shown 1234 actual 1234" and join[1] == "shown 1234 actual 1234"
+    log("ux-check: %s" % ("PASS" if ok else "FAIL"))
+    return ok
 
 
 def coop_verdict(evs, from_save):
