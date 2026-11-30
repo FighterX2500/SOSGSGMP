@@ -100,8 +100,8 @@ public final class SteamNode implements Node {
     private final Map<Integer, Long> broken = new HashMap<>();
     /**
      * A host's broken lines the sessions dropped, and until when each waits: once the PC comes back and has what was
-     * queued, the line ends; one that isn't back within {@link #DROPPED_WAIT_MS} (its game died, say) ends then, so its
-     * Steam session stops trying to connect.
+     * queued, the line ends; one that isn't back within {@link #DROPPED_WAIT_MS} (its game died, say) is no longer asked
+     * to resume, and its Steam session closes, so Steam stops trying to connect ({@link #forgetDropped}).
      */
     private final Map<Integer, Long> dropWhenSent = new HashMap<>();
     /** A joining PC put out of the lobby as it lost Steam: when it tries to enter again; 0 while it is in. */
