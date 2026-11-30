@@ -1,6 +1,6 @@
 # 0015: Co-op, leaving and joining the running game
 
-Status: Proposed (Stonefletcher fork, 2026-11-29), for the owner's approval · Spec §5 Co-op 4, 9 and 10 · Builds on [ADR 0013](0013-coop-shared-city.md) and [ADR 0014](0014-coop-from-a-save.md) · Engine: no change
+Status: Proposed (Stonefletcher fork, 2026-11-29), for the owner's approval · Spec §5 Co-op 4, 9 and 10 · Builds on [ADR 0013](0013-coop-shared-city.md) and [ADR 0014](0014-coop-from-a-save.md) · Engine: no API change; a city-report fix in our SOSDET fork (PR #10, `fix/report-profile-counts`) that every co-op game needs
 
 ## Context
 
@@ -29,6 +29,8 @@ Status: Proposed (Stonefletcher fork, 2026-11-29), for the owner's approval · S
 
 - A join or rejoin costs every PC one load of the host's game (a few seconds; a 1.4 MB save in the rig) and the newcomer two, and holds the others until the newcomer has loaded.
 - A co-op desync during a join takes the newcomer in at the desync's resync instead; the join's own resync is skipped.
-- A dropped PC that comes back within the drop's moment is refused as already joined until the host has dropped it.
+- A PC that asks to join again while the host still counts it as playing (in the 5 s before a silent PC is dropped) is refused as already joined; it can ask again a moment later.
+- Every PC's city report carried the player profile's all-time counts, so a newcomer with its own profile desynced from its first hash (and two players with different profiles would in any co-op game); our SOSDET fork's PR #10 reports them as 0.
+- With every joiner gone the host's pace turns off (lead 0); before, the last PC's step capped the host about 1000 steps after it left.
 - The leaver keeps the campaign saves it had; there is no save of its own at the moment it leaves.
 - A join waits for a battle on the battle map to end (ADR 0013: a co-op resync there isn't handled).
