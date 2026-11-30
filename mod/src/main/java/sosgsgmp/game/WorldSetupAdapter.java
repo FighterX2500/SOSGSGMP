@@ -13,12 +13,14 @@ import game.faction.FBanner;
 import game.faction.player.PTitles;
 import game.faction.player.Player;
 import game.save.SaveFile;
+import init.paths.PATHS;
 import init.race.RACES;
 import settlement.main.SETT;
 import settlement.stats.POP;
 import snake2d.LOG;
 import sosdet.Engine;
 import sosdet.HumanStart;
+import sosdet.SaveWrite;
 import sosgsgmp.campaign.Campaign;
 import sosgsgmp.setup.FactionPick;
 import sosgsgmp.setup.FactionWorld;
@@ -417,23 +419,21 @@ public final class WorldSetupAdapter implements FactionWorld {
 
     /**
      * Saves this PC's game into the mod's saves folder as {@code name} with vanilla's time stamp (spec §11, Save and
-     * exit at a world desync; SOS-155): the world and this PC's city. Returns the save's file name.
+     * exit at a world desync; SOS-155): the world and this PC's city. The game's state is taken now and its file is
+     * compressed and written on the engine's writer thread (SOSDET Engine.saveGameInBackground): the game runs on at
+     * once, and the file is there once the write is done without a failure (playtest 2026-11-29, N5).
      */
-    public String saveGame(String name) {
+    public SaveWrite saveGameInBackground(String name) {
         Path dir = DataFolders.layout().saves();
         try {
             Files.createDirectories(dir);
         } catch (IOException e) {
             throw new UncheckedIOException("SOSGSGMP: can't make the saves folder " + dir, e);
         }
-        Path file = GAME.saver().save(dir, SaveFile.stamp(name), false);
-        if (file == null)
-            throw new IllegalStateException("SOSGSGMP: the game couldn't save '" + name + "' in " + dir);
-        LOG.ln("SOSGSGMP: saved " + file);
-        return file.getFileName().toString();
+        return Engine.saveGameInBackground(dir.resolve(SaveFile.stamp(name) + PATHS.local().save().fileEnding()));
     }
 
-    /** A campaign save by its file name, as {@link #saveGame} returns it (SOS-64): the mod's folder, else the game's (SOS-155). */
+    /** A campaign save by its file name, as {@link #saveGameInBackground} names it (SOS-64): the mod's folder, else the game's (SOS-155). */
     public Path savePath(String file) {
         return DataFolders.layout().save(file);
     }
