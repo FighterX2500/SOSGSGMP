@@ -317,6 +317,8 @@ final class MpSaves {
 		}
 		if (problem != null)
 			log.line("save " + order.number() + " not made here: " + problem);
+		if (order.exit() || order.freezes() && order.quitter() == setup.localPlayerId())
+			reports.flush("save " + order.number() + ", which ends the session here"); // ahead of the save's report: the host has it all before it ends
 		setup.saved(order.number(), hash, problem);
 	}
 

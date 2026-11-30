@@ -7,17 +7,20 @@ import java.util.Arrays;
  * A joining PC's recorder entries on their way to the host (SOS-248): only the kinds that are this PC's alone
  * ({@link Recorder#local}), so the host holds a joiner's last second before a crash; what every PC records alike the
  * host records itself. A piece is whole records: an entry's 32 bytes, then, for a text kind, its text's bytes (its size
- * says how many; 0 when the ring dropped them). The host keeps the pieces in order as one growing file, {@value #NAME}.
+ * says how many; 0 when the ring dropped them). The host keeps the pieces in order as one growing file per session, under
+ * the stream's {@link #name()}: the session log's name with {@code .stream} ({@value #NAME} in older versions).
  * A stream more than {@link #BEHIND_NANOS} behind the recorder jumps to its last second and says so in a
  * {@link Recorder#GAP} record (A: the entries skipped). Plain Java; game thread only.
  */
 public final class RecorderStream {
 
+    /** The one name older versions gave every session's stream. */
     public static final String NAME = "recorder.stream";
     public static final long BEHIND_NANOS = 2_000_000_000L;
     private static final long JUMP_TO_NANOS = 1_000_000_000L;
 
     private final Recorder recorder;
+    private final String name;
     private final byte[] entry = new byte[Recorder.ENTRY];
     private final byte[] text = new byte[Recorder.MAX_TEXT];
     /** The next entry to look at, of all the recorder wrote. */
@@ -27,9 +30,16 @@ public final class RecorderStream {
     /** The message-types entry the stream holds, of all the recorder wrote; -1 before it. */
     private long typesSent = -1;
 
-    public RecorderStream(Recorder recorder) {
+    /** The stream of {@code recorder}, which the host keeps as {@code name}: one per session. */
+    public RecorderStream(Recorder recorder, String name) {
         this.recorder = recorder;
+        this.name = name;
         this.next = Math.max(0, recorder.written() - Recorder.ENTRIES);
+    }
+
+    /** The name the host keeps the stream under. */
+    public String name() {
+        return name;
     }
 
     /** Whether the recorder holds entries not looked at yet: nothing is made while it doesn't. */

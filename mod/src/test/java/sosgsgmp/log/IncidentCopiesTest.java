@@ -50,4 +50,22 @@ class IncidentCopiesTest {
         assertFalse(Files.exists(oldest));
         assertTrue(Files.exists(session) && Files.exists(joiners) && Files.exists(stream));
     }
+
+    /** Session N7/N8: the host's per-session streams count as copies, and the newest are kept within the disk budget. */
+    @Test
+    void streamsCountTooAndTheDiskBudgetKeepsTheNewest() throws IOException {
+        Path player = Files.createDirectories(dir.resolve("84ed6e7b50de7fff").resolve("1-Bo"));
+        Path old = Files.write(player.resolve("20261129-202644-join-Bo.stream"), new byte[600]);
+        Path oldHalf = Files.write(player.resolve("20261129-202644-join-Bo.stream.1"), new byte[600]);
+        Path recent = Files.write(player.resolve("20261129-212500-join-Bo.stream"), new byte[600]);
+        Path copy = Files.write(dir.resolve("20261129-212407-host-Ann-99331-desync.rec"), new byte[600]);
+        Path legacy = Files.write(player.resolve("recorder.stream"), new byte[600]);
+        Files.setLastModifiedTime(old, FileTime.fromMillis(1_000));
+        Files.setLastModifiedTime(oldHalf, FileTime.fromMillis(900));
+        Files.setLastModifiedTime(recent, FileTime.fromMillis(3_000));
+        Files.setLastModifiedTime(copy, FileTime.fromMillis(2_000));
+        assertEquals(2, IncidentCopies.prune(dir, 100, 1_300));
+        assertTrue(Files.exists(recent) && Files.exists(copy) && Files.exists(legacy));
+        assertFalse(Files.exists(old) || Files.exists(oldHalf));
+    }
 }

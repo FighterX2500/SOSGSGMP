@@ -3,11 +3,9 @@ package sosgsgmp.net;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
-import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -51,6 +49,8 @@ public final class SteamNode implements Node {
     static final long RESUME_MS = 2_000;
     /** How long a dropped peer's Steam session stays open at most, so it still gets what was sent to it (a refusal). */
     private static final long DROP_CLOSE_MS = 10_000;
+    /** How long a host waits at most for a dropped peer whose line was broken to come back for what was queued. */
+    static final long DROPPED_WAIT_MS = 120_000;
 
     private sealed interface Command {
         record Send(int peer, byte[] bytes) implements Command {}
@@ -90,6 +90,7 @@ public final class SteamNode implements Node {
     private long joinDeadline;
     private final long joinMs;
     private final long dropCloseMs;
+    private final long droppedWaitMs;
 
     private final Liveness liveness = new Liveness();
     /** When the I/O thread next looks for heartbeats due. */
@@ -97,8 +98,12 @@ public final class SteamNode implements Node {
     private final Resend resend = new Resend();
     /** Broken lines (SOS-178): when each next asks its peer to resume. */
     private final Map<Integer, Long> broken = new HashMap<>();
-    /** A host's broken lines the sessions dropped: once the PC comes back and has what was queued, they end. */
-    private final Set<Integer> dropWhenSent = new HashSet<>();
+    /**
+     * A host's broken lines the sessions dropped, and until when each waits: once the PC comes back and has what was
+     * queued, the line ends; one that isn't back within {@link #DROPPED_WAIT_MS} (its game died, say) ends then, so its
+     * Steam session stops trying to connect.
+     */
+    private final Map<Integer, Long> dropWhenSent = new HashMap<>();
     /** A joining PC put out of the lobby as it lost Steam: when it tries to enter again; 0 while it is in. */
     private long rejoinAt;
     /** A host's: each line's token, once heard in a {@link Message.Resume}. */
@@ -120,7 +125,11 @@ public final class SteamNode implements Node {
     }
 
     static SteamNode host(Supplier<SteamPort> steam, int maxMembers, long dropCloseMs) {
-        return new SteamNode(steam, true, maxMembers, 0, JOIN_MS, dropCloseMs);
+        return host(steam, maxMembers, dropCloseMs, DROPPED_WAIT_MS);
+    }
+
+    static SteamNode host(Supplier<SteamPort> steam, int maxMembers, long dropCloseMs, long droppedWaitMs) {
+        return new SteamNode(steam, true, maxMembers, 0, JOIN_MS, dropCloseMs, droppedWaitMs);
     }
 
     /** Joins {@code lobby}: success arrives as {@link Event.Connected} for {@link #HOST}, failure as {@link Event.Disconnected}. */
@@ -129,18 +138,20 @@ public final class SteamNode implements Node {
     }
 
     static SteamNode join(Supplier<SteamPort> steam, long lobby, long joinMs) {
-        return new SteamNode(steam, false, 0, lobby, joinMs, DROP_CLOSE_MS);
+        return new SteamNode(steam, false, 0, lobby, joinMs, DROP_CLOSE_MS, DROPPED_WAIT_MS);
     }
 
     /** Starts Steam without a lobby yet: friends' lobbies and accepted invites appear; {@link #join(long)} picks one. */
     public static SteamNode browse(Supplier<SteamPort> steam) {
-        return new SteamNode(steam, false, 0, 0, JOIN_MS, DROP_CLOSE_MS);
+        return new SteamNode(steam, false, 0, 0, JOIN_MS, DROP_CLOSE_MS, DROPPED_WAIT_MS);
     }
 
-    private SteamNode(Supplier<SteamPort> steam, boolean hosting, int maxMembers, long joinLobby, long joinMs, long dropCloseMs) {
+    private SteamNode(Supplier<SteamPort> steam, boolean hosting, int maxMembers, long joinLobby, long joinMs, long dropCloseMs,
+            long droppedWaitMs) {
         this.hosting = hosting;
         this.joinMs = joinMs;
         this.dropCloseMs = dropCloseMs;
+        this.droppedWaitMs = droppedWaitMs;
         SecureRandom random = new SecureRandom();
         long t = 0;
         while (t == 0)
@@ -280,6 +291,7 @@ public final class SteamNode implements Node {
                 rejoin();
                 joinTimeout();
                 closeDue();
+                forgetDropped();
                 if (!hosting && !entering && System.currentTimeMillis() >= friendsAt) {
                     friendLobbies = List.copyOf(port.friendLobbies());
                     friendsAt = System.currentTimeMillis() + FRIENDS_MS;
@@ -331,6 +343,27 @@ public final class SteamNode implements Node {
         fail(reason);
     }
 
+    /**
+     * A dropped peer whose broken line didn't come back in time (its game died, say): this PC stops asking it to resume
+     * and closes its session, so Steam stops trying to reach it. The line stays known by its token: the same game that
+     * comes back later still gets what was queued, and a game of that Steam ID that started again is a new peer.
+     */
+    private void forgetDropped() {
+        if (dropWhenSent.isEmpty())
+            return;
+        long now = System.currentTimeMillis();
+        for (Map.Entry<Integer, Long> e : dropWhenSent.entrySet()) {
+            Long user = users.get(e.getKey());
+            if (now < e.getValue() || user == null || !broken.containsKey(e.getKey()))
+                continue;
+            e.setValue(Long.MAX_VALUE);
+            broken.put(e.getKey(), Long.MAX_VALUE); // never due again; a resume from it still ends the wait
+            port.closeSession(user);
+            port.note("Player " + e.getKey() + " didn't come back within " + droppedWaitMs / 1000
+                    + " s of its drop: this PC stops asking it to resume.");
+        }
+    }
+
     /** A dropped peer's session that is still open at its limit closes now. */
     private void closeDue() {
         if (closeAt.isEmpty())
@@ -356,7 +389,7 @@ public final class SteamNode implements Node {
             switch (c) {
                 case Command.Send s -> {
                     Long user = users.get(s.peer());
-                    if (user == null || dropWhenSent.contains(s.peer()))
+                    if (user == null || dropWhenSent.containsKey(s.peer()))
                         break;
                     byte[] wire = resend.wrap(s.peer(), s.bytes());
                     if (!broken.containsKey(s.peer()) && !port.send(user, wire))
@@ -375,7 +408,7 @@ public final class SteamNode implements Node {
                 }
                 case Command.Drop d -> {
                     if (hosting && broken.containsKey(d.peer()) && users.containsKey(d.peer())) {
-                        dropWhenSent.add(d.peer()); // it gets what was queued for it if it comes back
+                        dropWhenSent.put(d.peer(), System.currentTimeMillis() + droppedWaitMs); // it gets what was queued if it comes back
                         break;
                     }
                     Long user = users.remove(d.peer());
@@ -463,7 +496,7 @@ public final class SteamNode implements Node {
                 tokens.put(peer, t);
             return peer;
         }
-        if (!dropWhenSent.contains(peer)) // before it is forgotten: a forgotten peer reads as heard to the sessions
+        if (!dropWhenSent.containsKey(peer)) // before it is forgotten: a forgotten peer reads as heard to the sessions
             events.add(new Event.Disconnected(peer, "Their game started again."));
         users.remove(peer);
         peers.remove(user);
@@ -502,7 +535,7 @@ public final class SteamNode implements Node {
                 breakLine(peer, "Steam refused a message to this player.");
                 return;
             }
-        if (dropWhenSent.contains(peer)) { // its session stays, so Steam still delivers what was just sent
+        if (dropWhenSent.containsKey(peer)) { // its session stays, so Steam still delivers what was just sent
             users.remove(peer);
             peers.remove(user);
             forget(peer);

@@ -25,6 +25,8 @@ import sosgsgmp.net.Message;
 class ReportsTest {
 
     private static final long SECOND = 1_000_000_000L;
+    /** A session's stream, named after its log (session N8). */
+    private static final String STREAM = "20261129-212500-join-Dee.stream";
 
     @TempDir
     Path joiner;
@@ -153,7 +155,7 @@ class ReportsTest {
         Path saveFile = Files.write(joiner.resolve("a.save"), save);
         ReportOutbox out = new ReportOutbox();
         ReportStore store = new ReportStore(hostSaves, host, "Dee");
-        out.stream(new RecorderStream(rec));
+        out.stream(new RecorderStream(rec, STREAM));
         out.add(saveFile, () -> {
         });
         rec.record(Recorder.NET_IN, 0, 10, 3, 0);
@@ -162,7 +164,7 @@ class ReportsTest {
         Message.Report first = null;
         for (; first == null; t += SECOND / 60)
             first = out.next(t);
-        assertEquals(RecorderStream.NAME, first.name(), "the stream comes before the save");
+        assertEquals(STREAM, first.name(), "the stream comes before the save");
         assertEquals(Recorder.ENTRY, first.length());
         store.accept(first);
         int streamPieces = 0;
@@ -172,7 +174,7 @@ class ReportsTest {
             for (int k = 0; k < 2; k++) { // as MpReports sends: the stream's piece, then a file's
                 Message.Report r = out.next(t);
                 if (r != null) {
-                    if (r.name().equals(RecorderStream.NAME))
+                    if (r.name().equals(STREAM))
                         streamPieces++;
                     store.accept(r);
                 }
@@ -181,7 +183,7 @@ class ReportsTest {
         t += ReportOutbox.STREAM_INTERVAL_NANOS; // the last quarter second's entries go in the next piece
         store.accept(out.next(t));
         assertTrue(streamPieces <= 41, streamPieces + " stream pieces in ten seconds: a quarter second apart at most");
-        byte[] kept = Files.readAllBytes(host.resolve(RecorderStream.NAME));
+        byte[] kept = Files.readAllBytes(host.resolve(STREAM));
         assertArrayEquals(ReportStore.STREAM_MAGIC, Arrays.copyOf(kept, ReportStore.STREAM_MAGIC.length));
         assertEquals(ReportStore.STREAM_MAGIC.length + 601 * Recorder.ENTRY, kept.length, "every frame's entry is at the host");
         assertArrayEquals(save, Files.readAllBytes(hostSaves.resolve("a.save")), "the save came too, behind the stream");
@@ -219,5 +221,67 @@ class ReportsTest {
         assertArrayEquals(second, Arrays.copyOfRange(now, m, now.length));
         assertArrayEquals(ReportStore.STREAM_MAGIC, Arrays.copyOf(before, m));
         assertArrayEquals(first, Arrays.copyOfRange(before, m, before.length));
+    }
+
+    /** Session N8: each session's stream is a file of its own; one session's never pushes out another's. */
+    @Test
+    void eachSessionsStreamIsAFileOfItsOwn() throws IOException {
+        byte[] a = { 1, 2, 3 }, b = { 7, 8 };
+        new ReportStore(hostSaves, host, "Fay").accept(new Message.Report("20261129-202644-join-Fay.stream", -1, 0, a));
+        new ReportStore(hostSaves, host, "Fay").accept(new Message.Report("20261129-204150-join-Fay.stream", -1, 0, b));
+        int m = ReportStore.STREAM_MAGIC.length;
+        byte[] first = Files.readAllBytes(host.resolve("20261129-202644-join-Fay.stream"));
+        byte[] second = Files.readAllBytes(host.resolve("20261129-204150-join-Fay.stream"));
+        assertArrayEquals(a, Arrays.copyOfRange(first, m, first.length));
+        assertArrayEquals(b, Arrays.copyOfRange(second, m, second.length));
+        assertTrue(Files.notExists(host.resolve("20261129-202644-join-Fay.stream.1")), "nothing pushed into an older half");
+    }
+
+    /**
+     * Session N3: the log of a session whose game died is sent again from its start at the next join; the host, which
+     * has its first part from that session, adds only the rest.
+     */
+    @Test
+    void aLogSentAgainFromItsStartAddsOnlyWhatTheHostLacks() throws IOException {
+        Path log = Files.writeString(joiner.resolve("20261129-204150-join-Gus.log"), "one\ntwo\n", StandardCharsets.UTF_8);
+        ReportStore first = new ReportStore(hostSaves, host, "Gus");
+        first.accept(new Message.Report(log.getFileName().toString(), -1, 0, "one\n".getBytes(StandardCharsets.UTF_8)));
+        Files.writeString(log, "three, the last before the game died\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+
+        ReportOutbox out = new ReportOutbox(); // the next join
+        out.follow(log);
+        run(out, new ReportStore(hostSaves, host, "Gus"), 0, 3);
+        assertEquals(Files.readString(log), Files.readString(host.resolve(log.getFileName())), "whole, nothing twice");
+    }
+
+    /**
+     * Session N8: at a clean end everything waiting goes at once, past the budgets, the stream first: the last log
+     * lines and the last save reach the host before the message that ends the session.
+     */
+    @Test
+    void drainGivesEverythingWaitingAtOnce() throws IOException {
+        Recorder rec = Recorder.open(Path.of("build", "tmp", "recorder-tests", "join-Hal.rec"), false, "Hal", 0);
+        byte[] save = new byte[600 * 1024];
+        new Random(2).nextBytes(save);
+        Path saveFile = Files.write(joiner.resolve("MP campaign-36.save"), save);
+        Path log = Files.writeString(joiner.resolve("20261129-212500-join-Hal.log"), "line\n", StandardCharsets.UTF_8);
+        ReportOutbox out = new ReportOutbox();
+        ReportStore store = new ReportStore(hostSaves, host, "Hal");
+        out.stream(new RecorderStream(rec, "20261129-212500-join-Hal.stream"));
+        out.follow(log);
+        boolean[] done = new boolean[1];
+        out.add(saveFile, () -> done[0] = true);
+        rec.record(Recorder.NET_IN, 0, 10, 3, 0);
+        Files.writeString(log, "save 36 written\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+
+        java.util.List<Message.Report> all = out.drain(16L * 1024 * 1024);
+        assertEquals("20261129-212500-join-Hal.stream", all.get(0).name(), "the stream first");
+        for (Message.Report r : all)
+            store.accept(r);
+        assertTrue(done[0]);
+        assertEquals(0, out.waiting());
+        assertArrayEquals(save, Files.readAllBytes(hostSaves.resolve(saveFile.getFileName())));
+        assertEquals("line\nsave 36 written\n", Files.readString(host.resolve(log.getFileName())));
+        rec.close();
     }
 }

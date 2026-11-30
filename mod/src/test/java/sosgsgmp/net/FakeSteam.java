@@ -82,6 +82,7 @@ public final class FakeSteam {
         private final Map<Long, Queue<byte[]>> waiting = new HashMap<>();
         private final Queue<long[]> order = new ArrayDeque<>();
         private final Queue<byte[]> packets = new ArrayDeque<>();
+        private final Map<Long, Integer> sends = new HashMap<>();
         boolean closed;
 
         Port(long self) {
@@ -237,9 +238,17 @@ public final class FakeSteam {
             }
         }
 
+        /** Test: how many packets this user has sent {@code user} so far, delivered or not. */
+        public int sends(long user) {
+            synchronized (FakeSteam.this) {
+                return sends.getOrDefault(user, 0);
+            }
+        }
+
         @Override
         public boolean send(long user, byte[] bytes) {
             synchronized (FakeSteam.this) {
+                sends.merge(user, 1, Integer::sum);
                 Port to = users.get(user);
                 if (to == null || to.closed)
                     return false;

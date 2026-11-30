@@ -54,9 +54,10 @@ final class MpLobbyLog {
 		log.line(MpLog.system(builds));
 		log.line("lobby: " + (session.isHost() ? "hosting" : "joining") + " as " + name + ", network: " + session.network());
 		try {
-			int gone = IncidentCopies.prune(DataFolders.layout().logs(), IncidentCopies.KEEP);
+			int gone = IncidentCopies.prune(DataFolders.layout().logs(), IncidentCopies.KEEP, IncidentCopies.KEEP_BYTES);
 			if (gone > 0)
-				log.line("recorder: " + gone + " older copies deleted in the logs, the newest " + IncidentCopies.KEEP + " kept");
+				log.line("recorder: " + gone + " older copies deleted in the logs, the newest kept (" + IncidentCopies.KEEP + " and "
+						+ (IncidentCopies.KEEP_BYTES >> 20) + " MB at most)");
 		} catch (IOException e) {
 			log.line("recorder: the older copies in the logs can't be deleted: " + e);
 		}
@@ -67,11 +68,27 @@ final class MpLobbyLog {
 		} catch (IOException e) {
 			log.line("crash files: not copied to " + DataFolders.layout().crashes() + ": " + e);
 		}
+		try { // the JVM's fatal error files (session N3): its working folder is the game's
+			List<Path> dirs = new java.util.ArrayList<>();
+			for (String d : new String[] { System.getProperty("user.dir"), System.getProperty("java.io.tmpdir") })
+				if (d != null)
+					dirs.add(Path.of(d));
+			List<String> hsErrs = CrashCopies.copyHsErr(dirs, DataFolders.layout().crashes(), System.currentTimeMillis(),
+					System.getProperty("user.name"), System.getProperty("user.home"));
+			if (!hsErrs.isEmpty())
+				log.line("JVM fatal error files copied to " + DataFolders.layout().crashes() + ": " + String.join(", ", hsErrs));
+		} catch (IOException | java.nio.file.InvalidPathException e) {
+			// a folder that can't be listed: the log says so, and the lobby opens as it would
+			log.line("JVM fatal error files: not copied to " + DataFolders.layout().crashes() + ": " + e);
+		}
 		Path live = DataFolders.layout().recorder().resolve(role + PlayLog.fileName(name) + ".rec");
+		Path lastSession = null;
 		try {
 			Path copy = SessionCopy.keep(live); // the last session's, when its game ended before its session did
-			if (copy != null)
-				log.line("recorder: the last session's copy " + copy);
+			if (copy != null) {
+				lastSession = copy;
+				log.line("recorder: the last session's copy " + copy + "; its game ended without the session's end");
+			}
 		} catch (IOException e) {
 			log.line("recorder: the last session's copy can't be made: " + e);
 		}
@@ -82,7 +99,7 @@ final class MpLobbyLog {
 		} catch (IOException e) {
 			log.line("recorder: off, its file can't be made: " + e);
 		}
-		SessionLog both = new SessionLog(log, recorder);
+		SessionLog both = new SessionLog(log, recorder, lastSession);
 		session.keepLog(both);
 		return new MpLobbyLog(session, both);
 	}

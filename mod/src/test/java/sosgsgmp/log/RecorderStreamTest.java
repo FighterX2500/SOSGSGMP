@@ -48,7 +48,7 @@ class RecorderStreamTest {
     @Test
     void onlyThisPcsOwnKindsGoWithTheirTexts() throws IOException {
         Recorder r = recorder();
-        RecorderStream s = new RecorderStream(r);
+        RecorderStream s = new RecorderStream(r, "test.stream");
         assertFalse(s.waiting());
         r.record(Recorder.NET_IN, 0, 100, 5, 0);
         r.record(Recorder.COMMAND, 1, 0, 7012, 0); // every PC records it: the host has it
@@ -66,7 +66,7 @@ class RecorderStreamTest {
     @Test
     void aPieceHoldsWholeRecordsOnly() throws IOException {
         Recorder r = recorder();
-        RecorderStream s = new RecorderStream(r);
+        RecorderStream s = new RecorderStream(r, "test.stream");
         for (int i = 0; i < 5; i++)
             r.record(Recorder.FRAME, -1, 0, i, 0);
         byte[] first = s.next(3 * Recorder.ENTRY + 10);
@@ -79,7 +79,7 @@ class RecorderStreamTest {
     @Test
     void aStreamFarBehindJumpsToTheLastSecondAndSaysSo() throws IOException {
         Recorder r = recorder();
-        RecorderStream s = new RecorderStream(r);
+        RecorderStream s = new RecorderStream(r, "test.stream");
         for (int i = 0; i < 10; i++) {
             r.record(Recorder.FRAME, -1, 0, i, 0);
             clock += 500_000_000L; // half a second each
@@ -93,7 +93,7 @@ class RecorderStreamTest {
     void theMessageTypesGoFirstWhenTheStreamStartsPastThem() throws IOException {
         Recorder r = recorder();
         r.text(Recorder.TYPES, -1, "message types: 0=Hello");
-        RecorderStream s = new RecorderStream(r);
+        RecorderStream s = new RecorderStream(r, "test.stream");
         for (int i = 0; i < 10; i++) {
             r.record(Recorder.FRAME, -1, 0, i, 0);
             clock += 500_000_000L; // half a second each: the stream jumps past the types
@@ -107,7 +107,7 @@ class RecorderStreamTest {
     @Test
     void entriesTheRingDroppedAreAGap() throws IOException {
         Recorder r = recorder();
-        RecorderStream s = new RecorderStream(r);
+        RecorderStream s = new RecorderStream(r, "test.stream");
         for (int i = 0; i < Recorder.ENTRIES + 3; i++)
             r.record(Recorder.FRAME, -1, 0, i, 0);
         List<String> got = records(s.next(Recorder.ENTRY * 4));

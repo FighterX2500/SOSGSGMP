@@ -34,6 +34,7 @@ final class MpExit implements MpEscapeMenu.Actions {
 	private final WorldSetupAdapter game;
 	private final MpSaves saves;
 	private final MpLog log;
+	private final MpReports reports;
 	/** This PC's player chose to quit, and the save that ends the session is asked for or under way. */
 	private boolean quitting;
 	/** What this PC does once its player's quit ends the session: close the game, or go to the main menu. */
@@ -51,12 +52,13 @@ final class MpExit implements MpEscapeMenu.Actions {
 	/** A joining PC whose Quit to menu or Exit chose Leave and freeze: where it goes once it left (SOS-203); null otherwise. */
 	private Boolean quitFrozen;
 
-	MpExit(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpSaves saves, MpLog log) {
+	MpExit(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpSaves saves, MpLog log, MpReports reports) {
 		this.setup = setup;
 		this.engine = engine;
 		this.game = game;
 		this.saves = saves;
 		this.log = log;
+		this.reports = reports;
 	}
 
 	/** Once per frame while playing, even after the session closed: a save that ends it ends it on every PC. */
@@ -307,8 +309,10 @@ final class MpExit implements MpEscapeMenu.Actions {
 	private void leave(boolean exitGame) {
 		log.line(setup.coop() && !setup.isHost() ? "this player left the co-op game; the others play on"
 				: "this player left without a campaign save");
-		if (!setup.closed())
+		if (!setup.closed()) {
+			reports.flush("this player's leave"); // ahead of the Leave: the host has this PC's last lines before it drops it
 			setup.leave();
+		}
 		game.endSession();
 		go(exitGame);
 	}
@@ -349,6 +353,11 @@ final class MpExit implements MpEscapeMenu.Actions {
 			if (p.id() == playerId)
 				return p.name();
 		return "A player";
+	}
+
+	/** A joining PC about to leave by other means (test tooling's end): everything its reports hold goes first. */
+	void flushReports(String why) {
+		reports.flush(why);
 	}
 
 	/** After a save that ended the session: its outcome, empty when every PC saved; null before. */
