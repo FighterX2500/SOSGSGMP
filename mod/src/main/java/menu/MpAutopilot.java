@@ -82,6 +82,8 @@ import world.WORLD;
  * {@code deal} (join: at this step propose trade, up to 100 denari and 5 of a good it has to the host, who accepts every
  * proposal: SOS-72),
  * {@code living} (host, {@code 1}: the lobby's world is a living world, every joiner settling on the host's map: SOS-187),
+ * {@code coop} (host, {@code 1}: the lobby is co-op, spec §5 Co-op: only the host picks and lands; a joiner skips the
+ * factions and the landing, and loads the host's landing),
  * {@code titles} (host: {@code NONE}, {@code HOST} or {@code UNIQUE}, the lobby's titles setting, spec §5 Titles; a
  * player who picks titles picks the first 5 its profile unlocked, and every PC reports each human's titles at the load),
  * {@code dealcancel} (join: from this step, cancel every treaty with the host at once, once there is one: SOS-76),
@@ -126,6 +128,8 @@ public final class MpAutopilot {
 	private final long war;
 	/** Host: the lobby's world is a living world (SOS-187). */
 	private final boolean living;
+	/** Host: the lobby is co-op (spec §5 Co-op). */
+	private final boolean coop;
 	/** Host: the lobby's titles setting (spec §5 Titles). */
 	private final TitlesMode titles;
 	/** Join: the step to set a 50% tariff on what the host sells this player at (SOS-77); -1 for none. */
@@ -267,6 +271,7 @@ public final class MpAutopilot {
 		manualDeals = m.containsKey("manualdeals");
 		war = Long.parseLong(m.getOrDefault("war", "-1"));
 		living = "1".equals(m.getOrDefault("living", "0"));
+		coop = "1".equals(m.getOrDefault("coop", "0"));
 		titles = TitlesMode.byName(m.getOrDefault("titles", "NONE"));
 		if (titles == null)
 			throw new IllegalArgumentException("SOSGSGMP: " + VARIABLE + " titles=" + m.get("titles") + "; NONE, HOST or UNIQUE");
@@ -532,7 +537,7 @@ public final class MpAutopilot {
 		if (!resume)
 			// as Create Lobby: the remembered mode, or the game's first when none is (a fresh profile)
 			return new LobbySettings(difficulty.isEmpty() ? mp.modes.keys[mp.modes.index(mp.prefs.difficulty)] : difficulty,
-					Math.max(players, 2)).withLivingWorld(living).withTitles(titles);
+					Math.max(players, 2)).withLivingWorld(living).withTitles(titles).withCoop(coop);
 		List<CampaignRecord> all = MpSaves.store().all();
 		if (all.isEmpty())
 			throw new IllegalStateException("SOSGSGMP: " + VARIABLE + " resume=1, but this data folder has no campaign save");
@@ -959,7 +964,7 @@ public final class MpAutopilot {
 			VIEW.inters().load.deactivate(); // vanilla's "click to continue" after a load holds the game until a click
 		if (first("ingame"))
 			event("ingame", "\"view\":\"" + VIEW.current().getClass().getSimpleName() + "\",\"pop\":" + POP.tot());
-		if (POP.tot() == 0 && due()) {
+		if (POP.tot() == 0 && (host || !setup.coop()) && due()) { // co-op: only the host lands; the others load its landing
 			if (landParty())
 				event("landed", "\"view\":\"" + VIEW.current().getClass().getSimpleName() + "\"");
 			else if (first("landfail"))
@@ -1089,7 +1094,7 @@ public final class MpAutopilot {
 					+ String.format(Locale.ROOT, ",\"speed\":%.2f", engine.agreedSpeed()));
 			StringBuilder ids = new StringBuilder();
 			for (LobbyPlayer p : setup.players()) {
-				int slot = setup.factions().slotOf(p.id());
+				int slot = setup.factions().humanSlotOf(p.id());
 				ids.append(ids.length() == 0 ? "" : ",").append('"').append(slot).append("\":\"").append(clean(FactionIdentity.of(slot))).append('"');
 			}
 			event("identity", "\"step\":" + step + ",\"slots\":{" + ids + "}");
@@ -1274,7 +1279,7 @@ public final class MpAutopilot {
 		// this PC's own battle against NPCs is over: its city loads back before the window's own freeze (A6: a VIEW_END
 		// window replaced the fighter's BATTLE_END, and the shot waited forever for a frame the load never drew)
 		sosdet.LocalBattle own = inGame && engine != null && engine.active()
-				? engine.localBattleOf(setup.factions().slotOf(setup.localPlayerId())) : null;
+				? engine.localBattleOf(setup.factions().humanSlotOf(setup.localPlayerId())) : null;
 		if (own != null && own.resultStep() >= 0)
 			return;
 		if (CoreState.changing())

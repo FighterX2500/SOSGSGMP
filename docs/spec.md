@@ -114,6 +114,17 @@ The host chooses one of three in Create Lobby:
 
 A player picks up to 5 on vanilla's title screen, after the race, in a classic world, a living world and a join to a running campaign (section 11), and can change them until they press Ready. Each title is as strong as the profile of the player who picked it makes it (vanilla's bonus for every race it was earned with), and the same on every PC; in Host-Titles that is the host's for every faction. The lobby list shows the choice, and the campaign keeps it: a player who joins later follows it, holding the host's titles as the world has them in Host-Titles. A campaign from before this choice has no titles.
 
+**Co-op** (Stonefletcher fork, 2026-11-29; proposed, for the owner's approval; [ADR 0013](decisions/0013-coop-shared-city.md))
+
+Create Lobby's world row has a third choice, Co-op (shared city): every player plays one city together, the SOSDET engine's default mode, where every PC runs the same city and world in lockstep and every player's action is a command applied at one step on every PC.
+
+1. The map step is the same. Only the host picks the race, customizes the faction, picks the location and presses Ready; every other player sees a waiting screen with every player's row, the status line and Leave, and picks nothing. Initialize World needs only the host's Ready.
+2. The world is built with one human, the host's pick, in slot 0. Every player still has a slot, 0 to N-1 in the setup's order, as their PC's number; it is no faction.
+3. Every PC loads the world. Only the host places the landing party, in vanilla's landing view; the others wait ("waiting for the host to place the landing party"). Once the party is placed and the landing view has closed, the host's whole game goes to every PC as a resync at step 0, and every PC, the host too, loads it. The game unpauses on every PC once every PC has loaded it.
+4. In play every player commands the one city and its armies. What needs separate cities is not there: deals, treaties, tariffs and war between players, the other players' faction window, viewing another player's city, stationing, Sally out on the multiplayer panel, a battle's restart vote, Leave and freeze, and joining the running game. A player whose PC leaves goes off the roster and the city plays on; nobody holds for them. A player who goes silent holds every PC as in section 11, and the host's only choice that works is Return to the last save.
+5. A world desync's Resync reloads the host's whole game on every PC, the shared city too.
+6. The campaign records that it is co-op. A co-op campaign can't be resumed yet: Load Saved Lobby marks it and says so.
+
 **World rules**
 
 - NPC factions are generated as in vanilla. This may change in a later version.
@@ -411,6 +422,7 @@ A v1 feature is accepted when every criterion below passes. **[AT]** marks an au
 - In a living world, a city-state spot closer than 6 tiles to a region's town or to another player's capital or spot, in a besieged region, or cutting one of a region's roads off from its own town can't be picked, and the reason is shown. [AT]
 - Carving a city-state into a region of an NPC realm of 4 or more regions that isn't its capital, or into unowned land, makes a new neutral NPC state; with no free faction slot the land stays as it was; every PC's world hash matches after the carve. [AT]
 - Every player starts with the same resources and difficulty. [AT]
+- In co-op, only the host picks and is ready, the world has one human, the host's landing reaches every PC as a resync at step 0, and the game starts once every PC has loaded it; the state hashes then stay equal on every PC. [AT]
 
 ### World sync
 

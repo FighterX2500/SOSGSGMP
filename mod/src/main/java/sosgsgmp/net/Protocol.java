@@ -33,7 +33,7 @@ import sosgsgmp.setup.TitlesMode;
 public final class Protocol {
 
     /** Raise whenever any message's layout changes. */
-    public static final int VERSION = 37;
+    public static final int VERSION = 39;
 
     /** Largest message accepted, in bytes. */
     public static final int MAX_MESSAGE = 64 * 1024;
@@ -99,6 +99,10 @@ public final class Protocol {
                     out.writeByte(w.settings().maxPlayers());
                     out.writeBoolean(w.settings().livingWorld());
                     out.writeByte(w.settings().titles().ordinal());
+                    out.writeBoolean(w.settings().coop());
+                    out.writeBoolean(w.settings().fromSave() != null);
+                    if (w.settings().fromSave() != null)
+                        out.writeUTF(w.settings().fromSave());
                     LobbySettings.Resume resume = w.settings().resume();
                     out.writeBoolean(resume != null);
                     if (resume != null) {
@@ -599,11 +603,13 @@ public final class Protocol {
         int max = in.readUnsignedByte();
         boolean livingWorld = in.readBoolean();
         TitlesMode titles = titles(in);
+        boolean coop = in.readBoolean();
+        String fromSave = in.readBoolean() ? in.readUTF() : null;
         LobbySettings.Resume resume = null;
         try {
             if (in.readBoolean())
                 resume = new LobbySettings.Resume(campaign(in), in.readInt());
-            return new LobbySettings(difficulty, max, resume, livingWorld, titles);
+            return new LobbySettings(difficulty, max, resume, livingWorld, titles, coop, fromSave);
         } catch (IllegalArgumentException e) {
             throw new IOException(e.getMessage(), e);
         }
@@ -666,6 +672,7 @@ public final class Protocol {
         out.writeInt(c.seed());
         out.writeUTF(c.difficulty());
         out.writeByte(c.titles().ordinal());
+        out.writeBoolean(c.coop());
         out.writeByte(c.players().size());
         for (Campaign.Player p : c.players()) {
             out.writeLong(p.key());
@@ -683,6 +690,7 @@ public final class Protocol {
         int seed = in.readInt();
         String difficulty = in.readUTF();
         TitlesMode titles = titles(in);
+        boolean coop = in.readBoolean();
         int n = players(in, "campaign");
         List<Campaign.Player> players = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
@@ -699,7 +707,7 @@ public final class Protocol {
             players.add(new Campaign.Player(key, name2, slot, removed, eliminated, frozen));
         }
         try {
-            return new Campaign(id, name, seed, difficulty, players, titles);
+            return new Campaign(id, name, seed, difficulty, players, titles, coop);
         } catch (IllegalArgumentException e) {
             throw new IOException(e.getMessage(), e);
         }

@@ -16,7 +16,8 @@ import view.main.VIEW;
  * SOS-68); the others wait. Once per frame from {@link MpPlay}, between steps. The window is vanilla's full-screen
  * prompt, shown again if clicked away while the hold lasts. The save that ends the session, and its end, are
  * {@link MpExit}'s (SOS-79). The same hold, with no window and no choice, takes a gone player's carved city-state off
- * the map (SOS-188): the host un-carves it at the hold step and sends the world resync.
+ * the map (SOS-188): the host un-carves it at the hold step and sends the world resync. In co-op (spec §5 Co-op) the
+ * resync is the whole game, the city every PC runs too ({@link EnginePlay#worldResyncSave}).
  */
 final class MpDesync {
 
@@ -67,7 +68,8 @@ final class MpDesync {
 			} else {
 			message = setup.isHost()
 					? "The world desynced at step " + h.desyncStep + ": " + differs(h.pc) + "'s world differs from yours.\n"
-							+ "Resync: every player's game reloads your world, each keeping their own city.\n"
+							+ (setup.coop() ? "Resync: every player's game reloads your whole game, the shared city too.\n"
+									: "Resync: every player's game reloads your world, each keeping their own city.\n")
 							+ "Save and exit: the same resync, then every player saves the campaign and the session ends. Load "
 							+ "Saved Lobby resumes it."
 					: "The world desynced at step " + h.desyncStep + ": " + differs(h.pc) + "'s world differs from the host's.\n"

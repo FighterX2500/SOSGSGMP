@@ -60,6 +60,11 @@ public final class FactionStep {
     private final boolean living;
     /** Host, in a living world: why a city-state can't be carved at a spot, with the others' spots held. */
     private final LocationRule settleRule;
+    /**
+     * Co-op (spec §5 Co-op): the world has one human, the host's pick, and every player plays its city. Only the host
+     * picks and is ready; each player still has a slot, which is only their PC's number (0 to N-1), never a faction.
+     */
+    private final boolean coop;
     /** A living world's second half: the built world is out, and every player picks their spot on it. */
     private boolean settling;
     /** Host: the players still in the setup, in slot order (the host first, then the joiners in join order). */
@@ -81,12 +86,13 @@ public final class FactionStep {
     private final Map<Integer, Progress> hostView = new HashMap<>();
     private boolean go;
 
-    private FactionStep(boolean host, int localId, LocationRule rule, boolean living, LocationRule settleRule) {
+    private FactionStep(boolean host, int localId, LocationRule rule, boolean living, LocationRule settleRule, boolean coop) {
         this.host = host;
         this.localId = localId;
         this.rule = rule;
         this.living = living;
         this.settleRule = settleRule;
+        this.coop = coop;
     }
 
     /** The host's side, with the players who joined, in join order. */
@@ -99,7 +105,16 @@ public final class FactionStep {
      * built, by that rule.
      */
     public static FactionStep host(int hostId, Collection<Integer> joinerIds, LocationRule rule, LocationRule settleRule) {
-        FactionStep step = new FactionStep(true, hostId, rule, settleRule != null, settleRule);
+        return host(hostId, joinerIds, rule, settleRule, false);
+    }
+
+    /** The host's side of a co-op setup (spec §5 Co-op): only the host picks; the others play the host's city. */
+    public static FactionStep coopHost(int hostId, Collection<Integer> joinerIds, LocationRule rule) {
+        return host(hostId, joinerIds, rule, null, true);
+    }
+
+    private static FactionStep host(int hostId, Collection<Integer> joinerIds, LocationRule rule, LocationRule settleRule, boolean coop) {
+        FactionStep step = new FactionStep(true, hostId, rule, settleRule != null, settleRule, coop);
         step.order.add(hostId);
         for (int id : joinerIds) {
             if (id == hostId || step.order.contains(id))
@@ -116,9 +131,21 @@ public final class FactionStep {
      * the host may be alone, the others removed or missing (SOS-65).
      */
     public static FactionStep resumed(int hostId, Map<Integer, Integer> slots) {
+        return resumed(hostId, slots, false);
+    }
+
+    /**
+     * The host's side of co-op from a save (spec §5 Co-op): as {@link #resumed}, every player's slot given, only their
+     * PC's number, and the world "initialized"; every PC loads the host's save, where the one city stands already.
+     */
+    public static FactionStep coopFromSave(int hostId, Map<Integer, Integer> slots) {
+        return resumed(hostId, slots, true);
+    }
+
+    private static FactionStep resumed(int hostId, Map<Integer, Integer> slots, boolean coop) {
         if (!slots.containsKey(hostId))
             throw new IllegalArgumentException("SOSGSGMP: a resume of slots " + slots + " by host " + hostId);
-        FactionStep step = new FactionStep(true, hostId, null, false, null);
+        FactionStep step = new FactionStep(true, hostId, null, false, null, coop);
         slots.entrySet().stream().sorted(Map.Entry.comparingByValue()).forEach(e -> step.order.add(e.getKey()));
         step.slots.putAll(slots);
         step.transfer = 1;
@@ -132,7 +159,12 @@ public final class FactionStep {
 
     /** A joining PC's side; {@code living}: the lobby's world is a living world (SOS-187). */
     public static FactionStep joiner(int localId, boolean living) {
-        return new FactionStep(false, localId, null, living, null);
+        return new FactionStep(false, localId, null, living, null, false);
+    }
+
+    /** A joining PC's side of a co-op setup (spec §5 Co-op): it picks nothing and waits for the host. */
+    public static FactionStep coopJoiner(int localId) {
+        return new FactionStep(false, localId, null, false, null, true);
     }
 
     // ------------------------------------------------------------ host
@@ -143,8 +175,8 @@ public final class FactionStep {
      */
     public boolean onPick(int playerId, FactionPick pick) {
         requireHost("collect picks");
-        if (transfer > 0 || !order.contains(playerId) || isReady(playerId))
-            return false;
+        if (transfer > 0 || !order.contains(playerId) || isReady(playerId) || coop && playerId != localId)
+            return false; // in co-op only the host picks
         if (living && !settling && pick.hasLocation())
             pick = pick.at(FactionPick.NONE, FactionPick.NONE); // every player settles on the built world, not on the terrain
         PlayerPick held = new PlayerPick(playerId, pick, null, false);
@@ -196,7 +228,7 @@ public final class FactionStep {
     public boolean onReady(int playerId, boolean ready) {
         requireHost("collect ready");
         PlayerPick p = picks.get(playerId);
-        if (transfer > 0 || !order.contains(playerId) || p == null || p.ready() == ready
+        if (transfer > 0 || !order.contains(playerId) || p == null || p.ready() == ready || coop && playerId != localId
                 || (ready && !p.pick().hasLocation() && needsLocation()))
             return false;
         picks.put(playerId, new PlayerPick(playerId, p.pick(), p.refused(), ready));
@@ -270,10 +302,10 @@ public final class FactionStep {
         return p != null && p.ready();
     }
 
-    /** Host: every player is ready: each holds a location, as Ready needs one. */
+    /** Host: every player is ready: each holds a location, as Ready needs one. In co-op only the host picks, so only it. */
     private boolean everyoneReady() {
         for (int id : order)
-            if (!isReady(id))
+            if (!isReady(id) && (!coop || id == localId))
                 return false;
         return !order.isEmpty();
     }
@@ -297,9 +329,11 @@ public final class FactionStep {
         return transfer;
     }
 
-    /** Host: the picks in slot order, the host first: the world's humans. */
+    /** Host: the picks in slot order, the host first: the world's humans; in co-op the host's pick alone. */
     public List<FactionPick> humans() {
         requireHost("list the humans");
+        if (coop)
+            return List.of(picks.get(localId).pick());
         List<FactionPick> all = new ArrayList<>(order.size());
         for (int id : order)
             all.add(picks.get(id).pick());
@@ -520,10 +554,27 @@ public final class FactionStep {
         return transfer;
     }
 
-    /** A player's slot in the world; -1 before the world is initialized or for a player without one. */
+    /**
+     * A player's slot in the world, which is also their PC's engine number; -1 before the world is initialized or for a
+     * player without one. In co-op it is only the PC's number: every player's human is {@link #humanSlotOf}'s.
+     */
     public int slotOf(int playerId) {
         Integer s = slots.get(playerId);
         return s == null ? -1 : s;
+    }
+
+    /**
+     * The world's human (faction slot) a player plays: their slot, or in co-op slot 0, the one human every player
+     * shares (spec §5 Co-op); -1 for a player without a slot.
+     */
+    public int humanSlotOf(int playerId) {
+        int s = slotOf(playerId);
+        return coop && s >= 0 ? 0 : s;
+    }
+
+    /** Co-op (spec §5 Co-op): the world has one human, the host's, whose city every player plays. */
+    public boolean coop() {
+        return coop;
     }
 
     public boolean started() {
