@@ -839,6 +839,35 @@ final class MpAutopilotCommands {
 			}
 			return b.toString();
 		}
+		case "stationkit": { // a stationed army's kit in this city (or division N's): per training the division's target / its soldiers' mean, per equipment its target / their total
+			int only = a.length > 1 ? Integer.parseInt(a[1]) : -1;
+			LIST<settlement.stats.colls.StatsBattle.StatTraining> training = STATS.BATTLE().TRAINING_ALL;
+			LIST<settlement.stats.equip.EquipBattle> equip = STATS.EQUIP().BATTLE_ALL();
+			StringBuilder b = new StringBuilder("stationkit:");
+			for (Div d : GAME.ARMIES().player().divisions()) {
+				if (only < 0 ? PlayerStations.divOwner(d.index()) < 0 : d.index() != only)
+					continue;
+				double[] tr = new double[training.size()];
+				int[] eq = new int[equip.size()];
+				int n = 0;
+				for (ENTITY e : SETT.ENTITIES().getAllEnts())
+					if (e instanceof Humanoid h && !e.isRemoved() && h.division() == d) {
+						n++;
+						for (int t = 0; t < tr.length; t++)
+							tr[t] += training.get(t).stat.indu().getD(h.indu());
+						for (int k = 0; k < eq.length; k++)
+							eq[k] += equip.get(k).stat().indu().get(h.indu());
+					}
+				b.append(" [div ").append(d.index()).append(" men ").append(n);
+				for (int t = 0; t < tr.length; t++)
+					b.append(" t").append(t).append(' ').append(String.format(Locale.ROOT, "%.3f/%.3f",
+							d.info.training(training.get(t)), n == 0 ? 0 : tr[t] / n));
+				for (int k = 0; k < eq.length; k++)
+					b.append(" e").append(k).append(' ').append(equip.get(k).target(d)).append('/').append(eq[k]);
+				b.append(']');
+			}
+			return b.toString();
+		}
 		case "armypower": { // an army's power, as vanilla weighs the sides of a world battle (SOS-162)
 			WArmy w = WORLD.ENTITIES().armies.tryGet(Integer.parseInt(a[1]));
 			return w == null ? "refused: no army " + a[1] : "power " + (long) AD.power().get(w);

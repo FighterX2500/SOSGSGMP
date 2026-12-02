@@ -2586,6 +2586,73 @@ SCENARIOS.update({
            " again, no battle with a stationed army"),
 })
 
+
+def stationkit(run, w, div=-1):
+    """A `stationkit` line as [(div, men, [(target, mean) per training], [(target, total) per equipment])], and the line."""
+    line = run.cmd(w, "stationkit" if div < 0 else "stationkit %d" % div)
+    out = []
+    for m in re.finditer(r"\[div (\d+) men (\d+)([^\]]*)\]", line):
+        t = [(float(a), float(b)) for a, b in re.findall(r" t\d+ ([\d.]+)/([\d.]+)", m.group(3))]
+        e = [(int(a), int(b)) for a, b in re.findall(r" e\d+ (\d+)/(\d+)", m.group(3))]
+        out.append((int(m.group(1)), int(m.group(2)), t, e))
+    return out, line
+
+
+def k_kit(name, title):
+    """K1: J's army stations at H's capital (the map's Station). In H's city each of its divisions has its soldiers'
+    average training and equipment as its targets. A minute of game later (refreshes at 25x) no soldier fetched or
+    dropped any. When H sends the army away, the division's targets are back at nothing."""
+    def go():
+        run = start("ALLIES", "b3-" + name)
+        run.position = "ALLIES"
+        ok = False
+        try:
+            hx, hy = capital(run, "H")
+            j = near_capital(run, "J", hx, hy, 2, 3)
+            say("H's capital %d,%d; J's army %s" % (hx, hy, j))
+            run.sleep(20)  # an army stands still (fortifying) a moment after its teleport
+            run.cmd("J", "target %d" % SLOT["H"])
+            r = run.cmd("J", "stationmarch")
+            run.check(r.startswith("army"), "J's army takes the map's Station at H's capital: %s" % r)
+            run.wait(lambda: stationdivs(run, "H")[0] or run.sleep(2), 180, "J's soldiers in H's city")
+            run.sleep(10)
+            first, line = stationkit(run, "H")
+            say("H:", line)
+            run.check(bool(first) and any(any(m > 0 for _, m in d[2]) and any(n > 0 for _, n in d[3]) for d in first),
+                      "J's soldiers bring training and equipment (else this proves nothing): %s" % line)
+            for d, men, t, e in first:
+                run.check(all(abs(tg - mean) < 0.0015 for tg, mean in t),
+                          "div %d: each training target is its soldiers' mean (target/mean): %s" % (d, t))
+                run.check(all(tg == int(n / men + 0.5) for tg, n in e),
+                          "div %d: each equipment target is its %d soldiers' average, rounded (target/total): %s" % (d, men, e))
+            run.sleep(60)  # refreshes every 120 game seconds; time for soldiers to fetch or drop gear
+            later, line = stationkit(run, "H")
+            say("H a minute later:", line)
+            run.check([(x[0], x[1], x[3]) for x in later] == [(x[0], x[1], x[3]) for x in first],
+                      "no equipment fetched or dropped, no soldier gone")
+            run.cmd("H", "target %d" % SLOT["J"])
+            r = run.cmd("H", "stationend")
+            run.check(r.startswith("ends"), "H sends J's army away: %s" % r)
+            run.wait(lambda: not stationdivs(run, "H")[0] or run.sleep(2), 120, "J's soldiers leaving H's city")
+            for d, _, _, _ in first:
+                empty, line = stationkit(run, "H", d)
+                say("H div %d after:" % d, line)
+                run.check(bool(empty) and all(tg == 0 for tg, _ in empty[0][2]) and all(tg == 0 for tg, _ in empty[0][3]),
+                          "div %d is H's again with no targets" % d)
+            ok = run.end(after=10)
+        except Failed as e:
+            run.check(False, str(e))
+            run.stop()
+        finish(name, title, run, ok)
+    return go
+
+
+SCENARIOS.update({
+    "K1": ("ALLIES", k_kit("K1", "A stationed army's soldiers keep its training and equipment in the host's city"),
+           "Stationed soldiers' kit: the division's targets are the world army's, nothing fetched or dropped, the"
+           " targets cleared when the army leaves"),
+})
+
 BATTLE_DIV = re.compile(r"\[(\d+) men (\d+) sel (\w+)\]")
 
 

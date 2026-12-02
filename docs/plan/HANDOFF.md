@@ -162,6 +162,7 @@ What was built and when, from the merged pull requests of both repositories, and
 | 2026-11-29 | **Data folders, layout 2:** the host's reports keep the joining PCs' saves only, and every log is in its campaign's folder under `logs`; the game's crash files are copied to `logs\crashes`; the recorder is copied at each session's end and beside each of a campaign's newest saves (spec 0.77; section 11). | owner, 2026-11-29 |
 | 2026-12-02 | **The engine's speed work (SOSDET):** the path component searches on flat arrays with exact caches (step -10%, the same hashes as before), the minimap painted on the load screen, saves 37% shorter and written to a temporary file first. | SyxSpeed plan, SOS-252, SOS-253, SOS-256 |
 | 2026-12-02 | **Citizens on threads (SOSDET stage 6):** a path's first leg found at the step's end, the entity loop's collisions and presence lookups on worker threads; step -6.4% / -6.9%, the same hashes across 1, 3 and 8 workers and across two PCs. | SyxSpeed plan stage 6, SOS-108 |
+| 2026-12-02 | **Stationed soldiers' training and equipment:** a stationed army's divisions in the host's city show the army's training and equipment: their targets are the men's averages, not the host's (usually nothing); the men keep their own gear, and the targets go back to nothing when they leave (SOSDET; ADR 0011). Test: `battles3.py run K1`. | owner, 2026-12-02 |
 
 ### Where each v1 feature stands (2026-11-23)
 
