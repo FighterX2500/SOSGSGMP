@@ -1,6 +1,6 @@
 # Handoff: where things stand
 
-Updated 2026-11-23: main at SOSGSGMP #127 and SOSDET #104 (both merged 2026-11-22). This file covers both repositories and is the one place for the project's status: what works, what's next, known issues, how to test, and the milestones (section 8, which was spec §17). SOSDET's own `docs/plan/HANDOFF.md` keeps the engine's open items. The rules are in `docs/spec.md`, the design in `docs/architecture.md` and the ADRs. Finished plans, spikes and batch notes are in `docs/archive/`: history, not kept up to date.
+Updated 2026-12-02: main at SOSGSGMP #150 and SOSDET #130 (both merged 2026-12-02). This file covers both repositories and is the one place for the project's status: what works, what's next, known issues, how to test, and the milestones (section 8, which was spec §17). SOSDET's own `docs/plan/HANDOFF.md` keeps the engine's open items. The rules are in `docs/spec.md`, the design in `docs/architecture.md` and the ADRs. Finished plans, spikes and batch notes are in `docs/archive/`: history, not kept up to date.
 
 ## 1. Read first
 
@@ -28,11 +28,11 @@ Updated 2026-11-23: main at SOSGSGMP #127 and SOSDET #104 (both merged 2026-11-2
 
 - **Data folders** ([plan](../archive/data-folders-logs.md), owner 2026-11-29): the host's `reports` keep the joining PCs' saves only; every log goes to `logs\<campaign id>\` (a joining PC's in a folder per player); the game's crash files of the last week are copied to `logs\crashes\`; the recorder is copied at each session's end and beside each of the newest 20 saves of a campaign (layout version 2, which moves an older folder once).
 
-- **The engine's speed work** (SyxSpeed plan, SOSDET, 2026-12-02): the city step about 10% faster and bit-identical to before, a save 1.6 s to 1.0 s and never left half-written, no step after a load over 250 ms. Citizens on threads (stage 6, SOSDET ADR 0005) took the step another 6.4% / 6.9%: a path's first leg is found at the step's end, so a citizen starts walking one update later, and the entity loop's collisions and presence lookups run on worker threads, the same on every PC whatever its core count (SOSDET's HANDOFF and `docs/plan/syxspeed-report.md`).
+- **The engine's speed work** (SyxSpeed plan, SOSDET #129 and #130, merged 2026-12-02): the city step about 17% faster (3.63 to 3.02 ms a step against main before it, measured in one session), the same on every PC whatever its core count; a save 1.6 s to 1.0 s and never left half-written; no step after a load over 250 ms. A path's first leg is found at the step's end, so a citizen starts walking one update later, and the entity loop's collisions and presence lookups run on worker threads (SOSDET ADR 0005; SOSDET's HANDOFF and its `docs/archive/syxspeed-report.md`).
 
-**Open PRs (2026-12-02):** SOSDET's SyxSpeed PRs (stages 1 to 5, then stage 6) and this repository's: `tools\twopc.py --campaign` finds a joining player's record in layout 2's `logs` folder.
+**Open PRs (2026-12-02):** none from this work: SOSDET #129, #130 and this repository's #150 are merged.
 
-**Installed for play:** the newest playtest pack is `C:\ClaudeFolder\modpack\SOSGSGMP-playtest-2026-11-29.zip` (merged main with the data folders, SOSGSGMP #131), with CHANGELOG.txt and `send-logs.cmd` (which now takes the logs in the campaign folders too, not the recorder copies); its Workshop entry is on top of `C:\ClaudeFolder\modpack\WORKSHOP-CHANGELOG.txt`.
+**Installed for play:** the newest playtest pack is `SOSGSGMP-playtest-2026-12-02.zip` in the modpack folder (merged main with the engine's speed work: SOSDET #129, #130; SOSGSGMP #150), with CHANGELOG.txt and `send-logs.cmd`; its Workshop entry is on top of `WORKSHOP-CHANGELOG.txt` there. The owner's save 94 session on it (three games on one PC, 2026-12-02): all green.
 
 ## 3. Next
 
