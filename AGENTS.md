@@ -112,5 +112,8 @@ Code that runs in lockstep lives in the deterministic engine, [SOSDET](https://g
 *   The built mod jar must contain only this mod's classes, resources and approved shaded libraries, never game classes. Verify jar contents after packaging changes.
 *   Data files under `assets/` follow the game's own text format; match the existing keys and structure of the game's vanilla files exactly, and verify them in-game since the compiler cannot check them.
 
+## Public Repository
+This repository and its pull requests are public. Never commit or post secrets (keys, tokens, passwords), absolute paths from a local machine (use the placeholders in Project Facts or a path relative to the repository), personal data (email or network addresses, Steam IDs) or references to a private issue tracker; describe the issue instead. This covers code, comments, test names, docs, commit messages, branch names and pull request text.
+
 ## Reporting
 When finishing, report: what changed and why, how it was verified (commands run and results), what was verified only by reasoning or needs manual in-game testing, which `docs/spec.md` sections and acceptance criteria the work touched, and any remaining gaps against the principles above.
