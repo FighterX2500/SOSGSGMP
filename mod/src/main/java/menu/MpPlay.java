@@ -7,6 +7,7 @@ import sosdet.Assault;
 import sosdet.game.siege.AssaultTerms;
 import sosdet.BattleOutcome;
 import sosgsgmp.game.EnginePlay;
+import sosgsgmp.game.PlacerCaches;
 import sosgsgmp.game.PlayerStations;
 import sosgsgmp.game.WorldSetupAdapter;
 import sosgsgmp.lobby.LobbyPlayer;
@@ -141,6 +142,8 @@ final class MpPlay implements ACTION {
 			}
 		}
 		loading.frame();
+		if (engine.active())
+			PlacerCaches.stale(); // the room planner's stats move every frame, paused too, as in vanilla
 		if (autopilot != null && mismatch.ended())
 			autopilot.mismatch(mismatch.text());
 		if (autopilot != null)
