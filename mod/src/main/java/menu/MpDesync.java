@@ -16,7 +16,8 @@ import view.main.VIEW;
  * SOS-68); the others wait. Once per frame from {@link MpPlay}, between steps. The window is vanilla's full-screen
  * prompt, shown again if clicked away while the hold lasts. The save that ends the session, and its end, are
  * {@link MpExit}'s (SOS-79). The same hold, with no window and no choice, takes a gone player's carved city-state off
- * the map (SOS-188): the host un-carves it at the hold step and sends the world resync.
+ * the map (SOS-188): the host un-carves it at the hold step and sends the world resync. In co-op (spec §5 Co-op) the
+ * resync is the whole game, the city every PC runs too ({@link EnginePlay#worldResyncSave}).
  */
 final class MpDesync {
 
@@ -64,14 +65,25 @@ final class MpDesync {
 				message = null;
 				resyncChosen = setup.isHost();
 				LOG.ln("SOSGSGMP: the battle desynced at step " + h.desyncStep + ": every PC reloads the host's battle");
+			} else if (setup.isHost() && setup.coop() && setup.dropIfDesyncing(h.pc)) {
+				// co-op (spec §5 Co-op): a PC that keeps desyncing is dropped, and every PC left reloads the host's game
+				message = null;
+				resyncChosen = true;
+				LOG.ln("SOSGSGMP: PC " + h.pc + " desynced again at step " + h.desyncStep + ": dropped; every other PC resyncs");
 			} else {
-			message = setup.isHost()
-					? "The world desynced at step " + h.desyncStep + ": " + differs(h.pc) + "'s world differs from yours.\n"
-							+ "Resync: every player's game reloads your world, each keeping their own city.\n"
+			String part = setup.coop() ? engine.desyncCityPart() : null; // co-op: the shared city's part, as this PC saw it
+			String title = part == null ? "The world desynced" : "The shared city desynced (" + part + ")";
+			String whose = part == null ? "'s world" : "'s city";
+			String what = engine.desyncWhat();
+			message = (setup.isHost()
+					? title + " at step " + h.desyncStep + ": " + differs(h.pc) + whose + " differs from yours.\n"
+							+ (setup.coop() ? "Resync: every player's game reloads your whole game, the shared city too.\n"
+									: "Resync: every player's game reloads your world, each keeping their own city.\n")
 							+ "Save and exit: the same resync, then every player saves the campaign and the session ends. Load "
 							+ "Saved Lobby resumes it."
-					: "The world desynced at step " + h.desyncStep + ": " + differs(h.pc) + "'s world differs from the host's.\n"
-							+ "Waiting for the host to resync, or to save and exit.";
+					: title + " at step " + h.desyncStep + ": " + differs(h.pc) + whose + " differs from the host's.\n"
+							+ "Waiting for the host to resync, or to save and exit.")
+					+ (what == null ? "" : "\nWhat differs: " + what + " (the log has the details).");
 			show();
 			}
 		}
@@ -106,7 +118,7 @@ final class MpDesync {
 		resyncedStep = pending.step();
 		LOG.ln("SOSGSGMP: world resync loaded at step " + resyncedStep + " in " + (System.nanoTime() - t) / 1_000_000 + " ms");
 		pending = null;
-		if (engine.desyncHold() == null) {
+		if (engine.desyncHold() == null && shown != null) { // a co-op join's resync comes with no hold or window of its own
 			shown = null;
 			if (message != null)
 				VIEW.inters().fullScreen.deactivate();

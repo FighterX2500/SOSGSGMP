@@ -24,7 +24,7 @@ import sosgsgmp.setup.FactionPick;
  * on Accept the founding save is made at once, the host writes the rejoin's files at its step, and every PC restarts,
  * the returning one from its own last save; every load then reads the host's world and thaws that player's slot.
  */
-final class MpHotJoin {
+final class MpHotJoin implements MpJoinAsk.Answer {
 
 	private enum Phase {
 		IDLE, ASKED, SNAPSHOT, PICKING, FOUNDING
@@ -77,7 +77,7 @@ final class MpHotJoin {
 			}
 			phase = Phase.ASKED;
 			log.line("hot-join: " + asking + (setup.joinReturning() ? " wants to come back from a freeze" : " asks to join"));
-			popup = new MpJoinAsk(this, asking, setup.joinReturning());
+			popup = new MpJoinAsk(this, asking, setup.joinReturning(), false);
 			popup.open();
 			if (autopilot != null)
 				autopilot.event("joinask", "\"name\":\"" + asking + "\"");
@@ -98,7 +98,8 @@ final class MpHotJoin {
 	}
 
 	/** The host's answer in the popup. */
-	void answer(boolean accept) {
+	@Override
+	public void answer(boolean accept) {
 		if (phase != Phase.ASKED)
 			return;
 		closePopup();

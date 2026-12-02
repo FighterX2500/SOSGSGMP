@@ -45,6 +45,10 @@ public final class JoinedSetup implements SetupSession {
     private final boolean livingWorld;
     /** The lobby's titles setting, a resume's its campaign's (spec §5 Titles). */
     private final TitlesMode titles;
+    /** Co-op (spec §5 Co-op): this PC's player plays the host's city and picks nothing. */
+    private final boolean coop;
+    /** Co-op from a save (spec §5 Co-op): this PC loads the host's save, which follows the slot map; no map, no picks. */
+    private final boolean fromSave;
     private Pieces.Receiver settleParts = new Pieces.Receiver();
     /** This PC's picks when a vote for a new world passed, without a location; null before. */
     private FactionPick keptPick;
@@ -93,6 +97,15 @@ public final class JoinedSetup implements SetupSession {
     private Message.Restart restartInfo;
     /** The host's Start froze a resume's missing players instead of removing them. */
     private final boolean freezeMissing;
+    /** Co-op (spec §5 Co-op), this PC joins the running game: what its engine session needs, once the host sent it; else null. */
+    private Message.CoopEnter coopEnter;
+    /**
+     * Co-op, this PC joins the running game: the host's game is all here. This PC reads nothing more until it plays, so
+     * no piece of the streams that follow arrives before its engine can take it.
+     */
+    private boolean coopEntered;
+    /** Co-op, in play: the step the host holds every PC at for a player who joins; -1 before the first. */
+    private long coopJoinHold = -1;
 
     /**
      * Takes over a started lobby's connection to the host, this PC's player id, the players, the chat and this PC's builds. A resume ({@code resume}
@@ -100,22 +113,28 @@ public final class JoinedSetup implements SetupSession {
      */
     JoinedSetup(Node node, int localId, List<LobbyPlayer> players, MapWorld world, FactionWorld factionWorld,
             LobbySettings.Resume resume, boolean livingWorld, Chat chat, Builds builds) {
-        this(node, localId, players, world, factionWorld, resume, livingWorld, TitlesMode.NONE, chat, builds, false, false);
+        this(node, localId, players, world, factionWorld, resume, livingWorld, TitlesMode.NONE, false, false, chat, builds, false,
+                false);
     }
 
     /**
      * {@code candidate}: this PC asked to join a running game (hot-join, SOS-190), and the host let it in.
-     * {@code freezeMissing}: the host's Start froze a resume's missing players instead of removing them.
+     * {@code freezeMissing}: the host's Start froze a resume's missing players instead of removing them. {@code coop}:
+     * the lobby is co-op (spec §5 Co-op); {@code fromSave}: from the host's save, which follows its slot map.
      */
     JoinedSetup(Node node, int localId, List<LobbyPlayer> players, MapWorld world, FactionWorld factionWorld,
-            LobbySettings.Resume resume, boolean livingWorld, TitlesMode titles, Chat chat, Builds builds,
-            boolean candidate, boolean freezeMissing) {
+            LobbySettings.Resume resume, boolean livingWorld, TitlesMode titles, boolean coop, boolean fromSave, Chat chat,
+            Builds builds, boolean candidate, boolean freezeMissing) {
+        if (fromSave && !coop)
+            throw new IllegalArgumentException("SOSGSGMP: only a co-op game starts from the host's save");
         if (freezeMissing && resume == null)
             throw new IllegalArgumentException("SOSGSGMP: missing players frozen at the start of a game that resumes nothing");
         this.candidate = candidate;
         this.freezeMissing = freezeMissing;
         this.node = node;
         this.livingWorld = livingWorld;
+        this.coop = coop;
+        this.fromSave = fromSave;
         this.titles = resume != null ? resume.campaign().titles() : titles;
         this.chat = chat;
         this.builds = builds;
@@ -127,6 +146,8 @@ public final class JoinedSetup implements SetupSession {
             campaign = resume.campaign();
             factions = FactionStep.joiner(localId);
         }
+        if (fromSave || candidate && coop) // co-op, joining the running game too: the host's slots follow
+            factions = FactionStep.coopJoiner(localId);
     }
 
     @Override
@@ -275,7 +296,7 @@ public final class JoinedSetup implements SetupSession {
             case Message.MapConfirm c -> {
                 if (step.onConfirm(c.genId(), c.hash())) {
                     world.lock();
-                    factions = FactionStep.joiner(step.localPlayerId(), livingWorld);
+                    factions = coop ? FactionStep.coopJoiner(step.localPlayerId()) : FactionStep.joiner(step.localPlayerId(), livingWorld);
                 }
             }
             case Message.Picks p when factions != null -> {
@@ -293,6 +314,22 @@ public final class JoinedSetup implements SetupSession {
                     settleWorld = all;
             }
             case Message.JoinPicked p when candidate -> joinPicked = p.problem();
+            case Message.CoopEnter c when candidate && coop && coopEnter == null -> { // co-op: let into the running game
+                coopEnter = c;
+                campaign = c.campaign();
+                if (!factions.onSlotMap(c.transfer(), c.slots()))
+                    close("The host let you into its game without a PC number for you.");
+            }
+            case Message.CoopJoin j when link != null && coop -> { // co-op: a player joins; every PC holds for the host's game
+                if (j.playerId() == localPlayerId()) {
+                    close("The host said this PC joins the game it plays in.");
+                    return;
+                }
+                factions.coopAdded(j.playerId(), j.pc());
+                coopJoinHold = j.holdStep();
+                notes.add("player " + j.playerId() + " joins as PC " + j.pc() + "; holding at step " + j.holdStep());
+            }
+            case Message.Notice n -> chat.notice(n.text());
             case Message.Restart r -> restart(r);
             case Message.RejoinPart w -> { // the host's rejoin files, before its Restart (SOS-195)
                 byte[] all = rejoinParts.accept(1, w.index(), w.count(), w.bytes());
@@ -325,7 +362,8 @@ public final class JoinedSetup implements SetupSession {
                 else
                     link.in(s);
             }
-            case Message.Resync r when link != null -> {
+            // in play at a desync; in co-op also the host's landing, before the game starts (spec §5 Co-op)
+            case Message.Resync r when link != null || coop && factions != null && factions.initialized() && !factions.started() -> {
                 byte[] all = resyncParts.accept(r.transfer(), r.index(), r.count(), r.bytes());
                 if (all == null)
                     return;
@@ -333,6 +371,11 @@ public final class JoinedSetup implements SetupSession {
                     resync = WorldResync.unpack(r.step(), all);
                 } catch (IllegalArgumentException e) {
                     close("The host sent a broken world resync: " + e.getMessage());
+                    return;
+                }
+                if (coopEnter != null && link == null) { // co-op, joining the running game: the save to load first
+                    save = resync.save();
+                    coopEntered = true;
                 }
             }
             case Message.ViewAsk v when views != null -> view(v);
@@ -464,7 +507,7 @@ public final class JoinedSetup implements SetupSession {
     }
 
     private boolean waitingToPlay() {
-        return factions != null && factions.started() && link == null;
+        return (coopEntered || factions != null && factions.started()) && link == null;
     }
 
     @Override
@@ -507,6 +550,16 @@ public final class JoinedSetup implements SetupSession {
     @Override
     public void resync(WorldResync r) {
         throw new IllegalStateException("SOSGSGMP: only the host resyncs the world");
+    }
+
+    @Override
+    public boolean coop() {
+        return coop;
+    }
+
+    @Override
+    public boolean fromSave() {
+        return fromSave;
     }
 
     @Override
@@ -623,7 +676,8 @@ public final class JoinedSetup implements SetupSession {
     private void restart(Message.Restart r) {
         // a restart has nobody missing: nothing is frozen or removed at its start
         JoinedSetup next = new JoinedSetup(node, localPlayerId(), players, world, factionWorld,
-                new LobbySettings.Resume(r.campaign(), r.number()), false, r.campaign().titles(), chat, builds, false, false);
+                new LobbySettings.Resume(r.campaign(), r.number()), false, r.campaign().titles(), false, false, chat, builds, false,
+                false);
         next.restartInfo = r;
         next.log = log; // the same file goes on (SOS-246)
         if (r.rejoins() && rejoinFiles == null) {
@@ -689,14 +743,28 @@ public final class JoinedSetup implements SetupSession {
     @Override
     public void worldLoaded(long hash) {
         factions.loaded(hash);
-        node.send(Node.HOST, new Message.Loaded(factions.transfer(), hash));
+        if (coopEnter == null) // joining the running co-op game, this PC loads the host's game next: the host waits for nothing
+            node.send(Node.HOST, new Message.Loaded(factions.transfer(), hash));
+        changes++;
+    }
+
+    /** Joining the running co-op game, this PC loaded the host's game: it plays at once, and the host hears it. */
+    @Override
+    public void startSpot() {
+        if (coopEnter != null)
+            factions.lateGo();
+        node.send(Node.HOST, new Message.StartSpot(factions.transfer()));
         changes++;
     }
 
     @Override
-    public void startSpot() {
-        node.send(Node.HOST, new Message.StartSpot(factions.transfer()));
-        changes++;
+    public Message.CoopEnter coopEnter() {
+        return coopEnter;
+    }
+
+    @Override
+    public long coopJoinHold() {
+        return coopJoinHold;
     }
 
     @Override

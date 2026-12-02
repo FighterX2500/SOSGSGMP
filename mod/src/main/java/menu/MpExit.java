@@ -124,10 +124,24 @@ final class MpExit implements MpEscapeMenu.Actions {
 		return false;
 	}
 
+	/** A joining PC's column has Leave: Leave and freeze, or in co-op Leave the game, where nothing freezes (spec §5 Co-op). */
 	@Override
 	public boolean freezeOffered() {
 		return !setup.isHost();
 	}
+
+	@Override
+	public CharSequence leaveLabel() {
+		return setup.coop() ? "leave the game" : "leave and freeze";
+	}
+
+	@Override
+	public CharSequence leaveInfo() {
+		return setup.coop() ? COOP_LEAVE_INFO : MpEscapeMenu.FREEZE_INFO;
+	}
+
+	/** Under co-op's Leave the game. */
+	private static final String COOP_LEAVE_INFO = "The others play on in the city. You can join again while the game runs.";
 
 	@Override
 	public CharSequence freezeRefusal() {
@@ -135,6 +149,8 @@ final class MpExit implements MpEscapeMenu.Actions {
 			return "The host can't leave frozen: Quit saves the campaign and ends the session.";
 		if (!setup.playing() || setup.closed() || outcome != null)
 			return "The game isn't running.";
+		if (setup.coop()) // co-op: leaving saves nothing, so nothing waits for a battle to end
+			return null;
 		if (freezeAsked || quitting || saves.saving())
 			return "A campaign save is under way.";
 		if (engine.anyBattle())
@@ -150,6 +166,10 @@ final class MpExit implements MpEscapeMenu.Actions {
 	public void leaveFrozen() {
 		if (freezeRefusal() != null)
 			return;
+		if (setup.coop()) {
+			confirm(COOP_LEAVE_QUESTION, () -> leave(false));
+			return;
+		}
 		confirm("Leave and freeze? Every player saves the campaign, then you leave. Your capital waits, frozen, until you come"
 				+ " back; your other regions become free land, your vassals go free and your wars end.", this::freezeConfirmed);
 	}
@@ -209,6 +229,10 @@ final class MpExit implements MpEscapeMenu.Actions {
 					() -> leave(exitGame));
 			return;
 		}
+		if (setup.coop() && !setup.isHost()) { // co-op: the city plays on without this PC (spec §5 Co-op)
+			confirm(COOP_LEAVE_QUESTION, () -> leave(exitGame));
+			return;
+		}
 		String refusal = setup.isHost() ? saves.saveRefusal() : engine.anyBattle() ? "No saves during a battle."
 				: engine.assault() != null ? "No saves during an assault."
 				: engine.assaultTaken() != null ? "No saves while an attacker chooses what to take." : null;
@@ -251,10 +275,21 @@ final class MpExit implements MpEscapeMenu.Actions {
 				+ " frozen, for you.\nEnd for everyone: the session ends for all.", freeze, end, cancel);
 	}
 
-	/** The player confirmed: the host's save is ordered as soon as one can start, or asked of the host. Test tooling calls it too. */
+	/** Co-op's question at a joining player's Leave, Quit to menu or Exit. */
+	private static final String COOP_LEAVE_QUESTION = "Leave the game? The others play on in the city, and you can join again"
+			+ " while the game runs.";
+
+	/**
+	 * The player confirmed: the host's save is ordered as soon as one can start, or asked of the host; in co-op a
+	 * joining PC leaves at once, and the others play on. Test tooling calls it too.
+	 */
 	void quitConfirmed(boolean exitGame) {
 		if (quitting || saves.exiting() || setup.closed())
 			return;
+		if (setup.coop() && !setup.isHost() && setup.playing()) {
+			leave(exitGame);
+			return;
+		}
 		quitting = true;
 		this.exitGame = exitGame;
 		log.line("this player quits (" + (exitGame ? "exit" : "to the menu") + "): the campaign is saved, then the session ends");
@@ -268,9 +303,10 @@ final class MpExit implements MpEscapeMenu.Actions {
 		VIEW.inters().yesNo.activate(question, yes, ACTION.NOP, true);
 	}
 
-	/** Without a save: the host ends the session for every player, a joining PC drops out of it. */
+	/** Without a save: the host ends the session for every player, a joining PC drops out of it (in co-op, as it should). */
 	private void leave(boolean exitGame) {
-		log.line("this player left without a campaign save");
+		log.line(setup.coop() && !setup.isHost() ? "this player left the co-op game; the others play on"
+				: "this player left without a campaign save");
 		if (!setup.closed())
 			setup.leave();
 		game.endSession();
