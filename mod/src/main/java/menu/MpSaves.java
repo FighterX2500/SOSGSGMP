@@ -4,6 +4,7 @@ import java.io.IOException;
 
 import init.settings.S;
 import snake2d.CORE;
+import sosdet.SaveWrite;
 import sosdet.View;
 import sosgsgmp.campaign.AutosaveClock;
 import sosgsgmp.campaign.Campaign;
@@ -22,7 +23,9 @@ import sosgsgmp.session.ViewRequests;
 /**
  * SOSGSGMP: campaign saves in the running game (spec §11 Saving, SOS-64; docs/archive/campaign-saves.md). The host orders a
  * save from the panel's button or on its autosave interval; every PC, the host too, holds at the order's step, saves
- * its own game and the campaign record there, and plays on once every PC has reported. A PC viewing a city has its own
+ * its own game there and plays on once its state is taken (its file, the campaign record and its report follow once the
+ * file is written); a save that ends the session or freezes a player, and the save before a battle, hold until every PC has
+ * reported. A PC viewing a city has its own
  * city unloaded and can't save, so a save waits until nobody views one; only the save before a battle can't, since the
  * world holds there and a view needs steps to end. Once per frame from {@link MpPlay}, between steps.
  */
@@ -90,6 +93,7 @@ final class MpSaves {
 			// the host ends the session once a save that ends it is done, so its done and its close can come in one
 			// update: the done is still taken (SOS-79); a PC that saved but missed the done ends too
 			if (order != null && order.exit() && savedHere) {
+				writtenBeforeTheEnd();
 				String outcome = setup.takeSaveDone(order.number());
 				finish(outcome != null ? outcome : "the session closed before the host confirmed every player's save");
 			}
@@ -122,6 +126,8 @@ final class MpSaves {
 		// held before a battle, every PC at the same step, an open save is taken there, and counts as the battle's
 		if (!savedHere && (engine.step() >= order.step() || engine.battle() != null || ahead >= 0))
 			save();
+		if (writing != null && writing.done())
+			written();
 		if (savedHere) {
 			String outcome = setup.takeSaveDone(order.number());
 			if (outcome != null)
@@ -289,33 +295,91 @@ final class MpSaves {
 			problem = "this PC was viewing another player's city";
 		} else {
 			try {
-				String file = game.saveGame(label(order));
-				savedFile = file;
+				long start = System.nanoTime();
+				// the state now; its file is compressed and written on the engine's writer thread (N5)
+				writing = game.saveGameInBackground(label(order));
+				savedFile = writing.file().getFileName().toString();
+				long hashStart = System.nanoTime();
 				hash = game.worldHash();
-				int slot = setup.factions().slotOf(setup.localPlayerId());
-				// this engine's saves hold every playing human's last report: a resume can freeze a missing player (SOSDET 0021)
-				store.write(new CampaignRecord(order.campaign(), order.number(), order.kind(), System.currentTimeMillis(), slot,
-						file, hash, true));
-				if (order.keep() > 0)
-					for (CampaignRecord gone : store.rotate(order.campaign().id(), order.keep(), goodAuto))
-						game.deleteSave(gone.file());
-				log.line(String.format("save %d written at step %d: %s, world hash %016x", order.number(), engine.step(), file, hash));
-				recorderCopy(order);
+				writingHash = hash;
+				writingStep = engine.step();
+				log.line(String.format(java.util.Locale.ROOT, "save %d taken at step %d: state %.0f ms, world hash %.0f ms;"
+						+ " its file is written in the background", order.number(), engine.step(), writing.stateMillis(),
+						(System.nanoTime() - hashStart) / 1e6));
 				if (rejoinOutNext) { // the host's rejoin files at the founding save's own step, as every PC's save (SOS-195)
 					rejoinOutNext = false;
 					rejoinFiles = game.rejoinOut();
 					log.line("save " + order.number() + ": the rejoin's files, " + rejoinFiles.length + " bytes");
 				}
-				reports.saved(game.savePath(file), store.recordFile(order.campaign().id(), order.number()));
+				if (!order.exit() && !order.freezes() && engine.battleAhead() < 0)
+					// this PC's save is taken: it plays on while its file is written and the others save, never
+					// waiting for the slowest PC; a save that ends the session, a freeze's and a battle's still hold
+					engine.release(EnginePlay.Hold.SAVE);
+				takenNanos = System.nanoTime() - start;
+				return; // the report goes to the host once the file is written (written())
 			} catch (RuntimeException e) {
 				// the save's own boundary: every PC reports, so the host releases the hold and names this PC's problem
+				log.error("save " + order.number() + " failed", e);
+				problem = e.toString();
+				writing = null;
+			}
+		}
+		if (problem != null)
+			log.line("save " + order.number() + " not made here: " + problem);
+		setup.saved(order.number(), hash, problem);
+	}
+
+	/**
+	 * This PC's save file is written, or its write failed: the campaign record beside it, the old autosaves rotated
+	 * out, the recorder's copy and a joining PC's report, then the report to the host (N5).
+	 */
+	private void written() {
+		SaveWrite w = writing;
+		writing = null;
+		String problem = w.failure();
+		if (problem == null) {
+			try {
+				long start = System.nanoTime();
+				String file = savedFile;
+				int slot = setup.factions().slotOf(setup.localPlayerId());
+				// this engine's saves hold every playing human's last report: a resume can freeze a missing player (SOSDET 0021)
+				store.write(new CampaignRecord(order.campaign(), order.number(), order.kind(), System.currentTimeMillis(), slot,
+						file, writingHash, true));
+				if (order.keep() > 0)
+					for (CampaignRecord gone : store.rotate(order.campaign().id(), order.keep(), goodAuto))
+						game.deleteSave(gone.file());
+				long recorderStart = System.nanoTime();
+				recorderCopy(order);
+				long recorderNanos = System.nanoTime() - recorderStart;
+				reports.saved(game.savePath(file), store.recordFile(order.campaign().id(), order.number()));
+				log.line(String.format(java.util.Locale.ROOT, "save %d written at step %d: %s, world hash %016x (this PC's"
+						+ " frame %.0f ms; in the background %.0f ms, %.1f MB; record and reports %.0f ms, recorder copy %.0f ms)",
+						order.number(), writingStep, file, writingHash, takenNanos / 1e6, w.writeMillis(), w.bytes() / 1e6,
+						(System.nanoTime() - start - recorderNanos) / 1e6, recorderNanos / 1e6));
+			} catch (RuntimeException e) {
+				// the save's own boundary, as in save()
 				log.error("save " + order.number() + " failed", e);
 				problem = e.toString();
 			}
 		}
 		if (problem != null)
 			log.line("save " + order.number() + " not made here: " + problem);
-		setup.saved(order.number(), hash, problem);
+		setup.saved(order.number(), problem == null ? writingHash : 0, problem);
+	}
+
+	/** A session's end with this PC's save file still being written: it is finished first, so no save is left half made. */
+	private void writtenBeforeTheEnd() {
+		if (writing == null)
+			return;
+		try {
+			if (!writing.await(WRITE_WAIT_MS))
+				log.line("save " + order.number() + ": its file still isn't written after " + WRITE_WAIT_MS + " ms");
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			log.line("save " + order.number() + ": interrupted while its file is written");
+		}
+		if (writing.done())
+			written();
 	}
 
 	/**
@@ -370,6 +434,13 @@ final class MpSaves {
 	/** The save's name in vanilla's list, before its time stamp: letters, digits and spaces of the campaign's name. */
 	/** This PC's file of the open save, once written; null otherwise. */
 	private String savedFile;
+	/** This PC's save while its file is written (N5), its world hash and step, and how long taking it took; null otherwise. */
+	private SaveWrite writing;
+	private long writingHash;
+	private long writingStep;
+	private long takenNanos;
+	/** At a session's end, the longest wait for this PC's save file to be written. */
+	private static final long WRITE_WAIT_MS = 15_000;
 	private Done lastDone;
 
 	private static String label(SaveOrder o) {
