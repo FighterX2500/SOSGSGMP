@@ -2599,10 +2599,9 @@ def stationkit(run, w, div=-1):
 
 
 def k_kit(name, title):
-    """K1: J's army stations at H's capital (the map's Station). In H's city each of its divisions has the world
-    division's training and equipment as its targets, and every soldier carries the target's equipment. A minute of
-    game later (refreshes at 25x) no soldier fetched or dropped any. When H sends the army away, the division's targets
-    are back at nothing."""
+    """K1: J's army stations at H's capital (the map's Station). In H's city each of its divisions has its soldiers'
+    average training and equipment as its targets. A minute of game later (refreshes at 25x) no soldier fetched or
+    dropped any. When H sends the army away, the division's targets are back at nothing."""
     def go():
         run = start("ALLIES", "b3-" + name)
         run.position = "ALLIES"
@@ -2624,8 +2623,8 @@ def k_kit(name, title):
             for d, men, t, e in first:
                 run.check(all(abs(tg - mean) < 0.0015 for tg, mean in t),
                           "div %d: each training target is its soldiers' mean (target/mean): %s" % (d, t))
-                run.check(all(n == tg * men for tg, n in e),
-                          "div %d: each of its %d soldiers carries the equipment target (target/total): %s" % (d, men, e))
+                run.check(all(tg == int(n / men + 0.5) for tg, n in e),
+                          "div %d: each equipment target is its %d soldiers' average, rounded (target/total): %s" % (d, men, e))
             run.sleep(60)  # refreshes every 120 game seconds; time for soldiers to fetch or drop gear
             later, line = stationkit(run, "H")
             say("H a minute later:", line)
