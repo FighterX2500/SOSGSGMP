@@ -36,7 +36,7 @@ Updated 2026-11-23: main at SOSGSGMP #127 and SOSDET #104 (both merged 2026-11-2
 
 ## 3. Next
 
-1. **For the owner:** debug mode isn't off in multiplayer (spec §4); the engine's speed floor is 0.25× (`Pacer.MIN_SPEED`) against spec §4's 0.5×.
+1. **For the owner:** the engine's speed floor is 0.25× (`Pacer.MIN_SPEED`) against spec §4's 0.5×.
 2. **Release:** publishing on the Steam Workshop (SOS-18; the hooks' route is [ADR 0010](../decisions/0010-mod-hooks-ship-in-script-jar.md)) and the test plan (SOS-19).
 3. **SOS-221:** a frozen player comes back from the save the host resumed, not their newest; the owner wants a solution of its own.
 4. **Battles:** spec §16's open question (a commander who drops out, a slow ally); each attacker's own bonuses in an assault, which no card covers yet; the owner's open decisions from batch 10's battle tests: A5 (vanilla V71 auto-resolves a town's storm) and B8 (an eliminated player's UI shows the host's realm).
@@ -175,7 +175,7 @@ What was built and when, from the merged pull requests of both repositories, and
 | Sieges of player cities (section 9) | Built | Done: sieges by another player arrive, the sally from a region, the save before an assault (SOS-67, SOS-71, SOS-83); the siege of a capital with its wait, the popup and Sally out (SOS-92 step A); the lockstep assault with each side's commanders, Retreat, the outcomes, Sack, Vassalage and Eliminate with the removed people, the two-minute default, allied attackers and their share, NPC invasions (SOS-92). Left: confirmed by players in a playtest, and each attacker's own bonuses in an assault, which no card covers yet |
 | Joining, freezing and the living world (sections 5, 11) | Built | Done: the living world and its settling (SOS-187, SOS-212 to SOS-214); a gone player's city-state un-carved (SOS-188); joining a running campaign (SOS-189, SOS-190, SOS-198); freezing a player and coming back (SOS-192 to SOS-196, SOS-204). Done: a join over Steam (2026-11-22, one PC under App ID 480). Left: SOS-191's battles3 scenarios for carved city-states and hot-join, with their report |
 | City viewing (section 10) | Built | Done: the live view on request, catching up, the frozen own city, the other PCs' world reload (SOS-82); several viewers of one city or battle (SOS-151). Left: a viewer's PC that stopped at a view's load (SOS-85), the catch-up numbers confirmed in playtests (section 16) |
-| Chat, notifications, pause, spectators (sections 4, 11, 12) | Built, apart from debug mode | Done: cursors on the world map and in cities (SOS-58); chat, notifications, who paused, any player unpausing (SOS-110); elimination and spectating (SOS-92, SOS-111). Left: debug mode isn't off in multiplayer (section 4) |
+| Chat, notifications, pause, spectators (sections 4, 11, 12) | Built | Done: cursors on the world map and in cities (SOS-58); chat, notifications, who paused, any player unpausing (SOS-110); elimination and spectating (SOS-92, SOS-111); developer and debug mode off from the multiplayer screens on (`LauncherSettings`, section 4) |
 | Release: performance and distribution (sections 13, 14) | Not done | Done: the README, the license and the Steam Workshop texts. Left: the 10,000-person city at 1×, the 30-minute battle with 2,000 units per side, publishing on the Steam Workshop (SOS-18), the test plan (SOS-19) |
 
 Every feature in section 2 is built as of 2026-11-01, and joining, freezing and the living world as of 2026-11-12. The table above lists what's left.
