@@ -353,7 +353,7 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 		world = new WorldGenAdapter();
 		returning = session.running() && session.returning();
 		setup = session.handOver(world, new WorldSetupAdapter());
-		if (setup.isHost() && resumed == null)
+		if (setup.isHost() && resumed == null && !setup.fromSave()) // co-op from a save has no map to build (spec §5 Co-op)
 			setup.build(mp.prefs.mapSize);
 	}
 
@@ -372,6 +372,13 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			byte[] snapshot = setup.takeSettleWorld();
 			if (snapshot != null)
 				leaveMenu(new MpJoinSettle(setup, snapshot));
+			return;
+		}
+		if (setup.fromSave()) {
+			// co-op from a save (spec §5 Co-op): every PC loads the host's save once its slot map and the save are here
+			byte[] save = setup.factions() != null && setup.factions().initialized() ? setup.takeWorld() : null;
+			if (save != null)
+				leaveMenu(new MpWorldLoad(setup, save));
 			return;
 		}
 		if (resumed != null) {
@@ -450,6 +457,10 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			settings.add(",  ").add(ls.resume().campaign().name()).add(", save ").add(ls.resume().number());
 		if (ls != null && ls.livingWorld())
 			settings.add(",  living world");
+		if (ls != null && ls.coop())
+			settings.add(",  co-op (shared city)");
+		if (ls != null && ls.fromSave() != null)
+			settings.add(" from the save ").add(ls.fromSave());
 		if (ls != null && ls.titles() != TitlesMode.NONE)
 			settings.add(",  titles: ").add(ls.titles().label);
 		settings.color(COLORS.label);

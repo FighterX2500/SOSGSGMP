@@ -37,6 +37,8 @@ public final class EnginePlay implements EnginePort {
     /** The speed every PC starts at: the engine's agreed speed at step 0, 1x by default. */
     private static final double AGREED_START = 1;
     private static final byte[] NONE = new byte[0];
+    /** A co-op resync outside a battle opens no view of its own: the save's view comes with the load. */
+    private static final Runnable NO_VIEW = () -> { };
 
     /** Who holds the engine at a step: a campaign save (SOS-64), or a player gone (SOS-65). */
     public enum Hold {
@@ -57,6 +59,20 @@ public final class EnginePlay implements EnginePort {
     private Path battleResyncFile;
     /** Whole-game loads in the session, for the shared pause to settle after each (SOS-229). */
     private int loads;
+    /**
+     * Co-op (spec §5 Co-op): every PC runs the same city, so there is no own-city mode, no city reports and no hold
+     * before a battle, and a resync reloads the whole game.
+     */
+    private final boolean coop;
+    /** A co-op resync's file, until its load has read it. */
+    private Path coopResyncFile;
+    /** The game started on this PC ({@link #start}): before it, a load keeps the engine at step 0. */
+    private boolean started;
+
+    /** The engine calls of a game in own-city mode, or in co-op ({@code coop}). */
+    public EnginePlay(boolean coop) {
+        this.coop = coop;
+    }
 
     /**
      * Every PC at {@code Go}: the game unpauses at the agreed speed (spec §5.5, the automatic unpause), the game speed
@@ -68,10 +84,17 @@ public final class EnginePlay implements EnginePort {
     public void start(boolean host, int[] peerPcs) {
         GAME.SPEED.speedSet(AGREED_START);
         Engine.followAgreedSpeed();
+        pace(host, peerPcs);
+        if (!coop)
+            Engine.battleHold(true); // the campaign is saved before every battle (spec §11, SOS-67)
+        started = true;
+        Engine.runFreely();
+    }
+
+    /** Host: paces by the slowest of {@code peerPcs}, again whenever they change (a co-op player left, spec §5 Co-op). */
+    public void pace(boolean host, int[] peerPcs) {
         if (host && peerPcs.length > 0)
             Engine.pace(peerPcs, PACE_LEAD);
-        Engine.battleHold(true); // the campaign is saved before every battle (spec §11, SOS-67)
-        Engine.runFreely();
     }
 
     @Override
@@ -79,7 +102,7 @@ public final class EnginePlay implements EnginePort {
         return switch (kind) {
             case AI_LOG -> Engine.aiLogOut();
             case ORDERS -> Engine.ordersOut();
-            case REPORTS -> Engine.reportsOut();
+            case REPORTS -> coop ? NONE : Engine.reportsOut(); // co-op: every PC takes the same reports itself
             case HASHES -> Engine.hashOut();
             case BATTLE -> battleOut();
         };
@@ -337,6 +360,12 @@ public final class EnginePlay implements EnginePort {
             battleResyncFile = null;
             applyHolds(); // the load held the engine at its step
         }
+        if (coopResyncFile != null) {
+            delete(coopResyncFile);
+            coopResyncFile = null;
+            if (started)
+                applyHolds(); // the load held the engine at its step; before the start it stays at step 0
+        }
         if (Engine.battle() == null)
             GAME.SPEED.speedSet(agreedSpeed());
         else if (GAME.SPEED.speed() == 0)
@@ -458,7 +487,8 @@ public final class EnginePlay implements EnginePort {
     public WorldResync worldResyncSave() {
         Path file = tempFile();
         try {
-            byte[] state = Engine.battle() != null ? Engine.battleResyncSave(file) : Engine.worldResyncSave(file);
+            // co-op: the whole game, the city every PC runs too (SOSDET resyncSave; worldResyncSave needs own cities)
+            byte[] state = coop ? Engine.resyncSave(file) : Engine.battle() != null ? Engine.battleResyncSave(file) : Engine.worldResyncSave(file);
             return new WorldResync(Engine.step(), state, Files.readAllBytes(file));
         } catch (IOException e) {
             throw new UncheckedIOException("SOSGSGMP: reading the world resync save " + file, e);
@@ -475,6 +505,11 @@ public final class EnginePlay implements EnginePort {
         Path file = tempFile();
         try {
             Files.write(file, r.save());
+            if (coop) {
+                coopResyncFile = file; // the load reads it later, with the next frames: the file goes after it
+                Engine.resyncLoad(file, r.state(), NO_VIEW); // a whole game's load
+                return; // the load holds the engine at its step; resumeAfterLoad lets it on
+            }
             if (Engine.battle() != null) {
                 Engine.battleResyncLoad(file, r.state());
                 battleResyncFile = file; // that load comes with the next frame: the file goes after it
@@ -484,7 +519,7 @@ public final class EnginePlay implements EnginePort {
         } catch (IOException e) {
             throw new UncheckedIOException("SOSGSGMP: writing the world resync save " + file, e);
         } finally {
-            if (battleResyncFile != file)
+            if (battleResyncFile != file && coopResyncFile != file)
                 delete(file);
         }
         applyHolds(); // the load held the engine at its step: back to what the mod's holds say

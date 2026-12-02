@@ -52,6 +52,63 @@ class FactionStepTest {
         return h;
     }
 
+    /**
+     * Spec §5 Co-op: only the host picks and is ready; the world's one human is the host's pick; every player gets their
+     * PC's number as slot, and every one plays slot 0; the game starts once every PC loaded the host's landing.
+     */
+    @Test
+    void coopHasOneHumanTheHostsAndEveryPlayerPlaysSlotZero() {
+        FactionStep h = FactionStep.coopHost(0, List.of(5, 9), RULE);
+        assertTrue(h.coop());
+        assertFalse(h.onPick(5, pick("Bob", 20, 10)), "a joiner picks nothing");
+        assertFalse(h.onReady(5, true), "nor is ready");
+        assertTrue(h.onPick(0, pick("Ann", 10, 10)));
+        assertFalse(h.canInitialize());
+        assertTrue(h.onReady(0, true));
+        assertTrue(h.canInitialize(), "the host alone is ready");
+        assertEquals(List.of(pick("Ann", 10, 10)), h.humans(), "one human");
+        h.initialize();
+        assertEquals(List.of(new FactionStep.PlayerSlot(0, 0), new FactionStep.PlayerSlot(5, 1), new FactionStep.PlayerSlot(9, 2)),
+                h.slotMap(), "each PC's number");
+        assertEquals(1, h.slotOf(5));
+        assertEquals(0, h.humanSlotOf(5));
+        assertEquals(0, h.humanSlotOf(9));
+        assertEquals(-1, h.humanSlotOf(7));
+        h.loaded(1);
+        assertTrue(h.onLoaded(5, 1, 1));
+        assertTrue(h.onLoaded(9, 1, 1));
+        h.startSpot();
+        assertTrue(h.onStartSpot(5, 1));
+        assertFalse(h.canGo(), "Cid hasn't loaded the host's landing");
+        assertTrue(h.onStartSpot(9, 1));
+        assertTrue(h.canGo());
+
+        FactionStep j = FactionStep.coopJoiner(5);
+        assertTrue(j.coop());
+        assertTrue(j.onSlotMap(1, h.slotMap()));
+        assertEquals(1, j.slotOf(5));
+        assertEquals(0, j.humanSlotOf(5));
+        assertEquals(-1, host().humanSlotOf(5), "no slot before the build");
+    }
+
+    /** Spec §5 Co-op from a save: every slot given at once, only a PC's number; nobody picks; slot 0 is every player's. */
+    @Test
+    void coopFromASaveStartsInitializedWithEveryPlayerOnSlotZero() {
+        FactionStep h = FactionStep.coopFromSave(0, java.util.Map.of(0, 0, 5, 1, 9, 2));
+        assertTrue(h.coop() && h.initialized());
+        assertFalse(h.onPick(0, pick("Ann", 10, 10)), "the picks are over");
+        assertEquals(2, h.slotOf(9));
+        assertEquals(0, h.humanSlotOf(9));
+        h.loaded(1);
+        assertTrue(h.onLoaded(5, 1, 1));
+        assertTrue(h.onLoaded(9, 1, 1));
+        h.startSpot();
+        assertTrue(h.onStartSpot(5, 1));
+        assertFalse(h.canGo(), "Cid's PC isn't ready");
+        assertTrue(h.onStartSpot(9, 1));
+        assertTrue(h.canGo());
+    }
+
     @Test
     void aLocationTooCloseToAnotherIsClearedAndTheFirstWins() {
         FactionStep h = host();
