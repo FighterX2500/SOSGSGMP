@@ -72,6 +72,12 @@ public interface SetupSession {
     /** The lobby's titles setting (spec §5 Titles): who picks titles, and which every faction holds. */
     TitlesMode titles();
 
+    /**
+     * Co-op (spec §5 Co-op): every player plays the one city the host founds, in lockstep. Only the host picks and
+     * places the landing party, which reaches every PC as a resync ({@link #resync}) before the game starts.
+     */
+    boolean coop();
+
     /** The titles setting when this PC's player picks titles in the setup (spec §5 Titles); null when they pick none. */
     default TitlesMode titlesToPick() {
         return titles().picks(isHost()) ? titles() : null;
@@ -155,7 +161,8 @@ public interface SetupSession {
 
     /**
      * Host, at a world desync, Resync chosen (spec §11 World desyncs): sends {@code resync} to every PC; this PC takes
-     * it back from {@link #takeResync} too, as every PC loads it.
+     * it back from {@link #takeResync} too, as every PC loads it. In co-op also once the host's landing party is placed,
+     * before the game starts: the host's whole game at step 0 (spec §5 Co-op).
      */
     void resync(WorldResync resync);
 

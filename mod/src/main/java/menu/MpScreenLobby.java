@@ -450,6 +450,8 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			settings.add(",  ").add(ls.resume().campaign().name()).add(", save ").add(ls.resume().number());
 		if (ls != null && ls.livingWorld())
 			settings.add(",  living world");
+		if (ls != null && ls.coop())
+			settings.add(",  co-op (shared city)");
 		if (ls != null && ls.titles() != TitlesMode.NONE)
 			settings.add(",  titles: ").add(ls.titles().label);
 		settings.color(COLORS.label);

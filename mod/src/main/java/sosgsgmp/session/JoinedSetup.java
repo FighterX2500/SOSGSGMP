@@ -45,6 +45,8 @@ public final class JoinedSetup implements SetupSession {
     private final boolean livingWorld;
     /** The lobby's titles setting, a resume's its campaign's (spec §5 Titles). */
     private final TitlesMode titles;
+    /** Co-op (spec §5 Co-op): this PC's player plays the host's city and picks nothing. */
+    private final boolean coop;
     private Pieces.Receiver settleParts = new Pieces.Receiver();
     /** This PC's picks when a vote for a new world passed, without a location; null before. */
     private FactionPick keptPick;
@@ -100,15 +102,16 @@ public final class JoinedSetup implements SetupSession {
      */
     JoinedSetup(Node node, int localId, List<LobbyPlayer> players, MapWorld world, FactionWorld factionWorld,
             LobbySettings.Resume resume, boolean livingWorld, Chat chat, Builds builds) {
-        this(node, localId, players, world, factionWorld, resume, livingWorld, TitlesMode.NONE, chat, builds, false, false);
+        this(node, localId, players, world, factionWorld, resume, livingWorld, TitlesMode.NONE, false, chat, builds, false, false);
     }
 
     /**
      * {@code candidate}: this PC asked to join a running game (hot-join, SOS-190), and the host let it in.
-     * {@code freezeMissing}: the host's Start froze a resume's missing players instead of removing them.
+     * {@code freezeMissing}: the host's Start froze a resume's missing players instead of removing them. {@code coop}:
+     * the lobby is co-op (spec §5 Co-op).
      */
     JoinedSetup(Node node, int localId, List<LobbyPlayer> players, MapWorld world, FactionWorld factionWorld,
-            LobbySettings.Resume resume, boolean livingWorld, TitlesMode titles, Chat chat, Builds builds,
+            LobbySettings.Resume resume, boolean livingWorld, TitlesMode titles, boolean coop, Chat chat, Builds builds,
             boolean candidate, boolean freezeMissing) {
         if (freezeMissing && resume == null)
             throw new IllegalArgumentException("SOSGSGMP: missing players frozen at the start of a game that resumes nothing");
@@ -116,6 +119,7 @@ public final class JoinedSetup implements SetupSession {
         this.freezeMissing = freezeMissing;
         this.node = node;
         this.livingWorld = livingWorld;
+        this.coop = coop;
         this.titles = resume != null ? resume.campaign().titles() : titles;
         this.chat = chat;
         this.builds = builds;
@@ -275,7 +279,7 @@ public final class JoinedSetup implements SetupSession {
             case Message.MapConfirm c -> {
                 if (step.onConfirm(c.genId(), c.hash())) {
                     world.lock();
-                    factions = FactionStep.joiner(step.localPlayerId(), livingWorld);
+                    factions = coop ? FactionStep.coopJoiner(step.localPlayerId()) : FactionStep.joiner(step.localPlayerId(), livingWorld);
                 }
             }
             case Message.Picks p when factions != null -> {
@@ -325,7 +329,8 @@ public final class JoinedSetup implements SetupSession {
                 else
                     link.in(s);
             }
-            case Message.Resync r when link != null -> {
+            // in play at a desync; in co-op also the host's landing, before the game starts (spec §5 Co-op)
+            case Message.Resync r when link != null || coop && factions != null && factions.initialized() && !factions.started() -> {
                 byte[] all = resyncParts.accept(r.transfer(), r.index(), r.count(), r.bytes());
                 if (all == null)
                     return;
@@ -510,6 +515,11 @@ public final class JoinedSetup implements SetupSession {
     }
 
     @Override
+    public boolean coop() {
+        return coop;
+    }
+
+    @Override
     public WorldResync takeResync() {
         WorldResync r = resync;
         resync = null;
@@ -623,7 +633,7 @@ public final class JoinedSetup implements SetupSession {
     private void restart(Message.Restart r) {
         // a restart has nobody missing: nothing is frozen or removed at its start
         JoinedSetup next = new JoinedSetup(node, localPlayerId(), players, world, factionWorld,
-                new LobbySettings.Resume(r.campaign(), r.number()), false, r.campaign().titles(), chat, builds, false, false);
+                new LobbySettings.Resume(r.campaign(), r.number()), false, r.campaign().titles(), false, chat, builds, false, false);
         next.restartInfo = r;
         next.log = log; // the same file goes on (SOS-246)
         if (r.rejoins() && rejoinFiles == null) {
