@@ -225,7 +225,7 @@ final class MpSessionPanel extends Interrupter implements MpPanelButton.Panel {
 		if (leaving)
 			return;
 		cursors.send(cursorWindow(), cursorPlace());
-		if (!landed && !setup.closed() && game.landed()) {
+		if (!landed && !setup.closed() && game.landed() && !setup.coop()) { // co-op: MpCoopStart tells it, once the host's game is loaded
 			landed = true;
 			setup.startSpot();
 		}
@@ -290,10 +290,12 @@ final class MpSessionPanel extends Interrupter implements MpPanelButton.Panel {
 			if (setup.pauses().pausedBy() != Pauses.NOBODY)
 				status.add(" Paused by ").add(MpPause.name(setup, setup.pauses().pausedBy())).add(".");
 			if (engine.active()) {
-				deals.refresh(!engine.viewingHere() && engine.battleHere() == BattleKey.NONE);
+				// co-op (spec §5 Co-op): one city, so no deals between players, no sally of a player's own and no restart vote
+				if (!setup.coop())
+					deals.refresh(!engine.viewingHere() && engine.battleHere() == BattleKey.NONE);
 				sieges.refresh();
-				sally.visableSet(sieges.besieged() && PlayerSieges.beforeAssault());
-				restart.visableSet(engine.battleHere() != BattleKey.NONE);
+				sally.visableSet(!setup.coop() && sieges.besieged() && PlayerSieges.beforeAssault());
+				restart.visableSet(!setup.coop() && engine.battleHere() != BattleKey.NONE);
 				if (!deals.lastAnswer().isEmpty())
 					status.add(" ").add(deals.lastAnswer());
 				int days = PlayerSieges.assaultInDays();
@@ -305,6 +307,12 @@ final class MpSessionPanel extends Interrupter implements MpPanelButton.Panel {
 			status.add("Every player has placed their landing party: the game starts.");
 		else if (loading > 0)
 			status.add("Waiting for ").add(loading).add(loading == 1 ? " player" : " players").add(" to load the world.");
+		else if (setup.coop() && setup.isHost() && !game.landed())
+			status.add("Every player has the same world. Place the landing party for the shared city; the game starts once every PC has loaded it.");
+		else if (setup.coop() && !game.landed())
+			status.add("Co-op: waiting for the host to place the landing party. Your game then loads the shared city.");
+		else if (setup.coop())
+			status.add("Waiting for every PC to load the shared city.");
 		else if (!landed)
 			status.add("Every player has the same world. Open your city and place your landing party; the game starts when every player has.");
 		else

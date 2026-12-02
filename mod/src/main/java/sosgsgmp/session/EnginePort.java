@@ -16,4 +16,7 @@ public interface EnginePort {
 
     /** Host: a step no PC can have passed when word of it arrives (SOSDET's AI log horizon and its delay). */
     long stepPastPeers();
+
+    /** How far PC {@code pc} has got: the last step its hashes reached, or -1 before the first (SOSDET's peerStep). */
+    long peerStep(int pc);
 }
