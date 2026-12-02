@@ -35,6 +35,8 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 	private int mode;
 	/** The world: vanilla, or the players settle in a living world (SOS-187). */
 	private boolean livingWorld;
+	/** Co-op: every player plays the host's one city (spec §5 Co-op); a choice of the world row, beside the other two. */
+	private boolean coop;
 	/** Which titles the factions hold (spec §5 Titles). */
 	private TitlesMode titles = TitlesMode.NONE;
 	private final GText error = new GText(UI.FONT().M, 160);
@@ -67,6 +69,27 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 				create(true);
 			}
 		});
+		screen.addButt(new MenuScreen.ScreenButton("co-op from a save") {
+			@Override
+			protected void clickA() {
+				remember(LobbyPrefs.parsePort(port.text())); // the save's list hosts with this form's name, port and limit
+				mp.openCoopSave();
+			}
+
+			@Override
+			protected void renAction() {
+				activeSet(coop);
+			}
+
+			@Override
+			public boolean hover(COORDINATE mCoo) {
+				if (!super.hover(mCoo))
+					return false;
+				tip("Co-op from a save", "Instead of a new world, the shared city is one of your game's saves, a single player"
+						+ " game say: pick it from the list. Every player loads it at the start and plays that city together.");
+				return true;
+			}
+		});
 		add(screen);
 
 		GuiSection form = new GuiSection();
@@ -93,8 +116,9 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 		});
 
 		GuiSection world = new GuiSection();
-		world.add(worldButton("Vanilla", false));
-		world.addRightC(24, worldButton("Living world", true));
+		world.add(worldButton("Vanilla", false, false));
+		world.addRightC(24, worldButton("Living world", true, false));
+		world.addRightC(24, worldButton("Co-op (shared city)", false, true));
 		form.addDown(16, MpMenu.row("world", world));
 
 		GuiSection titleRow = new GuiSection();
@@ -147,21 +171,26 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 
 	/**
 	 * One choice of the world (spec §5 World, SOS-187): vanilla, built around every player's pick; or a living world,
-	 * built around the host, where every other player settles a city-state carved into the real political map.
+	 * built around the host, where every other player settles a city-state carved into the real political map; or co-op
+	 * (spec §5 Co-op), one city the host founds, which every player plays together.
 	 */
-	private CLICKABLE worldButton(CharSequence label, boolean living) {
-		CharSequence tip = living ? "The world is built around the host. Every other player then picks a spot on the real map, "
+	private CLICKABLE worldButton(CharSequence label, boolean living, boolean shared) {
+		CharSequence tip = shared ? "One city for everyone. Only the host picks the faction, its race and location, and places "
+				+ "the landing party; every player then plays that city together, and every player's actions apply on every PC."
+				+ " Or start from one of your game's saves: Co-op from a save."
+				: living ? "The world is built around the host. Every other player then picks a spot on the real map, "
 				+ "with its kingdoms, borders and roads, and their city-state is carved there."
 				: "The world is built as in vanilla, around every player's capital, picked on the bare terrain.";
 		return new GUI.Button(UI.FONT().H2.getText(label)) {
 			@Override
 			protected void clickA() {
 				livingWorld = living;
+				coop = shared;
 			}
 
 			@Override
 			protected void renAction() {
-				selectedSet(livingWorld == living);
+				selectedSet(livingWorld == living && coop == shared);
 			}
 
 			@Override
@@ -279,14 +308,9 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 			error.clear().add("The port must be a number from 1 to 65535.");
 			return;
 		}
-		String n = Lobby.cleanName(name.text());
-		mp.prefs.name = n;
-		if (p > 0)
-			mp.prefs.port = p;
-		mp.prefs.maxPlayers = players.get();
-		mp.prefs.difficulty = mp.modes.keys[mode];
-		mp.savePrefs();
-		LobbySettings settings = new LobbySettings(mp.modes.keys[mode], players.get()).withLivingWorld(livingWorld).withTitles(titles);
+		String n = remember(p);
+		LobbySettings settings = new LobbySettings(mp.modes.keys[mode], players.get()).withLivingWorld(livingWorld).withTitles(titles)
+				.withCoop(coop);
 		if (steam) {
 			mp.invites.stop(); // Steam runs once in the process (SOS-103)
 			SteamNode node = SteamNode.host(SteamworksPort::lease, LobbySettings.MAX_PLAYERS); // room for a player joining later (SOS-190); the lobby refuses past its limit
@@ -301,6 +325,18 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 		} catch (IOException e) {
 			error.clear().add("Can't open port ").add(p).add(": ").add(String.valueOf(e.getMessage()));
 		}
+	}
+
+	/** Remembers the form's name, port (when {@code p} is one), player limit and difficulty; the name, cleaned. */
+	private String remember(int p) {
+		String n = Lobby.cleanName(name.text());
+		mp.prefs.name = n;
+		if (p > 0)
+			mp.prefs.port = p;
+		mp.prefs.maxPlayers = players.get();
+		mp.prefs.difficulty = mp.modes.keys[mode];
+		mp.savePrefs();
+		return n;
 	}
 
 	@Override

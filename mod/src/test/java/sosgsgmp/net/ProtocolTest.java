@@ -35,6 +35,8 @@ class ProtocolTest {
             new Message.Welcome(3, new LobbySettings("hard", 16)),
             new Message.Welcome(5, new LobbySettings("hard", 16).withLivingWorld(true)),
             new Message.Welcome(6, new LobbySettings("hard", 16).withTitles(sosgsgmp.setup.TitlesMode.HOST)),
+            new Message.Welcome(7, new LobbySettings("hard", 4).withCoop(true)),
+            new Message.Welcome(8, new LobbySettings("hard", 4).withFromSave("Jamtopia, save 3")),
             new Message.Roster(List.of(new LobbyPlayer(0, "Ann", true), new LobbyPlayer(5, "Bøb", false))),
             new Message.Refused(Refusal.FULL),
             new Message.Hello("Bob", 7L, new Builds("0.71.44", 1, 2, new GameFiles(-5, List.of(
@@ -66,6 +68,8 @@ class ProtocolTest {
                     new int[] {1, 0, 12})),
             new Message.Restart(5, new sosgsgmp.campaign.Campaign(1, "Titled", 2, "normal", CampaignStoreTest.CAMPAIGN_FOR_TESTS.players(),
                     sosgsgmp.setup.TitlesMode.UNIQUE), 9, new FactionPick("HUMAN", "N", "", new byte[0], 1, 2), 0),
+            new Message.Restart(6, new sosgsgmp.campaign.Campaign(2, "Shared", 3, "normal", CampaignStoreTest.CAMPAIGN_FOR_TESTS.players(),
+                    sosgsgmp.setup.TitlesMode.NONE, true), 9, new FactionPick("HUMAN", "N", "", new byte[0], 1, 2), 0),
             new Message.JoinPicked(""),
             new Message.JoinPicked("Too close to another player's capital."),
             new Message.Restart(4, CampaignStoreTest.CAMPAIGN_FOR_TESTS, 9, new FactionPick("HUMAN", "Newcomers", "", new byte[0], 251, 25), 2500.5),
@@ -115,6 +119,14 @@ class ProtocolTest {
             new Message.RestartAnswer(Integer.MAX_VALUE, false),
             new Message.PlayerLost(2, 530, 5100),
             new Message.PlayerBack(2, 530),
+            new Message.CoopJoin(4, 63, 9000),
+            new Message.CoopJoin(0, 1, 0),
+            new Message.CoopEnter(0x1234_5678_9ABC_DEF0L, -5, 2, CampaignStoreTest.CAMPAIGN_FOR_TESTS,
+                    List.of(new FactionStep.PlayerSlot(0, 0), new FactionStep.PlayerSlot(9, 63))),
+            new Message.Notice("Cid joined the game."),
+            new Message.Notice(""),
+            new Message.Refused(Refusal.DROPPED),
+            new Message.Refused(Refusal.OUT_OF_SYNC),
             new Message.Heartbeat(1794149400266L, 0, 0, 0),
             new Message.Heartbeat(5, 1794149400266L, 37, 912),
             new Message.Sequenced(1, new Message.Leave()),
@@ -294,6 +306,7 @@ class ProtocolTest {
         assertRefused(new Message.Loading(sosgsgmp.session.Loading.Kind.values().length, 1, "x", true));
         assertRefused(new Message.Loading(0, -1, "x", true));
         assertRefused(new Message.Loading(0, 1, "x".repeat(257), true));
+        assertRefused(new Message.Notice("x".repeat(513)));
     }
 
     private static void assertRefused(Message m) {

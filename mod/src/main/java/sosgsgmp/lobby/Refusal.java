@@ -25,7 +25,13 @@ public enum Refusal {
     /** A running game: an eliminated player comes back only to watch, at a resume (spec §11 Elimination). */
     ELIMINATED("You were eliminated in this campaign. You can come back to watch when it is resumed."),
     /** A running game: no room for another entry in the campaign, the players who left included (owner, 2026-11-17). */
-    GAME_FULL("The game is full: the campaign has room for 16 players, those who left included.");
+    GAME_FULL("The game is full: the campaign has room for 16 players, those who left included."),
+    /** Co-op (spec §5 Co-op): this PC went silent or stopped keeping up, and the shared city played on without it. */
+    DROPPED("Your PC lost the connection to the game or stopped keeping up, so the host dropped it and the city plays on."
+            + " Join the game again while it runs."),
+    /** Co-op: this PC's game kept getting out of step with the host's. */
+    OUT_OF_SYNC("Your game kept getting out of step with the host's, so the host dropped it and the city plays on. Join the"
+            + " game again while it runs.");
 
     public final String text;
 
