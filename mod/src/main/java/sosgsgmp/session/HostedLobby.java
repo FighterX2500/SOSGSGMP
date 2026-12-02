@@ -38,6 +38,8 @@ public final class HostedLobby implements LobbySession {
     private int changes;
     /** The playtest log the setup carries on (SOS-246); null when none was kept. */
     private SessionLog log;
+    /** Co-op from a save (spec §5 Co-op): the save every PC loads at the start; null otherwise. */
+    private CoopSave coopSave;
 
     /**
      * Opens a lobby listening on {@code port} (0: any free port); throws if the port can't be used. {@code hostKey}: this
@@ -53,6 +55,16 @@ public final class HostedLobby implements LobbySession {
         this.builds = builds;
         this.recording = new RecordingNode(ConditionedNode.wrapIfAsked(node)); // conditions: test runs only (SOS-175)
         this.node = recording;
+    }
+
+    /**
+     * Co-op from a save (spec §5 Co-op), as the lobby opens: the save its settings name ({@link LobbySettings#fromSave}),
+     * which the setup sends every PC at the start.
+     */
+    public void startFrom(CoopSave save) {
+        if (lobby.settings().fromSave() == null || state != LobbyState.OPEN)
+            throw new IllegalStateException("SOSGSGMP: a save to start from in a lobby that starts from none, or has started");
+        coopSave = save;
     }
 
     /** The port players join on over direct IP; -1 over Steam. */
@@ -221,9 +233,11 @@ public final class HostedLobby implements LobbySession {
     public SetupSession handOver(MapWorld world, FactionWorld factions) {
         if (state != LobbyState.STARTED || handedOver)
             throw new IllegalStateException("SOSGSGMP: only a started lobby hands over, once (state " + state + ", handed over " + handedOver + ")");
+        if (lobby.settings().fromSave() != null && coopSave == null)
+            throw new IllegalStateException("SOSGSGMP: a co-op lobby from a save without the save");
         handedOver = true;
         HostedSetup s = new HostedSetup(node, joined, lobby.players(), lobby.keys(), world, factions, lobby.settings(), chat,
-                builds, lobby.freezesMissing());
+                builds, lobby.freezesMissing(), coopSave);
         s.keepLog(log);
         return s;
     }

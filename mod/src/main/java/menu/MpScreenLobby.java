@@ -353,7 +353,7 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 		world = new WorldGenAdapter();
 		returning = session.running() && session.returning();
 		setup = session.handOver(world, new WorldSetupAdapter());
-		if (setup.isHost() && resumed == null)
+		if (setup.isHost() && resumed == null && !setup.fromSave()) // co-op from a save has no map to build (spec §5 Co-op)
 			setup.build(mp.prefs.mapSize);
 	}
 
@@ -364,6 +364,13 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			status.clear().add(setup.closedReason());
 			return;
 		}
+		if (setup.candidate() && setup.coop()) {
+			// co-op (spec §5 Co-op): this PC joins the running game; it loads the host's game once all of it is here
+			byte[] save = setup.takeWorld();
+			if (save != null)
+				leaveMenu(new MpWorldLoad(setup, save));
+			return;
+		}
 		if (setup.candidate() && returning) {
 			comeBack();
 			return;
@@ -372,6 +379,13 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			byte[] snapshot = setup.takeSettleWorld();
 			if (snapshot != null)
 				leaveMenu(new MpJoinSettle(setup, snapshot));
+			return;
+		}
+		if (setup.fromSave()) {
+			// co-op from a save (spec §5 Co-op): every PC loads the host's save once its slot map and the save are here
+			byte[] save = setup.factions() != null && setup.factions().initialized() ? setup.takeWorld() : null;
+			if (save != null)
+				leaveMenu(new MpWorldLoad(setup, save));
 			return;
 		}
 		if (resumed != null) {
@@ -450,6 +464,10 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			settings.add(",  ").add(ls.resume().campaign().name()).add(", save ").add(ls.resume().number());
 		if (ls != null && ls.livingWorld())
 			settings.add(",  living world");
+		if (ls != null && ls.coop())
+			settings.add(",  co-op (shared city)");
+		if (ls != null && ls.fromSave() != null)
+			settings.add(" from the save ").add(ls.fromSave());
 		if (ls != null && ls.titles() != TitlesMode.NONE)
 			settings.add(",  titles: ").add(ls.titles().label);
 		settings.color(COLORS.label);
@@ -460,6 +478,8 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			case CONNECTING -> status.add("Connecting to the host...");
 			case OPEN -> status.add(session.running() && session.returning()
 					? "The game is under way. The host is asked whether you can come back to your city."
+					: session.running() && ls != null && ls.coop()
+					? "The game is under way. The host is asked whether you can join it and play the city together."
 					: session.running()
 					? "The game is under way. The host is asked whether you can join it with a city-state of your own."
 					: !session.isHost() ? "Waiting for the host to start."
@@ -472,6 +492,7 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 							: session.canStart() ? "Start the lobby when everyone is in." : "Waiting for players. Start needs 2 or more.");
 			case STARTED -> status.add(session.running() && session.returning()
 					? "The host lets you back in. Every game saves and reloads with your city in it..."
+					: session.running() && ls != null && ls.coop() ? "The host lets you in. Getting the host's game..."
 					: session.running() ? "The host lets you in. Getting a copy of the world to pick your spot on..."
 					: resumed != null ? "The lobby has started. Loading your save of the campaign..."
 					: "The lobby has started. Building the game for the map...");

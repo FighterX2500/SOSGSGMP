@@ -82,6 +82,10 @@ import world.WORLD;
  * {@code deal} (join: at this step propose trade, up to 100 denari and 5 of a good it has to the host, who accepts every
  * proposal: SOS-72),
  * {@code living} (host, {@code 1}: the lobby's world is a living world, every joiner settling on the host's map: SOS-187),
+ * {@code coop} (host, {@code 1}: the lobby is co-op, spec §5 Co-op: only the host picks and lands; a joiner skips the
+ * factions and the landing, and loads the host's landing),
+ * {@code fromsave} (host: co-op from this game save, a file name in vanilla's saves folder, as Create Lobby's Co-op from
+ * a save hosts it: spec §5 Co-op; with {@code resume=1}, a co-op campaign save resumes that way too),
  * {@code titles} (host: {@code NONE}, {@code HOST} or {@code UNIQUE}, the lobby's titles setting, spec §5 Titles; a
  * player who picks titles picks the first 5 its profile unlocked, and every PC reports each human's titles at the load),
  * {@code dealcancel} (join: from this step, cancel every treaty with the host at once, once there is one: SOS-76),
@@ -126,6 +130,12 @@ public final class MpAutopilot {
 	private final long war;
 	/** Host: the lobby's world is a living world (SOS-187). */
 	private final boolean living;
+	/** Host: the lobby is co-op (spec §5 Co-op). */
+	private final boolean coop;
+	/** Host: the game save's file name co-op starts from (spec §5 Co-op); empty for none. */
+	private final String fromSave;
+	/** Host: the save a co-op lobby starts from, once its settings are made; null otherwise. */
+	private sosgsgmp.session.CoopSave coopSave;
 	/** Host: the lobby's titles setting (spec §5 Titles). */
 	private final TitlesMode titles;
 	/** Join: the step to set a 50% tariff on what the host sells this player at (SOS-77); -1 for none. */
@@ -267,6 +277,8 @@ public final class MpAutopilot {
 		manualDeals = m.containsKey("manualdeals");
 		war = Long.parseLong(m.getOrDefault("war", "-1"));
 		living = "1".equals(m.getOrDefault("living", "0"));
+		coop = "1".equals(m.getOrDefault("coop", "0"));
+		fromSave = m.getOrDefault("fromsave", "");
 		titles = TitlesMode.byName(m.getOrDefault("titles", "NONE"));
 		if (titles == null)
 			throw new IllegalArgumentException("SOSGSGMP: " + VARIABLE + " titles=" + m.get("titles") + "; NONE, HOST or UNIQUE");
@@ -445,8 +457,7 @@ public final class MpAutopilot {
 			return;
 		}
 		try {
-			LobbySession s = host
-					? new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, port)
+			LobbySession s = host ? hosted(new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, port))
 					: new JoinedLobby(address, port, name, mp.prefs.playerKey, mp.builds);
 			lobbyOpened = true;
 			mp.openLobby(s, null);
@@ -465,7 +476,7 @@ public final class MpAutopilot {
 			SteamNode node = SteamNode.host(SteamworksPort::lease, sosgsgmp.lobby.LobbySettings.MAX_PLAYERS); // as the screens (SOS-190)
 			hostSteam = node;
 			lobbyOpened = true;
-			mp.openLobby(new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, node), node);
+			mp.openLobby(hosted(new HostedLobby(hostSettings(mp), name, mp.prefs.playerKey, mp.builds, node)), node);
 			event("lobby", "\"role\":\"host\",\"net\":\"steam\"");
 			return;
 		}
@@ -527,19 +538,59 @@ public final class MpAutopilot {
 		event("lobby", "\"role\":\"host\"");
 	}
 
-	/** A new game's settings, or with {@code resume=1} the newest campaign save's, as Load Saved Lobby hosts it. */
+	/**
+	 * A new game's settings, or with {@code resume=1} the newest campaign save's, as Load Saved Lobby hosts it; with
+	 * {@code fromsave}, co-op from that game save, as Create Lobby's Co-op from a save hosts it (spec §5 Co-op).
+	 */
 	private LobbySettings hostSettings(MpMenu mp) {
+		if (!resume && !fromSave.isEmpty())
+			return coopFrom(mp);
 		if (!resume)
 			// as Create Lobby: the remembered mode, or the game's first when none is (a fresh profile)
 			return new LobbySettings(difficulty.isEmpty() ? mp.modes.keys[mp.modes.index(mp.prefs.difficulty)] : difficulty,
-					Math.max(players, 2)).withLivingWorld(living).withTitles(titles);
+					Math.max(players, 2)).withLivingWorld(living).withTitles(titles).withCoop(coop);
 		List<CampaignRecord> all = MpSaves.store().all();
 		if (all.isEmpty())
 			throw new IllegalStateException("SOSGSGMP: " + VARIABLE + " resume=1, but this data folder has no campaign save");
 		CampaignRecord r = all.get(0);
 		event("resume", "\"campaign\":\"" + Long.toHexString(r.campaign().id()) + "\",\"number\":" + r.number() + ",\"file\":\""
-				+ clean(r.file()) + "\"");
+				+ clean(r.file()) + "\",\"coop\":" + r.campaign().coop());
+		if (r.campaign().coop()) // spec §5 Co-op: a co-op campaign resumes from this PC's save, whoever joins
+			return coopSettings(() -> MpCoopSave.ofCampaign(mp, r));
 		return LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number()));
+	}
+
+	/** Co-op from the game save {@code fromsave} names, in vanilla's saves folder (spec §5 Co-op). */
+	private LobbySettings coopFrom(MpMenu mp) {
+		for (game.save.SaveFile f : game.save.SaveFile.list())
+			if (f.path.getFileName().toString().equals(fromSave)) {
+				event("fromsave", "\"file\":\"" + clean(fromSave) + "\",\"name\":\"" + clean(f.name) + "\",\"pop\":" + f.pop);
+				mp.prefs.maxPlayers = Math.max(players, 2);
+				return coopSettings(() -> MpCoopSave.ofGameSave(mp, f.path, f.name));
+			}
+		throw new IllegalStateException("SOSGSGMP: " + VARIABLE + " fromsave=" + fromSave + ", but vanilla's saves folder has no such save");
+	}
+
+	/** A co-op lobby's settings from a save, its save kept for {@link #hosted}. */
+	private LobbySettings coopSettings(CoopSource source) {
+		try {
+			MpCoopSave c = source.read();
+			coopSave = c.save();
+			return c.settings();
+		} catch (IOException e) {
+			throw new java.io.UncheckedIOException("SOSGSGMP: " + VARIABLE + ": can't read the save co-op starts from", e);
+		}
+	}
+
+	private interface CoopSource {
+		MpCoopSave read() throws IOException;
+	}
+
+	/** The host's new lobby, given the save a co-op lobby starts from when there is one. */
+	private HostedLobby hosted(HostedLobby lobby) {
+		if (coopSave != null)
+			lobby.startFrom(coopSave);
+		return lobby;
 	}
 
 	/** The lobby screen, every frame: the host starts once every player is in. */
@@ -955,11 +1006,13 @@ public final class MpAutopilot {
 			}
 			return;
 		}
+		if (setup.playing() && !engine.active())
+			return; // the session ended here: nothing calls the engine any more
 		if (VIEW.inters().load.isActivated())
 			VIEW.inters().load.deactivate(); // vanilla's "click to continue" after a load holds the game until a click
 		if (first("ingame"))
 			event("ingame", "\"view\":\"" + VIEW.current().getClass().getSimpleName() + "\",\"pop\":" + POP.tot());
-		if (POP.tot() == 0 && due()) {
+		if (POP.tot() == 0 && (host || !setup.coop()) && due()) { // co-op: only the host lands; the others load its landing
 			if (landParty())
 				event("landed", "\"view\":\"" + VIEW.current().getClass().getSimpleName() + "\"");
 			else if (first("landfail"))
@@ -968,7 +1021,9 @@ public final class MpAutopilot {
 		if (!setup.playing())
 			return;
 		if (first("go")) {
-			event("go", String.format(Locale.ROOT, "\"speed\":%.2f,\"paused\":%b", GAME.SPEED.speedTarget(), GAME.SPEED.isPaused()));
+			event("go", String.format(Locale.ROOT, "\"speed\":%.2f,\"paused\":%b,\"step\":%d", GAME.SPEED.speedTarget(),
+					GAME.SPEED.isPaused(), engine.step()));
+			hashedAt = engine.step() / HASH_EVERY * HASH_EVERY; // a PC joining a running co-op game has no hash before its join
 		}
 		if (host && speed > 0 && first("speed"))
 			GAME.SPEED.speedSet(speed);
@@ -987,8 +1042,13 @@ public final class MpAutopilot {
 			event("freeze", "\"step\":" + engine.step());
 		}
 		if (quit >= 0 && engine.step() >= quit && !quitPreview(exit) && first("quit")) {
+			long at = engine.step();
 			exit.quitConfirmed(true); // the escape menu's Exit, confirmed
-			event("quit", "\"step\":" + engine.step());
+			event("quit", "\"step\":" + at);
+			if (!engine.active()) { // co-op: this PC left at once (spec §5 Co-op), and the game closes
+				CORE.annihilate();
+				return;
+			}
 		}
 		if (saves.changes() != shownSaves) {
 			shownSaves = saves.changes();
@@ -1089,7 +1149,7 @@ public final class MpAutopilot {
 					+ String.format(Locale.ROOT, ",\"speed\":%.2f", engine.agreedSpeed()));
 			StringBuilder ids = new StringBuilder();
 			for (LobbyPlayer p : setup.players()) {
-				int slot = setup.factions().slotOf(p.id());
+				int slot = setup.factions().humanSlotOf(p.id());
 				ids.append(ids.length() == 0 ? "" : ",").append('"').append(slot).append("\":\"").append(clean(FactionIdentity.of(slot))).append('"');
 			}
 			event("identity", "\"step\":" + step + ",\"slots\":{" + ids + "}");
@@ -1131,6 +1191,15 @@ public final class MpAutopilot {
 			throw new IllegalStateException("SOSGSGMP autopilot: corrupt", e);
 		}
 		event("corrupt", "\"step\":" + step);
+	}
+
+	/**
+	 * The game over the network broke on this PC: the event says what, and the test game stops dead instead of leaving the
+	 * game's error window on the screen of whoever uses the PC; its playtest log and crash files keep the rest.
+	 */
+	void fatal(Throwable e) {
+		event("error", "\"what\":\"" + clean(String.valueOf(e)) + "\"");
+		Runtime.getRuntime().halt(3);
 	}
 
 	/** The load is done: this PC's world hash, the view it shows, and every human's titles (spec §5 Titles). */
@@ -1274,7 +1343,7 @@ public final class MpAutopilot {
 		// this PC's own battle against NPCs is over: its city loads back before the window's own freeze (A6: a VIEW_END
 		// window replaced the fighter's BATTLE_END, and the shot waited forever for a frame the load never drew)
 		sosdet.LocalBattle own = inGame && engine != null && engine.active()
-				? engine.localBattleOf(setup.factions().slotOf(setup.localPlayerId())) : null;
+				? engine.localBattleOf(setup.factions().humanSlotOf(setup.localPlayerId())) : null;
 		if (own != null && own.resultStep() >= 0)
 			return;
 		if (CoreState.changing())
@@ -1479,11 +1548,15 @@ public final class MpAutopilot {
 	 * with a GUI preview).
 	 */
 	boolean acceptJoin(java.util.function.Consumer<String> say) {
-		return !stageChat("joinask", say) && first("acceptjoin");
+		return !stageChat("joinask", say) && first("acceptjoin" + joinAnswers); // each ask once: co-op takes several
 	}
+
+	/** Host: the answers given so far, one per ask. */
+	private int joinAnswers;
 
 	/** Host: the answer {@link #acceptJoin} gives: true for Accept (the default), false for Refuse. */
 	boolean joinAccepted() {
+		joinAnswers++;
 		event("joinanswer", "\"accept\":" + !refuseJoin);
 		return !refuseJoin;
 	}

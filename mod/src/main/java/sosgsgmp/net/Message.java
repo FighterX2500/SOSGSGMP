@@ -450,6 +450,40 @@ public sealed interface Message {
     record PlayerBack(int playerId, long holdStep) implements Message {}
 
     /**
+     * Co-op (spec §5 Co-op), host to every PC in the running game: player {@code playerId} joins it as PC {@code pc}.
+     * Every PC holds at {@code holdStep}, where the host's whole game follows as a {@link Resync} that every PC loads, the
+     * newcomer too.
+     */
+    record CoopJoin(int playerId, int pc, long holdStep) implements Message {
+        public CoopJoin {
+            if (playerId < 0 || pc < 1 || holdStep < 0)
+                throw new IllegalArgumentException("SOSGSGMP: player " + playerId + " joins as PC " + pc + " at step " + holdStep);
+        }
+    }
+
+    /**
+     * Co-op, host to the PC it let into the running game, after the host's {@code Start}: what that PC's engine session
+     * needs to take the host's game, which follows as a {@link Resync}: the AI log's start {@code startId}, the load
+     * seed {@code seed}, the campaign, and every player's PC number under transfer {@code transfer} (its own among them).
+     */
+    record CoopEnter(long startId, int seed, int transfer, sosgsgmp.campaign.Campaign campaign, List<FactionStep.PlayerSlot> slots)
+            implements Message {
+        public CoopEnter {
+            Objects.requireNonNull(campaign, "campaign");
+            slots = List.copyOf(slots);
+            if (transfer < 1 || slots.isEmpty())
+                throw new IllegalArgumentException("SOSGSGMP: co-op entry of transfer " + transfer + " with " + slots.size() + " slots");
+        }
+    }
+
+    /** Host to every joined PC: a line for every PC's chat that no player said, such as who joined or left (co-op). */
+    record Notice(String text) implements Message {
+        public Notice {
+            Objects.requireNonNull(text, "text");
+        }
+    }
+
+    /**
      * Each way on every connection, about once a second, from the network's I/O thread (SOS-177): the connection is
      * alive even while the game sends nothing. {@code sentMs} is the sender's clock; {@code echoMs} the last
      * {@code sentMs} it heard from the other side, {@code heldMs} after hearing it (-1 before any): the other side

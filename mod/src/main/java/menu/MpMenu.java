@@ -42,6 +42,8 @@ final class MpMenu {
 	final MpScreenJoin join;
 	final MpScreenSteamJoin steamJoin;
 	final MpScreenResume resume;
+	/** Create Lobby's co-op from a save: the game's saves (spec §5 Co-op). */
+	final MpScreenCoopSave coopSave;
 	final MpScreenLobby lobby;
 	/** The main menu's watch for a friend's accepted Steam invite (SOS-103). */
 	final MpInviteWatch invites;
@@ -125,9 +127,10 @@ final class MpMenu {
 		join = new MpScreenJoin(this);
 		steamJoin = new MpScreenSteamJoin(this);
 		resume = new MpScreenResume(this);
+		coopSave = new MpScreenCoopSave(this);
 		lobby = new MpScreenLobby(this);
 		// SOS-238: these screens hear invites too; Join through Steam hears them itself, and a lobby has its own Steam
-		for (GuiSection screen : new GuiSection[] { main, create, join, resume })
+		for (GuiSection screen : new GuiSection[] { main, create, join, resume, coopSave })
 			screen.add(inviteEar(), screen.body().x1(), screen.body().y1());
 	}
 
@@ -193,6 +196,12 @@ final class MpMenu {
 	void openResume() {
 		resume.open();
 		menu.switchScreen(resume);
+	}
+
+	/** Create Lobby's co-op from a save: the game's saves, listed afresh (spec §5 Co-op). */
+	void openCoopSave() {
+		coopSave.open();
+		menu.switchScreen(coopSave);
 	}
 
 	void openSteamJoin() {

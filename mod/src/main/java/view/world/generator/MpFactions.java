@@ -59,6 +59,8 @@ final class MpFactions implements MpFactionScreens {
 	/** A living world's players (SOS-187), the host too (SOS-214): no location on the terrain. */
 	private static final String SETTLE_LATER_STATUS = "Pick your race and customize your faction, then press Ready. Once the world is built, you pick where your city-state goes on its real map, with its kingdoms, borders and roads.";
 	private static final String BUILD_STATUS = "Every player is ready. Build World builds the world; then every player, you too, picks their spot on it.";
+	/** A co-op joiner (spec §5 Co-op): the host picks for the one city every player plays. */
+	private static final String COOP_STATUS = "Co-op: the host picks the faction, its race and where the city goes, and places the landing party. You play that city together. Waiting for the host to initialize the world.";
 
 	final WorldViewGenerator g;
 	final SetupSession setup;
@@ -120,6 +122,10 @@ final class MpFactions implements MpFactionScreens {
 			new WorldSetupAdapter().wear(setup.keptPick());
 		MpFactions f = new MpFactions(g, setup, rebuild);
 		f.refresh();
+		if (f.coopJoiner()) { // co-op: nothing to pick here, only the host's progress and Leave (spec §5 Co-op)
+			f.showCentred(f.side(null, null), "Co-op");
+			return f;
+		}
 		f.syncPick();
 		MpFactionStage.race(f);
 		return f;
@@ -131,8 +137,8 @@ final class MpFactions implements MpFactionScreens {
 	 */
 	void afterUpdate(MpAutopilot autopilot) {
 		pump(0);
-		if (leaving || autopilot == null || setup.factions() == null)
-			return;
+		if (leaving || autopilot == null || setup.factions() == null || coopJoiner())
+			return; // a co-op joiner picks nothing
 		autopilot.factions(setup, ownX != FactionPick.NONE || settlesLater(), (x, y) -> {
 			placeAt(x, y);
 			return ownX;
@@ -182,6 +188,12 @@ final class MpFactions implements MpFactionScreens {
 				COLOR.unbind();
 			}
 		});
+		if (coopJoiner()) {
+			GuiSection none = new GuiSection();
+			s.addDown(12, none);
+			MpSetupLeave.addBottomRight(s, none, MpSetupLeave.button(setup, () -> leaving = true));
+			return s;
+		}
 		GuiSection buttons = new GuiSection();
 		if (back != null)
 			buttons.addRightC(0, back);
@@ -243,7 +255,13 @@ final class MpFactions implements MpFactionScreens {
 	private static int statusHeight() {
 		int h = Math.max(UI.FONT().M.getHeight(PICK_STATUS, SIDE_WIDTH), UI.FONT().M.getHeight(INITIALIZE_STATUS, SIDE_WIDTH));
 		h = Math.max(h, UI.FONT().M.getHeight(SETTLE_LATER_STATUS, SIDE_WIDTH));
+		h = Math.max(h, UI.FONT().M.getHeight(COOP_STATUS, SIDE_WIDTH));
 		return h + UI.FONT().M.height();
+	}
+
+	/** A joining PC of a co-op lobby (spec §5 Co-op): it plays the host's city, so it picks nothing. */
+	boolean coopJoiner() {
+		return setup.coop() && !setup.isHost();
 	}
 
 	/** A living world's player, the host too (SOS-187, SOS-214): they settle on the built world, so this step places nothing. */
@@ -389,7 +407,7 @@ final class MpFactions implements MpFactionScreens {
 
 	/** Sends this PC's picks when the game's differ from the last sent (the location as last placed). */
 	private void syncPick() {
-		if (setup.closed() || locked())
+		if (setup.closed() || locked() || coopJoiner())
 			return;
 		FactionPick now = game.pick(ownX, ownY);
 		if ((now != null) != named)
@@ -427,7 +445,7 @@ final class MpFactions implements MpFactionScreens {
 				row.add(" (you)");
 			FactionStep.PlayerPick pick = find(table, p.id());
 			if (pick == null) {
-				row.add(": picking");
+				row.add(f.coop() ? ": plays the host's city" : ": picking");
 				continue;
 			}
 			FactionPick fp = pick.pick();
@@ -467,6 +485,8 @@ final class MpFactions implements MpFactionScreens {
 			status.add(setup.isHost() ? "Sending the world to every player." : "The host built the world; getting it.");
 		else if (f.settling())
 			status.add(setup.isHost() ? "Sending the world to every player." : "The host built the world; getting it to settle on.");
+		else if (coopJoiner())
+			status.add(COOP_STATUS);
 		else if (!named)
 			status.add("Your faction needs a name.");
 		else if (mine != null && mine.refused() != null)

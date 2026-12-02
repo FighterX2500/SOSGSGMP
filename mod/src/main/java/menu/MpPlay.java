@@ -64,6 +64,14 @@ final class MpPlay implements ACTION {
 	private final MpHotJoin hotJoin;
 	/** The window when the session closed under this PC's player and no other window says so (spec §11 Host disconnect). */
 	private final MpClosed closed;
+	/** Co-op: the host's landing, which every PC loads before the game starts (spec §5 Co-op). */
+	private final MpCoopStart coopStart;
+	/** Co-op: a player who joins the running game, and the hold every PC loads the host's game at for them. */
+	private final MpCoopJoin coopJoin;
+	/** Whether the next frame runs: not once this PC's engine session ended in play (a Leave, a save that ended it). */
+	private final sosgsgmp.session.PlayGate gate = new sosgsgmp.session.PlayGate();
+	/** Host, co-op: the PCs the pace waits for, as last set; a player who leaves is dropped from it, one who joins added. */
+	private int[] pacedPcs = new int[0];
 
 	MpPlay(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpLog log, MpSaves saves, MpExit exit, MpReports reports) {
 		this.setup = setup;
@@ -82,18 +90,28 @@ final class MpPlay implements ACTION {
 		this.mismatch = new MpMismatch(setup, engine, game, log);
 		this.hotJoin = new MpHotJoin(setup, game, saves, log, autopilot);
 		this.closed = new MpClosed(setup, engine, game);
+		this.coopStart = new MpCoopStart(setup, engine, game, log, autopilot);
+		this.coopJoin = new MpCoopJoin(setup, engine, game, saves, log, autopilot);
 	}
 
 	@Override
 	public void exe() {
+		// the session ended here, in the last frame or by a button since (a Leave): the game keeps this action until it
+		// leaves for the menu, and it does nothing more
+		if (!gate.after(setup.playing(), engine.active()))
+			return;
 		try {
 			frame();
 		} catch (RuntimeException | Error e) {
 			// the mod's per-frame boundary: the playtest log keeps what broke, and the game reports it as before
 			log.error("the game over the network failed at step " + (engine.active() ? engine.step() : -1), e);
+			if (autopilot != null)
+				autopilot.fatal(e); // a test game never leaves the game's error window on the screen
 			throw e;
 		}
 		log.frame(desync, exit);
+		if (!gate.after(setup.playing(), engine.active()))
+			log.line("this PC's engine session has ended: the game over the network stops here");
 	}
 
 	private void frame() {
@@ -103,9 +121,16 @@ final class MpPlay implements ACTION {
 		}
 		if (!setup.closed()) {
 			setup.update();
+			coopStart.frame();
 			if (!setup.playing() && !setup.closed() && setup.factions().started()) {
-				engine.start(setup.isHost(), otherPcs(setup));
+				pacedPcs = otherPcs(setup);
+				engine.start(setup.isHost(), pacedPcs);
 				setup.play(engine);
+			}
+			if (setup.playing() && setup.coop() && setup.isHost() && !java.util.Arrays.equals(otherPcs(setup), pacedPcs)) {
+				pacedPcs = otherPcs(setup); // co-op: a player left or joined, and the city plays on with the PCs there
+				engine.pace(true, pacedPcs);
+				log.line("co-op: the pace waits for PCs " + java.util.Arrays.toString(pacedPcs) + " from step " + engine.step());
 			}
 			if (setup.playing()) {
 				setup.exchange();
@@ -129,9 +154,13 @@ final class MpPlay implements ACTION {
 				gone.frame();
 			if (!gone.ended() && !mismatch.ended() && !closed.ended()) { // Return to the last save, other game data, or a close, ended the engine
 				desync.frame();
-				views.frame();
+				if (!setup.coop()) // co-op: one city, nobody else's to view or station at (spec §5 Co-op)
+					views.frame();
 				saves.frame();
-				hotJoin.frame(); // after the saves: the snapshot and the founding save it waits for are done in their frame
+				if (setup.coop())
+					coopJoin.frame(); // co-op: a join while the game runs, one load for every PC (spec §5 Co-op)
+				else
+					hotJoin.frame(); // after the saves: the snapshot and the founding save it waits for are done in their frame
 				if (hotJoin.ended())
 					return;
 				exit.frame(); // after the saves: a save that ends the session ends it in the frame it is done
@@ -166,7 +195,7 @@ final class MpPlay implements ACTION {
 			return;
 		log.line("battle between players over: " + o);
 		notices.battleOver(o);
-		if (o.lost(setup.factions().slotOf(setup.localPlayerId())))
+		if (o.lost(setup.factions().humanSlotOf(setup.localPlayerId())))
 			new MpBattleOutcome(o).open();
 	}
 
@@ -180,7 +209,7 @@ final class MpPlay implements ACTION {
 			return;
 		log.line("assault outcome applied at step " + engine.step() + ": " + a);
 		setup.chat().notice(MpAssaultOutcome.othersText(notices.name(a.attacker), notices.name(a.defender), a.outcome()));
-		int slot = setup.factions().slotOf(setup.localPlayerId());
+		int slot = setup.factions().humanSlotOf(setup.localPlayerId());
 		if (slot == a.chooser && a.outcome() == Assault.TAKEN) {
 			new MpAssaultTerms(a.defender).open();
 			return;
@@ -200,7 +229,7 @@ final class MpPlay implements ACTION {
 		log.line("assault terms applied at step " + engine.step() + ": " + what);
 		setup.chat().notice(MpAssaultOutcome.termsText(notices.name(a.attacker), notices.name(a.defender), a.termsKind(), a.termsPercent(),
 				a.termsCredits(), a.termsPeople(AssaultTerms.MOVED), a.termsPeople(AssaultTerms.KILLED), a.termsPeople(AssaultTerms.FREED)));
-		if (setup.factions().slotOf(setup.localPlayerId()) == a.defender)
+		if (setup.factions().humanSlotOf(setup.localPlayerId()) == a.defender)
 			new MpViewNotice("Assault", what, true).open();
 	}
 
@@ -211,7 +240,7 @@ final class MpPlay implements ACTION {
 		if (a == null || a == assaultShown)
 			return;
 		assaultShown = a;
-		if (a.defender == setup.factions().slotOf(setup.localPlayerId()))
+		if (a.defender == setup.factions().humanSlotOf(setup.localPlayerId()))
 			VIEW.s().battle.activate();
 	}
 
@@ -247,7 +276,7 @@ final class MpPlay implements ACTION {
 			String text = MpAssaultOutcome.invasionText(engine.factionName(slot), engine.factionName((int) n[2]));
 			log.line("invasion at step " + n[0] + ": " + text);
 			String line = MpAssaultOutcome.invasionText(notices.name(slot), engine.factionName((int) n[2]));
-			int me = setup.factions().slotOf(setup.localPlayerId());
+			int me = setup.factions().humanSlotOf(setup.localPlayerId());
 			if (slot == me)
 				setup.chat().notice(line);
 			else if (me >= 0 && PlayerStations.fights(me, slot, (int) n[2]))
@@ -257,7 +286,7 @@ final class MpPlay implements ACTION {
 		}
 		List<LobbyPlayer> players = setup.players();
 		for (int i = 0; i < players.size(); i++) { // the log notes each invasion's end, as the world reads it (SOS-143)
-			int slot = setup.factions().slotOf(players.get(i).id());
+			int slot = setup.factions().humanSlotOf(players.get(i).id());
 			if (slot < 0 || engine.invading(slot) == invaded[slot])
 				continue;
 			invaded[slot] = !invaded[slot];
@@ -271,10 +300,10 @@ final class MpPlay implements ACTION {
 	 * start opens their window, where Watch battle joins it. Their own PC says nothing: the battle is on its screen.
 	 */
 	private void battles() {
-		int me = setup.factions().slotOf(setup.localPlayerId());
+		int me = setup.factions().humanSlotOf(setup.localPlayerId());
 		List<LobbyPlayer> players = setup.players();
 		for (int i = 0; i < players.size(); i++) {
-			int slot = setup.factions().slotOf(players.get(i).id());
+			int slot = setup.factions().humanSlotOf(players.get(i).id());
 			if (slot < 0 || slot == me || engine.localBattle(slot) == fighting[slot])
 				continue;
 			fighting[slot] = !fighting[slot];

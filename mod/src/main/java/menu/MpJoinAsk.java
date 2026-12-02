@@ -14,9 +14,17 @@ final class MpJoinAsk extends MpWindow {
 
 	private static final int WIDTH = 380;
 
-	MpJoinAsk(MpHotJoin hotJoin, String name, boolean returning) {
+	/** Who takes the host's answer. */
+	interface Answer {
+		void answer(boolean accept);
+	}
+
+	/** {@code coop}: the asking PC joins the shared city (spec §5 Co-op); {@code returning}: a frozen player comes back. */
+	MpJoinAsk(Answer hotJoin, String name, boolean returning, boolean coop) {
 		super(returning ? "Coming back" : "Join request");
-		String text = returning ? name + " wants to come back. Their city goes on where it stopped; every game saves and"
+		String text = coop ? name + " asks to join the game and play the city with you. Every game reloads the city for a"
+				+ " moment as they come in."
+				: returning ? name + " wants to come back. Their city goes on where it stopped; every game saves and"
 				+ " reloads for a moment."
 				: name + " asks to join the game with a city-state of their own. They pick a spot on a copy of the"
 				+ " world while everyone plays on; then every game saves and reloads for a moment.";
