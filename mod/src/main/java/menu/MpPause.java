@@ -55,7 +55,7 @@ final class MpPause {
 	private PauseSync.Mode mode() {
 		if (engine.battle() != null)
 			return engine.battle().awaiting() ? PauseSync.Mode.BATTLE_LOADING : PauseSync.Mode.BATTLE;
-		return engine.localBattleHere(setup.factions().slotOf(setup.localPlayerId())) ? PauseSync.Mode.LOCAL_BATTLE
+		return engine.localBattleHere(setup.factions().humanSlotOf(setup.localPlayerId())) ? PauseSync.Mode.LOCAL_BATTLE
 				: PauseSync.Mode.WORLD;
 	}
 

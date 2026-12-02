@@ -126,7 +126,7 @@ final class MpExit implements MpEscapeMenu.Actions {
 
 	@Override
 	public boolean freezeOffered() {
-		return !setup.isHost();
+		return !setup.isHost() && !setup.coop(); // co-op: a player has no city of their own to freeze (spec §5 Co-op)
 	}
 
 	@Override

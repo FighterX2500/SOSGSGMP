@@ -12,9 +12,12 @@ import sosgsgmp.setup.TitlesMode;
 /**
  * A campaign as every PC in it knows it (spec §11, SOS-64): the host sends it with every save order, and it goes into
  * every PC's records. The id is the first game's start id, so it is the same on every PC from the start. {@code titles}:
- * the lobby's titles setting (spec §5 Titles), which a hot-join's newcomer follows.
+ * the lobby's titles setting (spec §5 Titles), which a hot-join's newcomer follows. {@code coop}: a co-op campaign
+ * (spec §5 Co-op), where every player plays the host's one city and a player's slot is only their PC's number; it
+ * can't be resumed yet.
  */
-public record Campaign(long id, String name, int seed, String difficulty, List<Player> players, TitlesMode titles) {
+public record Campaign(long id, String name, int seed, String difficulty, List<Player> players, TitlesMode titles,
+        boolean coop) {
 
     /** Longest campaign name, in characters. */
     public static final int MAX_NAME = 48;
@@ -85,6 +88,11 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         this(id, name, seed, difficulty, players, TitlesMode.NONE);
     }
 
+    /** A campaign where every player has a city of their own: not co-op. */
+    public Campaign(long id, String name, int seed, String difficulty, List<Player> players, TitlesMode titles) {
+        this(id, name, seed, difficulty, players, titles, false);
+    }
+
     /**
      * The player whose PC sends {@code key}, or null: the entry of that key that isn't refused, if any; otherwise the
      * last one, removed. Several entries share a key when a removed player joined again as a new player.
@@ -114,7 +122,7 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         List<Player> now = new ArrayList<>(players.size());
         for (Player p : players)
             now.add(p.slot() == slot && p.frozen() ? new Player(p.key(), p.name(), p.slot()) : p);
-        return new Campaign(id, name, seed, difficulty, now, titles);
+        return new Campaign(id, name, seed, difficulty, now, titles, coop);
     }
 
     /** This campaign with the players in {@code slots} frozen (spec §11 Freezing a player, SOS-194). */
@@ -122,7 +130,7 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         List<Player> now = new ArrayList<>(players.size());
         for (Player p : players)
             now.add(slots.contains(p.slot()) && !p.removed() ? new Player(p.key(), p.name(), p.slot(), false, false, true) : p);
-        return new Campaign(id, name, seed, difficulty, now, titles);
+        return new Campaign(id, name, seed, difficulty, now, titles, coop);
     }
 
     /** This campaign with the players in {@code slots} removed (spec §11 Removing a player); a frozen one too, for good. */
@@ -130,7 +138,7 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         List<Player> now = new ArrayList<>(players.size());
         for (Player p : players)
             now.add(slots.contains(p.slot()) && !p.removed() ? new Player(p.key(), p.name(), p.slot(), true, false) : p);
-        return new Campaign(id, name, seed, difficulty, now, titles);
+        return new Campaign(id, name, seed, difficulty, now, titles, coop);
     }
 
     /**
@@ -141,7 +149,7 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
     public Campaign adding(long key, String name, int slot) {
         List<Player> now = new ArrayList<>(players);
         now.add(new Player(key, name, slot));
-        return new Campaign(id, this.name, seed, difficulty, now, titles);
+        return new Campaign(id, this.name, seed, difficulty, now, titles, coop);
     }
 
     /** This campaign with the player in {@code slot} eliminated (spec §9): they may come back as a spectator. */
@@ -149,7 +157,7 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         List<Player> now = new ArrayList<>(players.size());
         for (Player p : players)
             now.add(p.slot() == slot ? new Player(p.key(), p.name(), p.slot(), true, true) : p);
-        return new Campaign(id, name, seed, difficulty, now, titles);
+        return new Campaign(id, name, seed, difficulty, now, titles, coop);
     }
 
     /** The player in {@code slot}, or null. */

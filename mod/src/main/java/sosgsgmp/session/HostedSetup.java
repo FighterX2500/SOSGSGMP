@@ -41,6 +41,8 @@ public final class HostedSetup implements SetupSession {
     private final boolean livingWorld;
     /** The lobby's titles setting, a resume's its campaign's (spec §5 Titles). */
     private final TitlesMode titles;
+    /** Co-op (spec §5 Co-op): every player plays the one city the host founds. */
+    private final boolean coop;
     /** A living world built to settle on, until this PC takes it to load; null otherwise. */
     private byte[] settleWorld;
     /** Connected peers in the setup, to their player ids. */
@@ -185,6 +187,7 @@ public final class HostedSetup implements SetupSession {
         this.difficulty = settings.difficulty();
         this.livingWorld = settings.livingWorld();
         this.titles = settings.titles();
+        this.coop = settings.coop();
         this.joined = new HashMap<>(joined);
         this.players = new ArrayList<>(players);
         this.keys = new HashMap<>(keys);
@@ -601,6 +604,10 @@ public final class HostedSetup implements SetupSession {
             frozenGone(id);
             return;
         }
+        if (coop) {
+            coopGone(id);
+            return;
+        }
         Departures.Gone g = new Departures.Gone(id, name(id), factions.slotOf(id));
         players.removeIf(p -> p.id() == id);
         cursors.removePlayer(id);
@@ -609,6 +616,21 @@ public final class HostedSetup implements SetupSession {
         notes.add(g.name() + " left at step " + link.step() + "; every PC holds at " + hold);
         sendAll(new Message.PlayerGone(id, hold));
         if (saveRound != null && saveRound.report(id, 0, "left the game")) // the open save waits for them no more
+            saveDoneWhenComplete();
+        changes++;
+    }
+
+    /**
+     * Co-op (spec §5 Co-op): a joining player's PC left. Their city is everyone's and plays on, so nobody holds: they go
+     * off the roster, and the host's pace stops waiting for their PC ({@code MpPlay} paces by the players left).
+     */
+    private void coopGone(int id) {
+        notes.add(name(id) + " left the co-op game at step " + link.step());
+        chat.notice(name(id) + " left the game. The city plays on.");
+        players.removeIf(p -> p.id() == id);
+        cursors.removePlayer(id);
+        sendAll(new Message.Roster(players));
+        if (saveRound != null && saveRound.report(id, 0, "left the game"))
             saveDoneWhenComplete();
         changes++;
     }
@@ -852,7 +874,7 @@ public final class HostedSetup implements SetupSession {
      * once the campaign lists {@link LobbySettings#MAX_PLAYERS} players, the removed ones included.
      */
     private void hello(int peer, Message.Hello h) {
-        if (link == null || restartInfo != null && !beforeRestarted.isEmpty()) {
+        if (link == null || restartInfo != null && !beforeRestarted.isEmpty() || coop) { // no hot-join into a shared city yet
             refuseHello(peer, h, Refusal.STARTED);
             return;
         }
@@ -1116,7 +1138,7 @@ public final class HostedSetup implements SetupSession {
 
     @Override
     public void resync(WorldResync r) {
-        if (link == null || closed)
+        if (closed || link == null && !coopLanding())
             throw new IllegalStateException("SOSGSGMP: a resync outside the game");
         resyncTransfer++;
         List<byte[]> pieces = Pieces.split(r.pack());
@@ -1131,6 +1153,16 @@ public final class HostedSetup implements SetupSession {
         WorldResync r = resync;
         resync = null;
         return r;
+    }
+
+    /** Co-op, the world loaded and the game not started: the host's landing goes to every PC as a resync (spec §5 Co-op). */
+    private boolean coopLanding() {
+        return coop && factions != null && factions.initialized() && !factions.started();
+    }
+
+    @Override
+    public boolean coop() {
+        return coop;
     }
 
     @Override
@@ -1327,7 +1359,8 @@ public final class HostedSetup implements SetupSession {
         List<Integer> joiners = new ArrayList<>();
         for (LobbyPlayer p : players.subList(1, players.size()))
             joiners.add(p.id());
-        factions = livingWorld ? FactionStep.host(step.localPlayerId(), joiners, factionWorld::locationProblem, factionWorld::settleProblem)
+        factions = coop ? FactionStep.coopHost(step.localPlayerId(), joiners, factionWorld::locationProblem)
+                : livingWorld ? FactionStep.host(step.localPlayerId(), joiners, factionWorld::locationProblem, factionWorld::settleProblem)
                 : FactionStep.host(step.localPlayerId(), joiners, factionWorld::locationProblem);
         changed();
     }
@@ -1424,7 +1457,7 @@ public final class HostedSetup implements SetupSession {
         for (LobbyPlayer p : players)
             inCampaign.add(new Campaign.Player(keys.get(p.id()), p.name(), factions.slotOf(p.id())));
         campaign = new Campaign(Campaign.idOf(built), Campaign.nameFor(players.get(0).name()), choices.seed(), difficulty, inCampaign,
-                titles);
+                titles, coop);
         sendAll(new Message.SlotMap(transfer, factions.slotMap()));
         List<byte[]> pieces = Pieces.split(built);
         for (int i = 0; i < pieces.size(); i++)
