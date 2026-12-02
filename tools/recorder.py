@@ -5,8 +5,8 @@
 <file> is either
   - a recorder file, %APPDATA%\\songsofsyx\\sosgsgmp\\recorder\\<host|join>-<player>.rec, or an incident's copy
     (<log name>-<step>-<why>.rec, also among a joining PC's reports on the host), or
-  - a joining PC's stream on the host, reports\\<campaign>\\<slot>-<player>\\recorder.stream: recorder.stream.1 (the older
-    half of its ring) is read first when it is there.
+  - a joining PC's stream on the host, logs\\<campaign>\\<slot>-<player>\\<log name>.stream, one per session (older
+    versions: recorder.stream): <name>.1 (the older half of its ring) is read first when it is there.
 --kind takes a kind's name (net-in, hold-start, ...) or number; --from and --to keep the entries whose step is in
 range (entries with no step are kept). It reads format 1 and says what it can't read.
 Test tooling only: nothing here is part of the mod.
@@ -133,7 +133,8 @@ def main(argv=None):
         else:
             ap.error("no kind %r; the kinds: %s" % (k, ", ".join(KINDS.values())))
     try:
-        if os.path.basename(args.file).startswith("recorder.stream"):
+        base = os.path.basename(args.file)
+        if base.endswith(".stream") or base.endswith(".stream.1") or base.startswith("recorder.stream"):
             entries = []
             older = args.file + ".1" if not args.file.endswith(".1") else None
             for path in ([older] if older and os.path.exists(older) else []) + [args.file]:

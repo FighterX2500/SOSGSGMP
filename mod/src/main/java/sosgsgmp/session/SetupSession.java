@@ -72,6 +72,18 @@ public interface SetupSession {
     /** The lobby's titles setting (spec §5 Titles): who picks titles, and which every faction holds. */
     TitlesMode titles();
 
+    /**
+     * Co-op (spec §5 Co-op): every player plays the one city the host founds, in lockstep. Only the host picks and
+     * places the landing party, which reaches every PC as a resync ({@link #resync}) before the game starts.
+     */
+    boolean coop();
+
+    /**
+     * Co-op from a save (spec §5 Co-op): the city stands in the host's game save, which every PC gets at the start and
+     * loads; nobody picks or lands. Also a co-op campaign's resume.
+     */
+    boolean fromSave();
+
     /** The titles setting when this PC's player picks titles in the setup (spec §5 Titles); null when they pick none. */
     default TitlesMode titlesToPick() {
         return titles().picks(isHost()) ? titles() : null;
@@ -155,7 +167,8 @@ public interface SetupSession {
 
     /**
      * Host, at a world desync, Resync chosen (spec §11 World desyncs): sends {@code resync} to every PC; this PC takes
-     * it back from {@link #takeResync} too, as every PC loads it.
+     * it back from {@link #takeResync} too, as every PC loads it. In co-op also once the host's landing party is placed,
+     * before the game starts: the host's whole game at step 0 (spec §5 Co-op).
      */
     void resync(WorldResync resync);
 
@@ -404,5 +417,36 @@ public interface SetupSession {
     /** The joining PC: the host's answer to its pick (empty: taken), once; else null. */
     default String takeJoinPicked() {
         return null;
+    }
+
+    // ------------------------------------------------------------------ co-op: joining the running game (spec §5 Co-op)
+
+    /**
+     * Host, co-op, once {@link #answerJoin} let the asking PC in: it joins the running game at {@code hold}, a step no
+     * PC can have passed. It gets a PC number no player of this game had; every other PC holds at {@code hold}, and the
+     * newcomer gets what its engine session needs: the AI log's {@code startId}, the load {@code seed} and every player's
+     * PC number. At {@code hold} the host's {@link #resync} reaches every PC, the newcomer too, and every PC loads it.
+     * Returns the newcomer's PC number.
+     */
+    default int coopJoinAt(long hold, long startId, int seed) {
+        throw new UnsupportedOperationException("SOSGSGMP: only the host lets a player into a running co-op game");
+    }
+
+    /** A joined PC in a running co-op game: the step the host holds every PC at for a player who joins; -1 when none. */
+    default long coopJoinHold() {
+        return -1;
+    }
+
+    /** A PC that joins a running co-op game: what the host sent its engine session; null otherwise, or before it came. */
+    default Message.CoopEnter coopEnter() {
+        return null;
+    }
+
+    /**
+     * Host, co-op, at a desync that PC {@code pc}'s game differs in: counts it, and once that PC has desynced
+     * {@link CoopDrops#DESYNCS} times, drops it, so the others are resynced without it. Returns whether it was dropped.
+     */
+    default boolean dropIfDesyncing(int pc) {
+        return false;
     }
 }

@@ -29,6 +29,7 @@ import com.codedisaster.steamworks.SteamAuthTicket;
 
 import snake2d.LOG;
 import sosgsgmp.log.PlayLog;
+import sosgsgmp.net.LobbyMember;
 import sosgsgmp.net.Protocol;
 import sosgsgmp.net.SteamLease;
 import sosgsgmp.net.SteamPort;
@@ -386,12 +387,15 @@ public final class SteamworksPort implements SteamPort, SteamLease.Steam {
         @Override
         public void onLobbyChatUpdate(SteamID lobby, SteamID changed, SteamID makingChange,
                 SteamMatchmaking.ChatMemberStateChange change) {
-            trace("lobby member " + handle(changed) + ": " + change);
+            long member = LobbyMember.of(self(), handle(changed), handle(makingChange));
+            trace("lobby member " + (member == LobbyMember.NONE ? "(this PC)" : member) + ": " + change + " (changed "
+                    + handle(changed) + ", by " + handle(makingChange) + ")");
+            if (member == LobbyMember.NONE)
+                return; // this PC's own change: lobbyLost and lobbyEntered report it
             if (change == SteamMatchmaking.ChatMemberStateChange.Entered)
-                listener.memberJoined(handle(lobby), handle(changed));
+                listener.memberJoined(handle(lobby), member);
             else
-                listener.memberLeft(handle(lobby), handle(changed),
-                        change == SteamMatchmaking.ChatMemberStateChange.Disconnected);
+                listener.memberLeft(handle(lobby), member, change == SteamMatchmaking.ChatMemberStateChange.Disconnected);
         }
 
         @Override

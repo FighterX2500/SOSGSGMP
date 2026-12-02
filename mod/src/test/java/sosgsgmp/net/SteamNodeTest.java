@@ -396,6 +396,71 @@ class SteamNodeTest {
     }
 
     /**
+     * Session N3 (2026-11-29): Bob's game dies with its line still open (no Left, no failed session): nothing more
+     * arrives from him, and Steam later says he disconnected. The sessions drop him at his silence; his game started
+     * again then joins at once as a new peer, while nothing of the old line reaches it.
+     */
+    @Test
+    void aGameThatDiedSilentlyIsDroppedAndItsRestartJoinsAsANewPeer() throws Exception {
+        SteamNode h = host();
+        FakeSteam.Port[] oldPort = new FakeSteam.Port[1];
+        SteamNode old = SteamNode.join(() -> oldPort[0] = steam.port(2), h.lobby());
+        nodes.add(old);
+        next(old, e -> e instanceof Node.Event.Connected);
+        int oldPeer = ((Node.Event.Connected) next(h, e -> e instanceof Node.Event.Connected)).peer();
+        old.send(Node.HOST, hello("Bob"));
+        assertEquals(hello("Bob"), nextMessage(h).message());
+
+        steam.down(2, true); // the process is gone: nothing comes from it, nothing reaches it
+        h.send(oldPeer, new Message.Chat(0, "for the dead game"));
+        h.disconnect(oldPeer); // the sessions' drop at 5 s of silence (co-op, ADR 0015)
+        oldPort[0].loseSteam(h.lobby()); // Steam's own "Disconnected", about 40 s later
+        old.close();
+        steam.down(2, false);
+
+        SteamNode bob = join(2, h.lobby());
+        next(bob, e -> e instanceof Node.Event.Connected);
+        bob.send(Node.HOST, hello("Bob again"));
+        int newPeer = ((Node.Event.Connected) expect(h, "the restarted game as a peer", e -> {
+            assertFalse(e instanceof Node.Event.Disconnected x && x.peer() >= 0, "no second disconnect: " + e);
+            return e instanceof Node.Event.Connected;
+        })).peer();
+        assertTrue(newPeer != oldPeer, "a new peer, not " + oldPeer);
+        Node.Event.Received r = (Node.Event.Received) expect(h, "the restarted game's hello", e -> e instanceof Node.Event.Received);
+        assertEquals(newPeer, r.peer());
+        assertEquals(hello("Bob again"), r.message());
+        h.send(newPeer, new Message.Chat(0, "for the new game"));
+        assertEquals(new Message.Chat(0, "for the new game"), nextMessage(bob).message());
+        assertNoMessage(bob);
+    }
+
+    /**
+     * A dropped peer whose broken line never comes back (its game died): past the wait the host stops asking it to
+     * resume, so Steam stops retrying; its game started again still joins as a new peer.
+     */
+    @Test
+    void aDroppedBrokenLineStopsResumingAfterItsWaitAndARestartStillJoins() throws Exception {
+        FakeSteam.Port[] hostPort = new FakeSteam.Port[1];
+        SteamNode h = SteamNode.host(() -> hostPort[0] = steam.port(1), 4, 10_000, 600);
+        nodes.add(h);
+        waitFor("the lobby", () -> h.lobby() != 0);
+        int oldPeer = bobsGameEndsWhileHisLineIsBroken(h, new Message.Refused(Refusal.DROPPED), true);
+
+        Thread.sleep(600 + SteamNode.RESUME_MS);
+        int sends = hostPort[0].sends(2);
+        Thread.sleep(2 * SteamNode.RESUME_MS + 300);
+        assertEquals(sends, hostPort[0].sends(2), "no more resumes to the game that died");
+
+        SteamNode bob = join(2, h.lobby());
+        next(bob, e -> e instanceof Node.Event.Connected);
+        bob.send(Node.HOST, hello("Bob again"));
+        int newPeer = ((Node.Event.Connected) expect(h, "the new game as a peer", e -> e instanceof Node.Event.Connected)).peer();
+        assertTrue(newPeer != oldPeer, "a new peer, not " + oldPeer);
+        Node.Event.Received r = (Node.Event.Received) expect(h, "the new game's hello", e -> e instanceof Node.Event.Received);
+        assertEquals(hello("Bob again"), r.message());
+    }
+
+    /**
      * Bob joins the host, which sends him {@code Refused} and drops him in the same update, as the sessions refuse a
      * PC (batch 12, item 1B).
      */

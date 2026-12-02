@@ -46,6 +46,10 @@ final class MpRestartVote {
 
 	/** This PC's player asks for a vote on the battle they see. */
 	static void call(SetupSession setup, EnginePlay engine) {
+		if (setup.coop()) { // the engine restarts battles in own-city mode only (spec §5 Co-op)
+			setup.chat().notice("A battle can't be restarted in a co-op game.");
+			return;
+		}
 		long battle = engine.battleHere();
 		if (battle == BattleKey.NONE) {
 			setup.chat().notice("There is no battle here to restart.");

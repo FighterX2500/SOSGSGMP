@@ -19,14 +19,18 @@ import sosgsgmp.net.Protocol;
  * A joining PC's files on their way to the host's reports (SOS-133), a piece at a time within a budget of bytes per
  * second, so the game's own traffic always comes first. A followed log is sent from its start and then as it grows; a
  * whole file (a save, a crash file) is read once when it is added. The recorder's stream (SOS-248), when there is one,
- * goes first, every quarter second, within a budget of its own. Plain Java; game thread only.
+ * goes first, every quarter second, within a budget of its own. At a clean end of the session, {@link #drain} gives
+ * everything still waiting at once, ahead of the message that ends it. Plain Java; game thread only.
  */
 public final class ReportOutbox {
 
     /** Bytes per second at most: about half of what a game sends now (SOS-96). */
     public static final int BYTES_PER_SECOND = 32 * 1024;
-    /** A followed log's size is looked at this often, in nanoseconds: its new lines reach the host within it. */
-    static final long LOOK_NANOS = 5_000_000_000L;
+    /**
+     * A followed log's size is looked at this often, in nanoseconds: its new lines reach the host within it, so a game
+     * that dies loses at most its last second there (session N3, 2026-11-29: five seconds were lost).
+     */
+    static final long LOOK_NANOS = 1_000_000_000L;
     private static final int PIECE = Protocol.MAX_STREAM_PIECE;
     /** The recorder stream's bytes per second at most (SOS-248), on top of the files'. */
     public static final int STREAM_BYTES_PER_SECOND = 16 * 1024;
@@ -119,7 +123,7 @@ public final class ReportOutbox {
             byte[] piece = stream.next((int) streamBudget);
             if (piece != null) {
                 streamBudget -= piece.length;
-                return new Message.Report(RecorderStream.NAME, -1, at, piece);
+                return new Message.Report(stream.name(), -1, at, piece);
             }
         }
         if (logs.isEmpty() && files.isEmpty())
@@ -152,6 +156,47 @@ public final class ReportOutbox {
             w.done.run();
         }
         return r;
+    }
+
+    /**
+     * Everything still waiting, at once and past the budgets, up to about {@code maxBytes}: the recorder stream's
+     * entries, every followed log's new lines and every whole file, in that order. For a clean end of the session
+     * (its last save, a co-op player's leave), sent before the message that ends it, so the host has it all before it
+     * closes the session. What doesn't fit stays, for {@link #next} as before.
+     */
+    public List<Message.Report> drain(long maxBytes) {
+        List<Message.Report> out = new ArrayList<>();
+        long n = 0;
+        while (stream != null && n < maxBytes && stream.waiting()) {
+            long at = stream.sent();
+            byte[] piece = stream.next(STREAM_PIECE);
+            if (piece == null)
+                break;
+            out.add(new Message.Report(stream.name(), -1, at, piece));
+            n += piece.length;
+        }
+        for (Followed f : logs) {
+            f.look();
+            while (f.size > f.sent && n < maxBytes) {
+                Message.Report r = f.piece((int) Math.min(PIECE, f.size - f.sent));
+                if (r == null)
+                    break;
+                out.add(r);
+                n += r.length();
+            }
+        }
+        while (!files.isEmpty() && n < maxBytes) {
+            Whole w = files.get(0);
+            int k = Math.min(PIECE, w.bytes.length - w.sent);
+            out.add(new Message.Report(w.name, w.bytes.length, w.sent, Arrays.copyOfRange(w.bytes, w.sent, w.sent + k)));
+            n += k;
+            w.sent += k;
+            if (w.sent == w.bytes.length) {
+                files.remove(0);
+                w.done.run();
+            }
+        }
+        return out;
     }
 
     /** Bytes still to send, of the whole files and of the logs as last looked at. */

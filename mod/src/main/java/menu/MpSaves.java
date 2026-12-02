@@ -172,6 +172,8 @@ final class MpSaves {
 		if (engine.desyncHold() != null)
 			return engine.desyncHold().edit() ? "No saves while a city-state comes off the map."
 					: "No saves while the worlds differ.";
+		if (setup.coop() && setup.joining() != null) // co-op: every PC loads the host's game for them first (spec §5 Co-op)
+			return "No saves while a player joins.";
 		return null;
 	}
 
@@ -315,6 +317,8 @@ final class MpSaves {
 		}
 		if (problem != null)
 			log.line("save " + order.number() + " not made here: " + problem);
+		if (order.exit() || order.freezes() && order.quitter() == setup.localPlayerId())
+			reports.flush("save " + order.number() + ", which ends the session here"); // ahead of the save's report: the host has it all before it ends
 		setup.saved(order.number(), hash, problem);
 	}
 

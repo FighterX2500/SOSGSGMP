@@ -58,4 +58,28 @@ class CrashCopiesTest {
         assertEquals(2, out.size(), String.valueOf(out));
         assertTrue(out.stream().allMatch(s -> s.contains("(not copied: ")), String.valueOf(out));
     }
+
+    /** Session N3: this game's JVM fatal error files go beside the crash files, once, without the user's name; others stay. */
+    @Test
+    void theGamesHsErrFilesAreCopiedOnceAndRedacted() throws IOException {
+        Path tmp = Files.createDirectories(logs.resolve("tmp"));
+        Path mine = Files.writeString(game.resolve("hs_err_pid4056.log"),
+                "# A fatal error has been detected\nCommand Line: -cp C:\\Users\\Ann\\SongsOfSyx.jar init.MainProcess\nEnvironment Variables:\nUSERNAME=Ann\n\nend\n",
+                StandardCharsets.UTF_8);
+        Path other = Files.writeString(tmp.resolve("hs_err_pid77.log"), "Command Line: -jar ide.jar\n", StandardCharsets.UTF_8);
+        Path old = Files.writeString(game.resolve("hs_err_pid10.log"), "java_command: init.MainProcess\n", StandardCharsets.UTF_8);
+        Files.setLastModifiedTime(mine, FileTime.fromMillis(NOW - DAY));
+        Files.setLastModifiedTime(other, FileTime.fromMillis(NOW - DAY));
+        Files.setLastModifiedTime(old, FileTime.fromMillis(NOW - 28 * DAY));
+        Path crashes = logs.resolve("crashes");
+
+        List<String> copied = CrashCopies.copyHsErr(List.of(game, tmp, game), crashes, NOW, "Ann", HOME);
+        String name = "hs_err_pid4056-" + (NOW - DAY) + ".log";
+        assertEquals(List.of(name), copied);
+        String text = Files.readString(crashes.resolve(name), StandardCharsets.ISO_8859_1);
+        assertTrue(!text.contains("Ann") && text.contains("init.MainProcess") && text.contains("end"), text);
+        assertEquals(List.of(), CrashCopies.copyHsErr(List.of(game, tmp), crashes, NOW, "Ann", HOME), "copied once");
+    }
+
+    private static final String HOME = "C:\\Users\\Ann";
 }

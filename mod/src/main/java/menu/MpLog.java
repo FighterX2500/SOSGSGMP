@@ -22,10 +22,12 @@ import sosdet.OwnBattle;
 import sosdet.Stats;
 import sosgsgmp.game.DataFolders;
 import sosgsgmp.game.EnginePlay;
+import sosgsgmp.game.WindowWatch;
 import sosgsgmp.game.WorldWatch;
 import sosgsgmp.lobby.Builds;
 import sosgsgmp.lobby.GameFiles;
 import sosgsgmp.lobby.LobbyPlayer;
+import sosgsgmp.log.IncidentCopies;
 import sosgsgmp.log.PlayLog;
 import sosgsgmp.log.Recorder;
 import sosgsgmp.log.SessionCopy;
@@ -111,12 +113,28 @@ final class MpLog {
 	/** The recorder, or null when its file couldn't be made. */
 	private final Recorder recorder;
 	private boolean recorderFailureReported;
-	/** Incident copies of the recorder made this session (at most {@link #MAX_INCIDENTS}), and those the reports take. */
-	private int incidents;
+	/**
+	 * Incident copies of the recorder made this session: a desync's, at most {@link #MAX_DESYNC_INCIDENTS}, and a long
+	 * freeze's or an error's, at most {@link #MAX_OTHER_INCIDENTS}, so freezes never use up the desyncs' (session N7,
+	 * 2026-11-29: five freeze copies left the later desyncs none); and those the reports take.
+	 */
+	private int desyncIncidents, otherIncidents;
 	/** The last incident copied, by its reason and step: one long freeze is a frame and a hold, one copy. */
 	private String lastIncident;
 	private final ArrayDeque<Path> incidentCopies = new ArrayDeque<>();
-	private static final int MAX_INCIDENTS = 5;
+	/** A copy is 4 MB ({@link Recorder#size()}): 30 a session at most, within the logs' disk budget ({@link IncidentCopies#KEEP_BYTES}). */
+	private static final int MAX_DESYNC_INCIDENTS = 20, MAX_OTHER_INCIDENTS = 10;
+	/** No incident copy is made while the logs' disk has less free than this. */
+	private static final long MIN_FREE_BYTES = 2L * 1024 * 1024 * 1024;
+	/** The whole-game loads at the last frame, and at the start of the hold now: a freeze over a load is no incident. */
+	private int framedLoads = -1, heldLoads = -1;
+	/** The hold now went with a save, a join, a desync hold or a loading window: no incident when it ends. */
+	private boolean holdExpected;
+	/** The game window's state (session N3): its changes are logged. */
+	private final WindowWatch window = new WindowWatch();
+	private volatile int windowState = -1;
+	/** A line in the log when the process ends with this session open (session N3): a hard kill writes none. */
+	private Thread exitLine;
 	/** A freeze this long gets an incident copy of the recorder. */
 	private static final long INCIDENT_FREEZE_NANOS = 5_000_000_000L;
 	/** A frame this long gets an entry in the recorder. */
@@ -164,6 +182,9 @@ final class MpLog {
 				+ jar(OwnBattle.class) + ", protocol " + Protocol.VERSION);
 		l.files(setup.builds().files());
 		l.promiseCopy();
+		l.watchExit();
+		if (l.window.missing() != null)
+			l.line("window: only its focus is watched: " + l.window.missing());
 		return l;
 	}
 
@@ -230,19 +251,31 @@ final class MpLog {
 
 	/**
 	 * A desync, a long freeze or an error (SOS-248): the recorder as it is now is copied beside it, named after this
-	 * log, the step and {@code why}, at most {@link #MAX_INCIDENTS} a session; the log names the copy, and a joining PC's
-	 * reports send it to the host.
+	 * log, the step and {@code why}, at most {@link #MAX_DESYNC_INCIDENTS} desyncs' and {@link #MAX_OTHER_INCIDENTS}
+	 * others' a session, and none while the disk is nearly full; the log names the copy, and a joining PC's reports send
+	 * it to the host.
 	 */
 	private void incident(String why) {
-		if (recorder == null || recorder.failure() != null || recorder.closed() || incidents >= MAX_INCIDENTS)
+		if (recorder == null || recorder.failure() != null || recorder.closed())
+			return;
+		boolean desync = why.equals("desync");
+		if (desync ? desyncIncidents >= MAX_DESYNC_INCIDENTS : otherIncidents >= MAX_OTHER_INCIDENTS)
 			return;
 		String incident = (engine.active() ? engine.step() : -1) + "-" + why;
 		if (incident.equals(lastIncident))
 			return; // the same incident, seen again: its copy is made
 		lastIncident = incident;
-		incidents++;
+		if (desync)
+			desyncIncidents++;
+		else
+			otherIncidents++;
 		Path to = log.file().resolveSibling(logName() + "-" + incident + ".rec");
 		try {
+			long free = Files.getFileStore(log.file().getParent()).getUsableSpace();
+			if (free < MIN_FREE_BYTES) {
+				line("recorder: no incident copy for " + why + ": the disk has " + (free >> 20) + " MB free");
+				return;
+			}
 			recorder.copy(to);
 			incidentCopies.add(to);
 			line("recorder: incident copy " + to);
@@ -271,6 +304,53 @@ final class MpLog {
 			recorderFailureReported = true;
 			line("recorder: stopped for this session: " + recorder.failure());
 		}
+	}
+
+	/**
+	 * A line in the log, written by the JVM's shutdown hook when the process ends while this session is open: Exit,
+	 * a closed window or {@code System.exit} write it; a crash of the JVM or a killed process don't, which tells them
+	 * apart (session N3). The hook only appends one line to the log's file; it goes at the session's end.
+	 */
+	private void watchExit() {
+		if (log.failure() != null)
+			return;
+		exitLine = new Thread(() -> {
+			try {
+				Files.writeString(log.file(), java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss.SSS"))
+						+ " the game's process is ending (its shutdown hook), window " + (windowState < 0 ? "not looked at yet" : WindowWatch.describe(windowState)) + "\n",
+						java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.APPEND);
+			} catch (IOException e) {
+				// the process is ending: nothing is left to tell
+				System.err.println("SOSGSGMP: the playtest log's last line can't be written: " + e);
+			}
+		}, "SOSGSGMP log at exit");
+		try {
+			Runtime.getRuntime().addShutdownHook(exitLine);
+		} catch (IllegalStateException e) {
+			exitLine = null; // the process is ending already
+		}
+	}
+
+	/** The session's end: the exit line is no longer due. */
+	private void unwatchExit() {
+		if (exitLine == null)
+			return;
+		try {
+			Runtime.getRuntime().removeShutdownHook(exitLine);
+		} catch (IllegalStateException e) {
+			// the process is ending already: its hook writes the line
+		}
+		exitLine = null;
+	}
+
+	/** The game window's focus, minimising and close asked, as they change (session N3). */
+	private void window() {
+		int now = window.state();
+		if (now == windowState)
+			return;
+		windowState = now;
+		String text = "window: " + WindowWatch.describe(now) + (setup.playing() && engine.active() ? " at step " + engine.step() : "");
+		line(text);
 	}
 
 	/** Once per frame from {@link MpPlay}, after the session's update. */
@@ -330,6 +410,7 @@ final class MpLog {
 		assault();
 		desync(desync);
 		if (frames % DIPLOMACY_FRAMES == 1) {
+			window();
 			rings.look(this); // reading allocates: a few times a second, which the rings hold seconds of
 			diplomacy.look(this);
 			transfers.look(this);
@@ -373,17 +454,22 @@ final class MpLog {
 	 */
 	private void freezes() {
 		long now = System.nanoTime();
+		int loads = engine.loads();
+		boolean expected = expectedFreeze();
 		if (lastFrameNanos != 0 && now - lastFrameNanos >= SLOW_FRAME_NANOS && recorder != null)
 			recorder.record(Recorder.FRAME, -1, 0, (now - lastFrameNanos) / 1_000_000, 0);
 		if (lastFrameNanos != 0 && now - lastFrameNanos > FREEZE_NANOS) {
 			line(String.format(Locale.ROOT, "freeze: a frame of %d ms at step %d%s", (now - lastFrameNanos) / 1_000_000, engine.step(),
 					during()));
-			if (now - lastFrameNanos > INCIDENT_FREEZE_NANOS)
+			if (now - lastFrameNanos > INCIDENT_FREEZE_NANOS && !expected && loads == framedLoads)
 				incident("freeze");
 		}
 		lastFrameNanos = now;
+		framedLoads = loads;
 		long step = engine.step();
 		boolean paused = GAME.SPEED.speed() == 0 || setup.pauses().pausedBy() != Pauses.NOBODY;
+		if (step == heldStep)
+			holdExpected |= expected;
 		if (step == heldStep && !paused) {
 			if (!holdSaid && heldStep >= 0 && now - heldSinceNanos > FREEZE_NANOS) {
 				holdSaid = true; // what holds it, while it holds
@@ -399,11 +485,23 @@ final class MpLog {
 			if (recorder != null)
 				recorder.record(Recorder.HOLD_END, -1, 0, heldStep, (int) ((now - heldSinceNanos) / 1_000_000));
 			line(String.format(Locale.ROOT, "freeze: held %.1f s at step %d%s", (now - heldSinceNanos) / 1e9, heldStep, during()));
-			if (now - heldSinceNanos > INCIDENT_FREEZE_NANOS)
+			if (now - heldSinceNanos > INCIDENT_FREEZE_NANOS && !holdExpected && loads == heldLoads)
 				incident("freeze");
 		}
 		heldStep = step;
 		heldSinceNanos = now;
+		heldLoads = loads;
+		holdExpected = expected;
+	}
+
+	/**
+	 * Whether a freeze now has a known cause the logs already explain, and so no incident copy (session N7): a campaign
+	 * save or a co-op join holding every PC, a desync hold (its resync's load follows), or a loading window. A load of
+	 * the whole game in it is another (the callers compare {@link EnginePlay#loads()}).
+	 */
+	private boolean expectedFreeze() {
+		return engine.holds(EnginePlay.Hold.SAVE) || engine.holds(EnginePlay.Hold.JOIN) || engine.desyncHold() != null
+				|| setup.loading().shown() != null;
 	}
 
 	/** A draw outside the simulation, which every PC doesn't make alike, gets a line of its own (SOS-247). */
@@ -593,6 +691,7 @@ final class MpLog {
 	 */
 	void restarting() {
 		line("the log goes on with the restart's session");
+		unwatchExit(); // the restart's session watches it again
 		rings.restart();
 		if (recorder != null)
 			recorder.text(Recorder.SESSION, -1, "restart");
@@ -602,6 +701,7 @@ final class MpLog {
 	/** The session's end on this PC: nothing more to log, and the recorder's copy beside the log, named after it. */
 	private void end() {
 		ended = true;
+		unwatchExit();
 		if (recorder != null)
 			recorder.text(Recorder.SESSION, -1, "end");
 		if (recorder != null && recorder.failure() == null && !recorder.closed()) {
@@ -632,8 +732,13 @@ final class MpLog {
 		}
 	}
 
-	/** The log's file name without {@code .log}: the recorder's copies are named after it. */
-	private String logName() {
+	/** The recorder's copy of this PC's last session, which ended without its end, or null (session N3). */
+	Path lastSession() {
+		return both.lastSession();
+	}
+
+	/** The log's file name without {@code .log}: the recorder's copies and its stream are named after it. */
+	String logName() {
 		return log.file().getFileName().toString().replaceFirst("[.]log$", "");
 	}
 
