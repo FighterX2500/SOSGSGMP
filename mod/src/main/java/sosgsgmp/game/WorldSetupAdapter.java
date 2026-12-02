@@ -398,9 +398,10 @@ public final class WorldSetupAdapter implements FactionWorld {
      * The engine session the setup's load runs in, before the load (as SOSDET's rig starts an own-city run): the host
      * runs the AI general, the others follow its log; this PC's number is its slot; only the world is lockstep. The
      * load draws from the simulation stream seeded with {@code seed}, so every PC loads the same world. The session
-     * holds at step 0 until the game starts.
+     * holds at step 0 until the game starts. In co-op (spec §5 Co-op) every PC runs the same city too: no own-city
+     * mode, and a battle runs on every PC.
      */
-    public void beginSession(boolean host, int pc, long startId, int seed) {
+    public void beginSession(boolean host, int pc, long startId, int seed, boolean coop) {
         if (Engine.active())
             throw new IllegalStateException("SOSGSGMP: an engine session is already running at the setup's load");
         Engine.begin();
@@ -409,8 +410,10 @@ public final class WorldSetupAdapter implements FactionWorld {
         else
             Engine.aiPeer(startId);
         Engine.localPc(pc);
-        Engine.ownCity();
-        Engine.localBattles(true); // a battle against NPCs runs on its player's PC, the world running on (spec §8)
+        if (!coop) {
+            Engine.ownCity();
+            Engine.localBattles(true); // a battle against NPCs runs on its player's PC, the world running on (spec §8)
+        }
         Engine.workFolder(DataFolders.layout().engine()); // the battle and view saves stay out of the player's saves (SOS-155)
         Engine.armLoadSeed(loadSeed(seed));
     }
@@ -454,10 +457,13 @@ public final class WorldSetupAdapter implements FactionWorld {
             Engine.end();
     }
 
-    /** After the load, at step 0: every PC's human (PC number = slot), the same on every PC, and the shared seed. */
-    public void humans(int[] slots, int seed) {
+    /**
+     * After the load, at step 0: every PC's human (PC number = slot), the same on every PC, and the shared seed. In
+     * co-op every PC's human is slot 0, the one city every player plays (spec §5 Co-op).
+     */
+    public void humans(int[] slots, int seed, boolean coop) {
         for (int slot : slots)
-            Engine.pcHuman(slot, slot);
+            Engine.pcHuman(slot, coop ? 0 : slot);
         Engine.seed(seed);
     }
 
@@ -514,6 +520,20 @@ public final class WorldSetupAdapter implements FactionWorld {
     /** This PC's landing party is placed: its city has people, as vanilla's landing view checks (SettViewStart). */
     public boolean landed() {
         return POP.tot() > 0;
+    }
+
+    /** This PC's city's people now, for the test autopilot's events. */
+    public int population() {
+        return POP.tot();
+    }
+
+    /**
+     * Vanilla's landing view is open. Once the party is placed it closes itself on its next update, after giving the
+     * player the faction's custom bonuses and starting the game ({@code SettViewStart}'s tool); every load of a landed
+     * city opens it again for that one update.
+     */
+    public boolean landingOpen() {
+        return VIEW.current() instanceof view.sett.SettViewStart;
     }
 
     /** The engine's world hash at step 0, compared on every PC (SOSDET Engine.worldHash). */

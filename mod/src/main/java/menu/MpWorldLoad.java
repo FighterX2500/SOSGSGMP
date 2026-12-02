@@ -62,7 +62,7 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 
 	@Override
 	public CORE_STATE getState() {
-		EnginePlay engine = new EnginePlay();
+		EnginePlay engine = new EnginePlay(setup.coop());
 		MpLog log = MpLog.open(setup, engine);
 		try {
 			return load(engine, log);
@@ -85,7 +85,7 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 		long startId = resumed == null ? WorldSetupAdapter.startId(save)
 				: resumed.campaign().id() ^ (restart != null ? restart.number() : resumed.number());
 		Path file = save != null ? game.saveFile(save) : game.savePath(resumed.file());
-		game.beginSession(setup.isHost(), f.slotOf(setup.localPlayerId()), startId, seed);
+		game.beginSession(setup.isHost(), f.slotOf(setup.localPlayerId()), startId, seed, setup.coop());
 		CORE_STATE view;
 		try {
 			view = new GameLoader(file).getState();
@@ -99,7 +99,7 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 			view = addNewcomer(restart, log);
 		if (rejoin && restart.rejoinSlot() == f.slotOf(setup.localPlayerId()))
 			view = addMissedJoins(restart, view, log);
-		game.humans(slots(), seed);
+		game.humans(slots(), seed, setup.coop());
 		if (resumed != null) // a restart's campaign is the host's now: a rejoining PC's own record is older
 			for (int slot : Campaign.missingSlots(restart != null ? restart.campaign() : resumed.campaign(), slotList())) {
 				// a player missing at a resume (spec §11 Resuming), frozen or removed as the host's Start said
@@ -111,14 +111,18 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 					log.line("the missing player in slot " + slot + " is removed at the start");
 				}
 			}
-		if (resumed == null && !setup.isHost() && f.living()) {
+		if (setup.coop()) {
+			// co-op (spec §5 Co-op): one city, the host's; only the host lands, and its game reaches every PC (MpCoopStart)
+			if (setup.isHost())
+				game.openLanding();
+		} else if (resumed == null && !setup.isHost() && f.living()) {
 			int[] capital = game.capitalOf(f.slotOf(setup.localPlayerId())); // a carve may have moved it from the spot (SOS-187)
 			game.ownCity(capital[0], capital[1]);
 		} else if (resumed == null && !setup.isHost()) {
 			FactionPick own = ownPick(f);
 			game.ownCity(own.x(), own.y());
 		}
-		if (resumed == null)
+		if (resumed == null && !setup.coop())
 			game.openLanding();
 		if (resumed == null && f.living())
 			for (int slot : slots()) { // a living world: where each human's city-state was carved (SOS-187)

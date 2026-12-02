@@ -25,9 +25,10 @@ public record CampaignRecord(Campaign campaign, int number, Kind kind, long time
      * player's {@code removed} (SOS-65); a format 1 record has no removed player. 3: each player's {@code eliminated}
      * (SOS-111); an older record has no eliminated player. 4: each player's {@code frozen} (SOS-194); an older record has
      * no frozen player. 5: {@code lastReports}; an older record's save holds no last reports. 6: the campaign's
-     * {@code titles} (spec §5 Titles); an older record's campaign has none.
+     * {@code titles} (spec §5 Titles); an older record's campaign has none. 7: the campaign's {@code coop} (spec §5
+     * Co-op); an older record's campaign isn't co-op.
      */
-    public static final int FORMAT = 6;
+    public static final int FORMAT = 7;
 
     /** Save: the host's button, kept until deleted. Auto: an autosave, rotated. */
     public enum Kind {
@@ -62,6 +63,7 @@ public record CampaignRecord(Campaign campaign, int number, Kind kind, long time
         line(b, "seed", campaign.seed());
         line(b, "difficulty", campaign.difficulty());
         line(b, "titles", campaign.titles().name());
+        line(b, "coop", campaign.coop());
         line(b, "players", campaign.players().size());
         for (int i = 0; i < campaign.players().size(); i++) {
             Campaign.Player p = campaign.players().get(i);
@@ -112,7 +114,8 @@ public record CampaignRecord(Campaign campaign, int number, Kind kind, long time
         TitlesMode titles = format >= 6 ? TitlesMode.byName(text(v, "titles")) : TitlesMode.NONE;
         if (titles == null)
             throw new IllegalArgumentException("SOSGSGMP: campaign record of titles '" + v.get("titles") + "'");
-        Campaign c = new Campaign(hex(v, "campaign"), text(v, "name"), integer(v, "seed"), text(v, "difficulty"), players, titles);
+        Campaign c = new Campaign(hex(v, "campaign"), text(v, "name"), integer(v, "seed"), text(v, "difficulty"), players, titles,
+                format >= 7 && bool(v, "coop"));
         Kind kind;
         try {
             kind = Kind.valueOf(text(v, "kind"));
