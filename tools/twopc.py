@@ -881,8 +881,11 @@ def campaign_files(spec):
         if slot == int(fields["slot"]):
             rec, saves = record, home / "saves"
         else:
-            folder = home / "reports" / ("0" + cid if len(cid) < 16 else cid) / ("%d-%s" % (slot, fields["player.%d.name" % i]))
-            rec, saves = folder / record.name, folder
+            sub = pathlib.Path("0" + cid if len(cid) < 16 else cid) / ("%d-%s" % (slot, fields["player.%d.name" % i]))
+            saves = home / "reports" / sub
+            rec = saves / record.name
+            if not rec.is_file():  # data folders layout 2 (SOS-155): the records with the logs, the saves in reports
+                rec = home / "logs" / sub / record.name
         if not rec.is_file():
             fail("--campaign: player %s has no record %s" % (fields["player.%d.name" % i], rec))
         save = saves / dict(l.split("=", 1) for l in rec.read_text(encoding="utf-8").splitlines() if "=" in l)["file"]
