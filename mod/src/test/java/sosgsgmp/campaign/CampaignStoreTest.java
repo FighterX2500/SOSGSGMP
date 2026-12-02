@@ -55,9 +55,9 @@ public class CampaignStoreTest {
     @Test
     void aFormat5RecordSaysItsSaveCanFreezeAndAFormat4OneSaysNot() {
         CampaignRecord r = new CampaignRecord(CAMPAIGN_FOR_TESTS, 3, CampaignRecord.Kind.SAVE, 5, 1, "a.save", 77, true);
-        assertTrue(r.toText().startsWith("format=6\n"));
+        assertTrue(r.toText().startsWith("format=7\n"));
         assertEquals(r, CampaignRecord.fromText(r.toText()));
-        String v4 = r.toText().replace("format=6", "format=4").replace("lastReports=true\n", "").replace("titles=NONE\n", "");
+        String v4 = r.toText().replace("format=7", "format=4").replace("coop=false\n", "").replace("lastReports=true\n", "").replace("titles=NONE\n", "");
         CampaignRecord old = CampaignRecord.fromText(v4);
         assertFalse(old.lastReports(), "a format 4 record's save holds no last reports");
         assertEquals(new CampaignRecord(CAMPAIGN_FOR_TESTS, 3, CampaignRecord.Kind.SAVE, 5, 1, "a.save", 77, false), old);
@@ -66,7 +66,7 @@ public class CampaignStoreTest {
     @Test
     void aFormat1RecordLoadsWithNobodyRemoved() {
         CampaignRecord r = record(2, CampaignRecord.Kind.SAVE, 5);
-        String v1 = r.toText().replace("format=6", "format=1").replace("titles=NONE\n", "").replaceAll("player\\.\\d+\\.(removed|eliminated|frozen)=false\n", "")
+        String v1 = r.toText().replace("format=7", "format=1").replace("coop=false\n", "").replace("titles=NONE\n", "").replaceAll("player\\.\\d+\\.(removed|eliminated|frozen)=false\n", "")
                 .replace("lastReports=false\n", "");
         assertEquals(r, CampaignRecord.fromText(v1));
     }
@@ -80,9 +80,23 @@ public class CampaignStoreTest {
         assertTrue(r.toText().contains("titles=UNIQUE\n"));
         assertEquals(r, CampaignRecord.fromText(r.toText()));
         assertEquals(sosgsgmp.setup.TitlesMode.UNIQUE, c.adding(9, "Cid", 5).titles(), "a hot-join keeps the setting");
-        CampaignRecord v5 = CampaignRecord.fromText(r.toText().replace("format=6", "format=5").replace("titles=UNIQUE\n", ""));
+        CampaignRecord v5 = CampaignRecord.fromText(r.toText().replace("format=7", "format=5").replace("coop=false\n", "").replace("titles=UNIQUE\n", ""));
         assertEquals(sosgsgmp.setup.TitlesMode.NONE, v5.campaign().titles());
         assertThrows(IllegalArgumentException.class, () -> CampaignRecord.fromText(r.toText().replace("titles=UNIQUE", "titles=ALL")));
+    }
+
+    /** Spec §5 Co-op: a record keeps that its campaign is co-op, and so do its frozen and eliminated copies; a format 6 one isn't. */
+    @Test
+    void theCoopFlagIsKeptAndAnOlderRecordIsNotCoop() {
+        Campaign c = new Campaign(CAMPAIGN_FOR_TESTS.id(), CAMPAIGN_FOR_TESTS.name(), 777, "normal", CAMPAIGN_FOR_TESTS.players(),
+                sosgsgmp.setup.TitlesMode.NONE, true);
+        CampaignRecord r = new CampaignRecord(c, 3, CampaignRecord.Kind.SAVE, 5, 1, "a.save", 77, true);
+        assertTrue(r.toText().contains("coop=true\n"));
+        assertEquals(r, CampaignRecord.fromText(r.toText()));
+        assertTrue(c.freezing(java.util.Set.of(1)).coop());
+        assertTrue(c.eliminating(1).coop());
+        CampaignRecord v6 = CampaignRecord.fromText(r.toText().replace("format=7", "format=6").replace("coop=true\n", ""));
+        assertFalse(v6.campaign().coop());
     }
 
     /** SOS-194: a frozen player stays listed, no resume waits for them, and the record keeps them; format 3 has none. */
@@ -100,7 +114,7 @@ public class CampaignStoreTest {
         assertTrue(removed.inSlot(1).removed(), "the host can remove a frozen player for good");
         assertFalse(removed.inSlot(1).frozen());
         CampaignRecord old = record(2, CampaignRecord.Kind.SAVE, 5);
-        String v3 = old.toText().replace("format=6", "format=3").replace("titles=NONE\n", "").replaceAll("player\\.\\d+\\.frozen=false\n", "")
+        String v3 = old.toText().replace("format=7", "format=3").replace("coop=false\n", "").replace("titles=NONE\n", "").replaceAll("player\\.\\d+\\.frozen=false\n", "")
                 .replace("lastReports=false\n", "");
         assertEquals(old, CampaignRecord.fromText(v3), "a format 3 record has nobody frozen");
         assertThrows(IllegalArgumentException.class, () -> new Campaign.Player(1, "Ann", 0, true, false, true),
@@ -152,7 +166,7 @@ public class CampaignStoreTest {
     @Test
     void anUnknownFormatOrABrokenRecordIsRefused() {
         String text = record(1, CampaignRecord.Kind.SAVE, 1).toText();
-        assertThrows(IllegalArgumentException.class, () -> CampaignRecord.fromText(text.replace("format=6", "format=7")));
+        assertThrows(IllegalArgumentException.class, () -> CampaignRecord.fromText(text.replace("format=7", "format=8")));
         assertThrows(IllegalArgumentException.class, () -> CampaignRecord.fromText(text.replace("player.0.removed=false",
                 "player.0.removed=yes")));
         assertThrows(IllegalArgumentException.class, () -> CampaignRecord.fromText(text.replace("\nslot=1\n", "\n")));

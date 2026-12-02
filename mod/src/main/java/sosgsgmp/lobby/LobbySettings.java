@@ -13,8 +13,11 @@ import sosgsgmp.setup.TitlesMode;
  *        into it on the real political map (spec §5 World, SOS-187); off, the classic setup. A resume plays its saved
  *        world, so it is off there
  * @param titles which titles the factions hold (spec §5 Titles); a resume's are its campaign's
+ * @param coop co-op (spec §5 Co-op): every player plays the one city the host founds, in lockstep; only the host picks
+ *        a faction and places the landing party. Off for a living world and a resume (a co-op campaign can't resume yet)
  */
-public record LobbySettings(String difficulty, int maxPlayers, Resume resume, boolean livingWorld, TitlesMode titles) {
+public record LobbySettings(String difficulty, int maxPlayers, Resume resume, boolean livingWorld, TitlesMode titles,
+        boolean coop) {
 
     /** A campaign save to resume: only its players can join, and every PC loads its own save of that number. */
     public record Resume(Campaign campaign, int number) {
@@ -44,6 +47,15 @@ public record LobbySettings(String difficulty, int maxPlayers, Resume resume, bo
             throw new IllegalArgumentException("SOSGSGMP: a resume builds no world, living or classic");
         if (titles == null)
             throw new IllegalArgumentException("SOSGSGMP: lobby without a titles setting");
+        if (coop && livingWorld)
+            throw new IllegalArgumentException("SOSGSGMP: a co-op lobby founds one city; it builds no living world");
+        if (coop && resume != null)
+            throw new IllegalArgumentException("SOSGSGMP: a co-op campaign can't be resumed yet");
+    }
+
+    /** Settings with these titles, not co-op. */
+    public LobbySettings(String difficulty, int maxPlayers, Resume resume, boolean livingWorld, TitlesMode titles) {
+        this(difficulty, maxPlayers, resume, livingWorld, titles, false);
     }
 
     /** Settings with no titles. */
@@ -64,11 +76,16 @@ public record LobbySettings(String difficulty, int maxPlayers, Resume resume, bo
 
     /** These settings with the living world on or off (SOS-187). */
     public LobbySettings withLivingWorld(boolean on) {
-        return new LobbySettings(difficulty, maxPlayers, resume, on, titles);
+        return new LobbySettings(difficulty, maxPlayers, resume, on, titles, coop);
     }
 
     /** These settings with {@code mode}'s titles (spec §5 Titles). */
     public LobbySettings withTitles(TitlesMode mode) {
-        return new LobbySettings(difficulty, maxPlayers, resume, livingWorld, mode);
+        return new LobbySettings(difficulty, maxPlayers, resume, livingWorld, mode, coop);
+    }
+
+    /** These settings with co-op on or off (spec §5 Co-op). */
+    public LobbySettings withCoop(boolean on) {
+        return new LobbySettings(difficulty, maxPlayers, resume, livingWorld, titles, on);
     }
 }
