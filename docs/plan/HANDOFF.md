@@ -1,6 +1,6 @@
 # Handoff: where things stand
 
-Updated 2026-12-02: main at SOSGSGMP #150 and SOSDET #130 (both merged 2026-12-02). This file covers both repositories and is the one place for the project's status: what works, what's next, known issues, how to test, and the milestones (section 8, which was spec §17). SOSDET's own `docs/plan/HANDOFF.md` keeps the engine's open items. The rules are in `docs/spec.md`, the design in `docs/architecture.md` and the ADRs. Finished plans, spikes and batch notes are in `docs/archive/`: history, not kept up to date.
+Updated 2026-12-04: main at SOSGSGMP #152 and SOSDET #132 (both merged 2026-12-02). This file covers both repositories and is the one place for the project's status: what works, what's next, known issues, how to test, and the milestones (section 8, which was spec §17). SOSDET's own `docs/plan/HANDOFF.md` keeps the engine's open items. The rules are in `docs/spec.md`, the design in `docs/architecture.md` and the ADRs. Finished plans, spikes and batch notes are in `docs/archive/`: history, not kept up to date.
 
 ## 1. Read first
 
@@ -29,21 +29,23 @@ Updated 2026-12-02: main at SOSGSGMP #150 and SOSDET #130 (both merged 2026-12-0
 - **Data folders** ([plan](../archive/data-folders-logs.md), owner 2026-11-29): the host's `reports` keep the joining PCs' saves only; every log goes to `logs\<campaign id>\` (a joining PC's in a folder per player); the game's crash files of the last week are copied to `logs\crashes\`; the recorder is copied at each session's end and beside each of the newest 20 saves of a campaign (layout version 2, which moves an older folder once).
 
 - **The engine's speed work** (SyxSpeed plan, SOSDET #129 and #130, merged 2026-12-02): the city step about 17% faster (3.63 to 3.02 ms a step against main before it, measured in one session), the same on every PC whatever its core count; a save 1.6 s to 1.0 s and never left half-written; no step after a load over 250 ms. A path's first leg is found at the step's end, so a citizen starts walking one update later, and the entity loop's collisions and presence lookups run on worker threads (SOSDET ADR 0005; SOSDET's HANDOFF and its `docs/archive/syxspeed-report.md`).
+- **Stationed soldiers' training and equipment** (SOSDET #132, SOSGSGMP #152, merged 2026-12-02): a stationed army's divisions in the host's city show the army's training and equipment, not the host's empty targets ([ADR 0011](../decisions/0011-allied-army-stationed-at-a-capital.md); test `battles3.py run K1`).
 
-**Open PRs (2026-12-02):** none from this work: SOSDET #129, #130 and this repository's #150 are merged.
+**Open PRs (2026-12-04):** none of ours. An outside contributor's PRs are under the owner's review: SOSDET #108 to #128 and this repository's #133 to #149 (#134 is closed). They stop UI panels writing saved state, make the import and export settings lockstep commands, name what differs in a desync, keep a dead session's logs, and add a co-op mode (one shared city that every player plays together, ADRs 0013 to 0015 in those PRs). Whether co-op is in v1 is the owner's decision.
 
-**Installed for play:** the newest playtest pack is `SOSGSGMP-playtest-2026-12-02.zip` in the modpack folder (merged main with the engine's speed work: SOSDET #129, #130; SOSGSGMP #150), with CHANGELOG.txt and `send-logs.cmd`; its Workshop entry is on top of `WORKSHOP-CHANGELOG.txt` there. The owner's save 94 session on it (three games on one PC, 2026-12-02): all green.
+**Installed for play:** the newest playtest pack is `SOSGSGMP-playtest-2026-12-02b.zip` in the modpack folder: the 2026-12-02 pack (the engine's speed work) plus the stationed soldiers' fix, with CHANGELOG.txt and `send-logs.cmd`. It was built from SOSDET #132 and SOSGSGMP #152 before they merged; merged main has the same code. Its Workshop entry is on top of `WORKSHOP-CHANGELOG.txt` there. The owner's save 94 session on the 2026-12-02 pack (three games on one PC, 2026-12-02): all green.
 
 ## 3. Next
 
-1. **For the owner:** debug mode isn't off in multiplayer (spec §4); the engine's speed floor is 0.25× (`Pacer.MIN_SPEED`) against spec §4's 0.5×.
-2. **Release:** publishing on the Steam Workshop (SOS-18; the hooks' route is [ADR 0010](../decisions/0010-mod-hooks-ship-in-script-jar.md)) and the test plan (SOS-19).
+1. **For the owner:** debug mode isn't off in multiplayer (spec §4; the outside contributor's #133 turns it off); the engine's speed floor is 0.25× (`Pacer.MIN_SPEED`) against spec §4's 0.5×.
+2. **Release:** the test plan (planning task 6 in `CLAUDE.md`). The mods are published on the Steam Workshop (owner, 2026-12-04; the hooks ship in the mod's script jar, [ADR 0010](../decisions/0010-mod-hooks-ship-in-script-jar.md)), and each pack's Workshop entry is in the modpack folder's `WORKSHOP-CHANGELOG.txt`.
 3. **SOS-221:** a frozen player comes back from the save the host resumed, not their newest; the owner wants a solution of its own.
 4. **Battles:** spec §16's open question (a commander who drops out, a slow ally); each attacker's own bonuses in an assault, which no card covers yet; the owner's open decisions from batch 10's battle tests: A5 (vanilla V71 auto-resolves a town's storm) and B8 (an eliminated player's UI shows the host's realm).
 5. **Long tests:** the 2-hour world check, the 30-minute battle with 2,000 units per side, the 10,000-person city at 1×, and a playtest at a real 300 ms ping (emulated conditions passed: spec §16).
 6. **Steam tests:** a full session between a Mac and another PC over Valve's relays; SOS-191's battles3 scenarios for carved city-states and hot-join, with their report.
 7. **Follow-up cards:** SOS-244 (the host's log repeats the last session's chat notices after a hot-join restart; log only), SOS-245 (an invite accepted while the game isn't running doesn't join: `+connect_lobby`); also an invite accepted during a game.
-8. **Older open cards:** SOS-85 (a viewer's PC stopped at a view's load), SOS-95 (a desync report 180 steps after a view ends), SOS-132 (every game freezes during an NPC invasion of a player's capital, and a save hangs), SOS-107 and SOS-108 (engine: the suite's recordings, citizens on worker threads), SOS-156 (telemetry, parked).
+8. **Older open issues:** a viewer's PC stopped at a view's load after a screenshot; a report desync 180 steps after a view ends; every game freezes during an NPC invasion of a player's capital, and a save then hangs; the engine's scenario suite, to record again in today's formats; telemetry (parked). The engine's own (a full resync splits the city report, the battle AI general's CPU use with no battle) are in SOSDET's HANDOFF.
+9. **The outside contributor's PRs** (section 2, Open PRs): the owner decides on co-op; the fixes that don't need it come first.
 
 ## 4. Known issues
 
@@ -177,7 +179,7 @@ What was built and when, from the merged pull requests of both repositories, and
 | Joining, freezing and the living world (sections 5, 11) | Built | Done: the living world and its settling (SOS-187, SOS-212 to SOS-214); a gone player's city-state un-carved (SOS-188); joining a running campaign (SOS-189, SOS-190, SOS-198); freezing a player and coming back (SOS-192 to SOS-196, SOS-204). Done: a join over Steam (2026-11-22, one PC under App ID 480). Left: SOS-191's battles3 scenarios for carved city-states and hot-join, with their report |
 | City viewing (section 10) | Built | Done: the live view on request, catching up, the frozen own city, the other PCs' world reload (SOS-82); several viewers of one city or battle (SOS-151). Left: a viewer's PC that stopped at a view's load (SOS-85), the catch-up numbers confirmed in playtests (section 16) |
 | Chat, notifications, pause, spectators (sections 4, 11, 12) | Built, apart from debug mode | Done: cursors on the world map and in cities (SOS-58); chat, notifications, who paused, any player unpausing (SOS-110); elimination and spectating (SOS-92, SOS-111). Left: debug mode isn't off in multiplayer (section 4) |
-| Release: performance and distribution (sections 13, 14) | Not done | Done: the README, the license and the Steam Workshop texts. Left: the 10,000-person city at 1×, the 30-minute battle with 2,000 units per side, publishing on the Steam Workshop (SOS-18), the test plan (SOS-19) |
+| Release: performance and distribution (sections 13, 14) | Published | Done: the README, the license, the Steam Workshop texts and the release on the Steam Workshop (owner, 2026-12-04). Left: the 10,000-person city at 1×, the 30-minute battle with 2,000 units per side, the test plan |
 
 Every feature in section 2 is built as of 2026-11-01, and joining, freezing and the living world as of 2026-11-12. The table above lists what's left.
 

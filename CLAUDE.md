@@ -19,7 +19,7 @@ AGENTS.md holds the coding rules: Java, the game, hooks, threads, saves, network
 ## Current phase
 
 - **Engine (SOSDET): release** (owner, 2026-11-01). The work happens in the SOSDET repository and follows its CLAUDE.md.
-- **Mod (this repository): release** (owner, 2026-11-01). Every v1 feature is merged; playtest batches and the Steam Workshop release are what's going on.
+- **Mod (this repository): release** (owner, 2026-11-01). Every v1 feature is merged and the mods are on the Steam Workshop (owner, 2026-12-04); playtest batches are what's going on.
 
 Where things stand, what's next and what was built when: [docs/plan/HANDOFF.md](docs/plan/HANDOFF.md). The rest of this section applies to the mod.
 
@@ -39,7 +39,7 @@ Planning tasks from Sprint 0, in rough order (7 is now the walking-skeleton plan
     - ~~Late-game save size and save time~~: checked in playtests instead (owner, 2026-10-24).
     - ~~Two game processes on one PC~~: not needed, viewing is lockstep (ADR 0006).
     - ~~Networking from inside the game process~~: built, direct IP (SOS-49) and Steam P2P under Songs of Syx's App ID 1162750 (SOS-60).
-5. **Distribution:** how players get the changed game code (the engine's patches and the mod's) and the mod, without committing game files. Settled for the engine (SOSDET ADR 0001, from SOS-25) and the mod's hooks ([ADR 0010](docs/decisions/0010-mod-hooks-ship-in-script-jar.md)); publishing on the Steam Workshop is what's left.
+5. ~~**Distribution:** how players get the changed game code (the engine's patches and the mod's) and the mod, without committing game files.~~ Done: the engine (SOSDET ADR 0001) and the mod's hooks ([ADR 0010](docs/decisions/0010-mod-hooks-ship-in-script-jar.md)) ship in the mods, published on the Steam Workshop (owner, 2026-12-04).
 6. **Test plan:** what runs before every pull request, before a release and in play sessions, and how each [AT] criterion in spec section 15 becomes an automated test.
 7. ~~**Walking skeleton plan:** two players connect over Steam P2P and see the same world map, with one army's movement synced.~~ Done: steps 1 to 5 are merged ([walking-skeleton.md](docs/archive/walking-skeleton.md)).
 8. **Work list:** propose the work (spikes, decisions, stories) with acceptance criteria. Don't start it until I approve the list.
