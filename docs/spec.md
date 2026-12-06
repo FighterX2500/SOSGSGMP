@@ -1,6 +1,6 @@
 # SoS GSG MP Specification
 
-Version 0.77 · 2026-11-29 (section 11: where the reports, logs, crash files and recorder copies are kept)
+Version 0.78 · 2026-12-07 (sections 4 and 15: the debug panels in test sessions)
 
 This file is the source of truth for **what** the mod does. It does not say how to build it; that belongs in `docs/plan/` and `docs/decisions/`. When a rule here changes, update this file in the same PR.
 
@@ -61,7 +61,7 @@ All players are online at the same time. A campaign is saved and resumed later, 
 - **Speeds.** The host can choose 1×, 5×, 25× or 250×. Vanilla's 0.25× isn't offered in multiplayer, in battles either.
 - **Lowest speed.** A slow PC can lower the speed to 0.5× and no further. If a PC can't hold even 0.5×, the game stops for everyone until it catches up, then resumes.
 - **Menus, notifications and prompts don't pause.** Opening a menu or window, getting a notification popup, or a prompt that needs an answer (such as a world battle or a declaration of war) never pauses, holds or slows the game in multiplayer, unlike vanilla. The player's city and the world keep running; while a world-battle prompt is open, only the armies in that battle wait (section 8). Only the pauses in this section stop time. Single-player keeps vanilla's behaviour.
-- **No debug mode or cheats** in multiplayer: the game's debug mode and cheat tools are turned off.
+- **No debug mode or cheats** in multiplayer: the game's debug mode and cheat tools are turned off. The one exception is a test session, started with the test switch (`SOSGSGMP_DEVTOOLS=1` on the host), which is never offered to players: there every player can open the game's three developer debug panels, each click applies on every PC as the player who clicked, and the city panel works on the player's own city only. A few entries stay off even then (crash, asset reload, settlement regeneration, thread pauses, the video maker, Steam achievements, the world battle tests, battle division placers) (owner, 2026-12-07).
 - **Battles between players pause the world.** While a real-time battle between players' armies or a siege assault on a player's capital runs, the world map and every city are paused, and every player watches it. Otherwise a single battle could let years pass outside, because real-time battles are slow compared to city time.
 - **Battles against NPC armies slow the world.** While any player fights a real-time battle against an NPC army, the world runs on at 1× for everyone (slowed, not paused), and the host can't raise the speed until the last such battle ends. The fighting player's city is frozen meanwhile, as a viewer's is (section 10). The other players keep playing their cities. Watching that battle is optional (section 8) (owner, 2026-10-30; SOS-93).
 - An NPC army's invasion of a player's city is city time, not a manual battle: it doesn't pause or slow the world (section 9).
@@ -424,7 +424,7 @@ A v1 feature is accepted when every criterion below passes. **[AT]** marks an au
 - Any player can pause and unpause a normal pause, and every player sees who paused. [PT]
 - Only the host can unpause a priority pause. [AT]
 - The host can choose only 1×, 5×, 25× or 250×; 0.25× is never offered. [AT]
-- Debug mode and cheat tools can't be opened in multiplayer. [AT]
+- Debug mode and cheat tools can't be opened in multiplayer, except the debug panels in a test session started with the test switch, where every entry in use leaves every PC in the same state. [AT]
 - When one PC falls behind, game speed drops for everyone, and no city ever runs ahead of world time. [AT]
 - While a player has a menu, window, notification popup or prompt open, their city and the world keep running and the game speed doesn't drop. [PT]
 - A slow PC never takes the speed below 0.5×; a PC that can't hold 0.5× stops the game for everyone until it catches up. [AT]
