@@ -254,9 +254,13 @@
 +        int h = Humans.index();
 +        return (int) newDeficits[h][resource.index()] + deficits[h][resource.index()] + oldDeficits[h][resource.index()];
      }
-@@ -221,3 +276,17 @@
+@@ -221,7 +276,17 @@
      public int getSupplies(RESOURCE resource) {
 -        return supplies[resource.index()];
+-    }
+-
+-    public void addSupplies(RESOURCE resource, int amount) {
+-        supplies[resource.index()] += amount;
 +        return supplies[Humans.index()][resource.index()];
 +    }
 +
@@ -273,19 +277,14 @@
 +        supplies[h][resourceIndex] += (int) amount;
 +        received[h][resourceIndex] += amount;
      }
-@@ -225,3 +294,3 @@
-     public void addSupplies(RESOURCE resource, int amount) {
--        supplies[resource.index()] += amount;
-+        receiveSupplies(Humans.index(), resource.index(), amount);
-     }
-@@ -229,4 +298,5 @@
+@@ -229,4 +294,5 @@
      public boolean anyDeficits() {
 +        int h = Humans.index();
          for (int i = 0; i < RESOURCES.ALL().size(); i++) {
 -            if (oldDeficits[i] < -100) {
 +            if (oldDeficits[h][i] < -100) {
                  return true;
-@@ -237,2 +307,13 @@
+@@ -237,2 +303,13 @@
      }
 +
 +    /** SOSGSGMP-RR: every human's deficits into the world hash, in slice order. No allocation. */

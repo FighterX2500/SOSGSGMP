@@ -20,5 +20,6 @@ public final class RrMod {
 	public static void register() {
 		RrCommands.register();
 		SupplyCommands.register();
+		RrSupply.register();
 	}
 }
