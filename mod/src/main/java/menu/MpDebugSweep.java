@@ -17,8 +17,8 @@ import world.map.regions.Region;
  * {@link Engine#devPress}, the path a click on the entry's button takes, in {@link DebugSweep}'s order, a few each frame
  * and outside the step. Each press is a {@code debugpress} event; the last one a {@code debugsweep} event with the tally.
  *
- * <p>Placers wait for the engine's placement call (stage 5): until then each is counted {@code pending}, with the area
- * it is meant for, a small fixed one near this player's capital on the world map or near its throne in its city.
+ * <p>A placer places through {@link Engine#devPlace}, the path a drag with its tool takes, on a small fixed area: near
+ * this player's capital on the world map, near its throne in its city.
  */
 final class MpDebugSweep {
 
@@ -87,7 +87,7 @@ final class MpDebugSweep {
 		if (p.kind() == DebugSweep.Kind.PLACE) {
 			int[] a = area(e.panel());
 			area = ",\"area\":\"" + a[0] + "," + a[1] + "," + a[2] + "," + a[3] + "\"";
-			result = place(e, a);
+			result = Engine.devPlace(e.panel(), e.key(), a[0], a[1], a[2], a[3]);
 		} else {
 			result = Engine.devPress(e.panel(), e.key());
 		}
@@ -97,16 +97,7 @@ final class MpDebugSweep {
 				+ "\",\"cls\":" + e.cls() + ",\"result\":\"" + DebugSweep.resultName(result) + "\"" + area);
 	}
 
-	/**
-	 * The seam for the engine's placement call (plan stage 5): places the placer {@code e} on {@code area} (x, y, width,
-	 * height in tiles, the world map's or the city's) as a drag over it would, and returns its result. Until the engine
-	 * has that call, every placer is {@link DebugSweep#PENDING}.
-	 */
-	private static int place(DevEntry e, int[] area) {
-		return DebugSweep.PENDING;
-	}
-
-	/** A placer's area: near this player's capital on the world map, near its throne in its city. */
+	/** A placer's area (x, y, width, height in tiles): near this player's capital on the world map, near its throne in its city. */
 	private static int[] area(int panel) {
 		if (panel == DevEntry.WORLD_PANEL) {
 			Region capital = FACTIONS.player().capitolRegion();

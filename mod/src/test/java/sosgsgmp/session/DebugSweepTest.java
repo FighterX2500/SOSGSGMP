@@ -81,13 +81,13 @@ class DebugSweepTest {
         tally.count(p.get(1), DevEntry.RAN);
         tally.count(p.get(2), DevEntry.REFUSED);
         tally.count(p.get(4), DevEntry.UNKNOWN);
-        tally.count(p.get(6), DebugSweep.PENDING);
-        assertEquals(1, tally.count(DevEntry.SENT));
-        assertEquals(1, tally.count(DebugSweep.PENDING));
+        tally.count(p.get(6), DevEntry.SENT);
+        assertEquals(2, tally.count(DevEntry.SENT));
+        assertEquals(1, tally.count(DevEntry.RAN));
         assertEquals(List.of("refused general/total war", "unknown city/invade small"), tally.problems());
-        assertEquals("\"sent\":1,\"ran\":1,\"refused\":1,\"unknown\":1,\"pending\":1,\"off\":2,\"notOwnCity\":0,"
+        assertEquals("\"sent\":2,\"ran\":1,\"refused\":1,\"unknown\":1,\"off\":2,\"notOwnCity\":0,"
                 + "\"problems\":\"refused general/total war; unknown city/invade small\"", tally.fields(plan));
-        assertThrows(IllegalArgumentException.class, () -> tally.count(p.get(0), 7));
+        assertThrows(IllegalArgumentException.class, () -> tally.count(p.get(0), 4));
     }
 
     @Test

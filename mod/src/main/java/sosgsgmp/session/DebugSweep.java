@@ -23,12 +23,11 @@ public final class DebugSweep {
     public static final String COMP_DEBUG = "comp debug";
     /** The steps {@value #COMP_DEBUG} stays on before its second press. */
     public static final int COMP_DEBUG_STEPS = 60;
-    /** A press's result beside {@link DevEntry}'s four: a placer waits for the engine's placement call. */
-    public static final int PENDING = 4;
-    private static final String[] RESULTS = {"sent", "ran", "refused", "unknown", "pending"};
+    /** {@link DevEntry}'s press results by number. */
+    private static final String[] RESULTS = {"sent", "ran", "refused", "unknown"};
     private static final String[] PANELS = {"general", "world", "city"};
 
-    /** What a press is: an entry's first press, a placer's placement, or a second press. */
+    /** What a press is: an entry's first press, a placer's placement ({@code Engine.devPlace}), or a second press. */
     public enum Kind {
         PRESS, PLACE, AGAIN
     }
@@ -99,7 +98,7 @@ public final class DebugSweep {
         return new Plan(presses, off, notOwnCity);
     }
 
-    /** Counts a press's result: one of {@link DevEntry#SENT}, {@code RAN}, {@code REFUSED}, {@code UNKNOWN}, or {@link #PENDING}. */
+    /** Counts a press's result: {@link DevEntry#SENT}, {@code RAN}, {@code REFUSED} or {@code UNKNOWN}. */
     public void count(Press p, int result) {
         if (result < 0 || result >= RESULTS.length)
             throw new IllegalArgumentException("SOSGSGMP: a debug press's result " + result);

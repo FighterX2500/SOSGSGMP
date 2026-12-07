@@ -720,8 +720,8 @@ def sweep_verdict(who, sent, evs):
     for e in answers:
         log("%s: debugsweep at step %d: %s" % (who, e["step"], e["result"]))
     for e in ends:
-        log("%s: debugsweep ended at step %d: sent %d, ran %d, refused %d, unknown %d, placers pending %d, off %d,"
-            " not own city %d%s" % (who, e["step"], e["sent"], e["ran"], e["refused"], e["unknown"], e["pending"], e["off"],
+        log("%s: debugsweep ended at step %d: sent %d, ran %d, refused %d, unknown %d, off %d,"
+            " not own city %d%s" % (who, e["step"], e["sent"], e["ran"], e["refused"], e["unknown"], e["off"],
                                     e["notOwnCity"], "; " + e["problems"] if e["problems"] else ""))
     ok = len(ends) == sent and all(e["refused"] == 0 and e["unknown"] == 0 for e in ends)
     if not ok:
