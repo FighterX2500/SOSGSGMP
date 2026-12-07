@@ -181,8 +181,9 @@ def start_here(data, autopilot, netem=""):
     """A joiner's game on this PC, in its own data folder."""
     env = dict(os.environ, APPDATA=str(data.parent), SteamAppId=STEAM_APP_ID, SOSGSGMP_AUTOPILOT=autopilot,
                SOSGSGMP_STEAM_NET=STEAM_NET[0], SOSGSGMP_NETEM=netem)
+    # the game's console in the instance folder: a crash at start leaves no error file behind its error window
     subprocess.Popen([str(GAME / "jre" / "bin" / "java.exe"), "-cp", str(GAME / "SongsOfSyx.jar"), "init.Main"], cwd=str(GAME),
-                     env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     env=env, stdout=open(str(data.parent / "console.txt"), "wb"), stderr=subprocess.STDOUT)
 
 
 def remote_text(path):
@@ -347,6 +348,9 @@ def main():
                     help="with --hot-join: the late game picks this world tile when the carving rule takes it (SOS-216)")
     ap.add_argument("--join-answer", choices=("accept", "refuse"), default="accept",
                     help="with --hot-join: the host's answer to the late game")
+    ap.add_argument("--rr-test", action="store_true",
+                    help="SOSGSGMP_RR_TEST=1 for every game on this PC: the Region rework companion mod's test driver"
+                         " plays a fixed sequence of its actions and supply deliveries for each player (with --first-mod)")
     ap.add_argument("--devtools", action="store_true",
                     help="the host's SOSGSGMP_DEVTOOLS=1: the session has the developer debug panels on every PC"
                          " (a test session, plan debug-panel-sync.md); its lobby carries the switch to the joiners")
@@ -365,6 +369,8 @@ def main():
         fail("--joiner-mod, --extra-mod, --expect-refused and --same-files are for a new game with --here")
     if args.first_mod and (not args.here or args.resume):
         fail("--first-mod is for a new game or --campaign, with --here")
+    if args.rr_test:
+        os.environ["SOSGSGMP_RR_TEST"] = "1"  # every game started here inherits it
     width, _, height = args.window.partition("x")
     if args.window and not (width.isdigit() and height.isdigit()):
         fail("--window is WxH, such as 1280x720: '%s'" % args.window)
