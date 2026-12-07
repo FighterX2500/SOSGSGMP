@@ -51,9 +51,10 @@ final class MpDebugSweep {
 
 	/** A sweep of every panel as this PC's game last built it. Check {@link #refusal()} first. */
 	static MpDebugSweep start(BiConsumer<String, String> event) {
-		List<DevEntry> all = new ArrayList<>();
+		List<DebugSweep.Entry> all = new ArrayList<>();
 		for (int panel = DevEntry.GENERAL; panel <= DevEntry.CITY_PANEL; panel++)
-			all.addAll(Engine.devEntries(panel));
+			for (DevEntry e : Engine.devEntries(panel))
+				all.add(new DebugSweep.Entry(panel(e.panel()), e.key(), button(e.kind()), cls(e.cls())));
 		boolean ownCity = Engine.viewing() == null && !Engine.spectating();
 		return new MpDebugSweep(DebugSweep.plan(all, ownCity), event);
 	}
@@ -81,25 +82,75 @@ final class MpDebugSweep {
 	}
 
 	private void press(DebugSweep.Press p, long step) {
-		DevEntry e = p.entry();
+		DebugSweep.Entry e = p.entry();
+		int panel = devPanel(e.panel());
 		String area = "";
-		int result;
+		DebugSweep.Result result;
 		if (p.kind() == DebugSweep.Kind.PLACE) {
 			int[] a = area(e.panel());
 			area = ",\"area\":\"" + a[0] + "," + a[1] + "," + a[2] + "," + a[3] + "\"";
-			result = Engine.devPlace(e.panel(), e.key(), a[0], a[1], a[2], a[3]);
+			result = result(Engine.devPlace(panel, e.key(), a[0], a[1], a[2], a[3]));
 		} else {
-			result = Engine.devPress(e.panel(), e.key());
+			result = result(Engine.devPress(panel, e.key()));
 		}
 		tally.count(p, result);
-		event.accept("debugpress", "\"step\":" + step + ",\"panel\":\"" + DebugSweep.panelName(e.panel()) + "\",\"key\":\""
-				+ DebugSweep.json(e.key()) + "\",\"press\":\"" + p.kind().name().toLowerCase(java.util.Locale.ROOT)
-				+ "\",\"cls\":" + e.cls() + ",\"result\":\"" + DebugSweep.resultName(result) + "\"" + area);
+		event.accept("debugpress", "\"step\":" + step + ",\"panel\":\"" + DebugSweep.name(e.panel()) + "\",\"key\":\""
+				+ DebugSweep.json(e.key()) + "\",\"press\":\"" + DebugSweep.name(p.kind()) + "\",\"cls\":\""
+				+ DebugSweep.name(e.cls()) + "\",\"result\":\"" + DebugSweep.name(result) + "\"" + area);
+	}
+
+	// the engine's DevEntry numbers and the sweep's own types (ADR 0007: the plain sweep never imports the engine)
+
+	private static DebugSweep.Panel panel(int panel) {
+		return switch (panel) {
+			case DevEntry.GENERAL -> DebugSweep.Panel.GENERAL;
+			case DevEntry.WORLD_PANEL -> DebugSweep.Panel.WORLD;
+			case DevEntry.CITY_PANEL -> DebugSweep.Panel.CITY;
+			default -> throw new IllegalArgumentException("SOSGSGMP: the engine's debug panel " + panel);
+		};
+	}
+
+	private static int devPanel(DebugSweep.Panel panel) {
+		return switch (panel) {
+			case GENERAL -> DevEntry.GENERAL;
+			case WORLD -> DevEntry.WORLD_PANEL;
+			case CITY -> DevEntry.CITY_PANEL;
+		};
+	}
+
+	private static DebugSweep.Button button(int kind) {
+		return switch (kind) {
+			case DevEntry.ACTION -> DebugSweep.Button.ACTION;
+			case DevEntry.TOGGLE -> DebugSweep.Button.TOGGLE;
+			case DevEntry.PLACER -> DebugSweep.Button.PLACER;
+			default -> throw new IllegalArgumentException("SOSGSGMP: the engine's debug entry kind " + kind);
+		};
+	}
+
+	private static DebugSweep.Cls cls(int cls) {
+		return switch (cls) {
+			case DevEntry.OFF -> DebugSweep.Cls.OFF;
+			case DevEntry.LOCAL -> DebugSweep.Cls.LOCAL;
+			case DevEntry.WORLD -> DebugSweep.Cls.WORLD;
+			case DevEntry.CITY -> DebugSweep.Cls.CITY;
+			case DevEntry.ARMS_TOOL -> DebugSweep.Cls.ARMS_TOOL;
+			default -> throw new IllegalArgumentException("SOSGSGMP: the engine's debug entry class " + cls);
+		};
+	}
+
+	private static DebugSweep.Result result(int result) {
+		return switch (result) {
+			case DevEntry.SENT -> DebugSweep.Result.SENT;
+			case DevEntry.RAN -> DebugSweep.Result.RAN;
+			case DevEntry.REFUSED -> DebugSweep.Result.REFUSED;
+			case DevEntry.UNKNOWN -> DebugSweep.Result.UNKNOWN;
+			default -> throw new IllegalArgumentException("SOSGSGMP: the engine's debug press result " + result);
+		};
 	}
 
 	/** A placer's area (x, y, width, height in tiles): near this player's capital on the world map, near its throne in its city. */
-	private static int[] area(int panel) {
-		if (panel == DevEntry.WORLD_PANEL) {
+	private static int[] area(DebugSweep.Panel panel) {
+		if (panel == DebugSweep.Panel.WORLD) {
 			Region capital = FACTIONS.player().capitolRegion();
 			if (capital == null) // an eliminated player: the press is refused anyway
 				return new int[] {-1, -1, 0, 0};

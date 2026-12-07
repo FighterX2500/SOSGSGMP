@@ -1,39 +1,42 @@
 package sosgsgmp.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import sosdet.DevEntry;
+import sosgsgmp.session.DebugSweep.Button;
+import sosgsgmp.session.DebugSweep.Cls;
+import sosgsgmp.session.DebugSweep.Entry;
 import sosgsgmp.session.DebugSweep.Kind;
 import sosgsgmp.session.DebugSweep.Plan;
+import sosgsgmp.session.DebugSweep.Panel;
 import sosgsgmp.session.DebugSweep.Press;
+import sosgsgmp.session.DebugSweep.Result;
 
 /** The order of the autopilot's debug panel sweep and its tally (plan debug-panel-sync.md, stage 6). */
 class DebugSweepTest {
 
-    private static final DevEntry CRASH = entry(DevEntry.GENERAL, "crash", DevEntry.ACTION, DevEntry.OFF);
-    private static final DevEntry CREDITS = entry(DevEntry.GENERAL, "add credits", DevEntry.ACTION, DevEntry.CITY);
-    private static final DevEntry STATS = entry(DevEntry.GENERAL, "show stats", DevEntry.TOGGLE, DevEntry.LOCAL);
-    private static final DevEntry WAR = entry(DevEntry.GENERAL, "total war", DevEntry.ACTION, DevEntry.WORLD);
-    private static final DevEntry RAIDERS = entry(DevEntry.WORLD_PANEL, "raider spawn", DevEntry.ACTION, DevEntry.WORLD);
-    private static final DevEntry PAINT = entry(DevEntry.WORLD_PANEL, "paint: water", DevEntry.PLACER, DevEntry.ARMS_TOOL);
-    private static final DevEntry BATTLE = entry(DevEntry.WORLD_PANEL, "battle create", DevEntry.PLACER, DevEntry.OFF);
-    private static final DevEntry COMP = entry(DevEntry.CITY_PANEL, DebugSweep.COMP_DEBUG, DevEntry.ACTION, DevEntry.CITY);
-    private static final DevEntry INVADE = entry(DevEntry.CITY_PANEL, "invade small", DevEntry.ACTION, DevEntry.CITY);
-    private static final DevEntry ROOMJOBS = entry(DevEntry.CITY_PANEL, "show roomjobs", DevEntry.ACTION, DevEntry.LOCAL);
-    private static final DevEntry HUMANS = entry(DevEntry.CITY_PANEL, "humanoid: citizen", DevEntry.PLACER, DevEntry.ARMS_TOOL);
+    private static final Entry CRASH = entry(Panel.GENERAL, "crash", Button.ACTION, Cls.OFF);
+    private static final Entry CREDITS = entry(Panel.GENERAL, "add credits", Button.ACTION, Cls.CITY);
+    private static final Entry STATS = entry(Panel.GENERAL, "show stats", Button.TOGGLE, Cls.LOCAL);
+    private static final Entry WAR = entry(Panel.GENERAL, "total war", Button.ACTION, Cls.WORLD);
+    private static final Entry RAIDERS = entry(Panel.WORLD, "raider spawn", Button.ACTION, Cls.WORLD);
+    private static final Entry PAINT = entry(Panel.WORLD, "paint: water", Button.PLACER, Cls.ARMS_TOOL);
+    private static final Entry BATTLE = entry(Panel.WORLD, "battle create", Button.PLACER, Cls.OFF);
+    private static final Entry COMP = entry(Panel.CITY, DebugSweep.COMP_DEBUG, Button.ACTION, Cls.CITY);
+    private static final Entry INVADE = entry(Panel.CITY, "invade small", Button.ACTION, Cls.CITY);
+    private static final Entry ROOMJOBS = entry(Panel.CITY, "show roomjobs", Button.ACTION, Cls.LOCAL);
+    private static final Entry HUMANS = entry(Panel.CITY, "humanoid: citizen", Button.PLACER, Cls.ARMS_TOOL);
 
     /** Every panel's entries as the engine lists them: panel by panel would do, but any order of panels must. */
-    private static final List<DevEntry> ALL = List.of(COMP, INVADE, ROOMJOBS, HUMANS, RAIDERS, PAINT, BATTLE, CRASH,
+    private static final List<Entry> ALL = List.of(COMP, INVADE, ROOMJOBS, HUMANS, RAIDERS, PAINT, BATTLE, CRASH,
             CREDITS, STATS, WAR);
 
-    private static DevEntry entry(int panel, String key, int kind, int cls) {
-        return new DevEntry(panel, key, kind, cls);
+    private static Entry entry(Panel panel, String key, Button button, Cls cls) {
+        return new Entry(panel, key, button, cls);
     }
 
     private static List<String> order(Plan plan) {
@@ -52,7 +55,7 @@ class DebugSweepTest {
     void entriesOffInMultiplayerAreNeverPressed() {
         Plan plan = DebugSweep.plan(ALL, true);
         assertEquals(2, plan.off());
-        assertTrue(plan.presses().stream().noneMatch(p -> p.entry().cls() == DevEntry.OFF));
+        assertTrue(plan.presses().stream().noneMatch(p -> p.entry().cls() == Cls.OFF));
     }
 
     @Test
@@ -77,17 +80,16 @@ class DebugSweepTest {
         DebugSweep tally = new DebugSweep();
         Plan plan = DebugSweep.plan(ALL, true);
         List<Press> p = plan.presses();
-        tally.count(p.get(0), DevEntry.SENT);
-        tally.count(p.get(1), DevEntry.RAN);
-        tally.count(p.get(2), DevEntry.REFUSED);
-        tally.count(p.get(4), DevEntry.UNKNOWN);
-        tally.count(p.get(6), DevEntry.SENT);
-        assertEquals(2, tally.count(DevEntry.SENT));
-        assertEquals(1, tally.count(DevEntry.RAN));
+        tally.count(p.get(0), Result.SENT);
+        tally.count(p.get(1), Result.RAN);
+        tally.count(p.get(2), Result.REFUSED);
+        tally.count(p.get(4), Result.UNKNOWN);
+        tally.count(p.get(6), Result.SENT);
+        assertEquals(2, tally.count(Result.SENT));
+        assertEquals(1, tally.count(Result.RAN));
         assertEquals(List.of("refused general/total war", "unknown city/invade small"), tally.problems());
         assertEquals("\"sent\":2,\"ran\":1,\"refused\":1,\"unknown\":1,\"off\":2,\"notOwnCity\":0,"
                 + "\"problems\":\"refused general/total war; unknown city/invade small\"", tally.fields(plan));
-        assertThrows(IllegalArgumentException.class, () -> tally.count(p.get(0), 4));
     }
 
     @Test
