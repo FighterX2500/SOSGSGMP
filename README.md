@@ -22,6 +22,7 @@ The simulation runs in lockstep on every PC through the deterministic engine [SO
 - **Chat and spectators:** one chat for every player, with wars, sieges and battles announced in it. An eliminated player stays in the session and watches.
 - **Routes:** in a new world, players who start 6 to 15 tiles apart get a direct road or sea crossing.
 - **Global events:** eclipses, comets, storms and similar events reach every city at the same step, and world news applies once.
+- **Region rework:** PrPleGoo's [Region rework](https://github.com/PrPleGoo/PrPleGooQoL) plays in multiplayer through the companion mod SOS GSG MP: Region rework, which carries its own copy (0.71.44.18) and is listed first in the launcher. Each player's regions, recipes, upgrades, logistics, supply building and deficits are their own, on every PC alike. SyxSpeed, and Region rework without the companion, are refused at the Multiplayer screen with the reason.
 - **Session log:** every PC logs its session in `sosgsgmp/logs` in the game's data folder (see [Playing](#playing)), including every transfer of goods and money, for bug reports. Each joining PC also sends the host its logs, crash files and campaign saves; a player can turn that off.
 
 The rules are in [docs/spec.md](docs/spec.md).

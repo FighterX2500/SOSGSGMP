@@ -267,7 +267,39 @@ The owner delegated every other decision to the lead (2026-12-07); they are reco
 - **The build:** for each shared file, vanilla, ours (after SOSDET's or SOS GSG MP's patch) and Region rework's copy are merged three ways; the compat's own patches apply on top and resolve the two known conflicts; any conflict left fails the build.
 - **M0's single-player save test** (an old save loaded with the Workshop Region rework only) is replaced by M7's test with the compat mod: an old campaign save loads with every player's state empty. Region rework's own single-player behaviour on old saves is not ours to support.
 
-### Work in progress
+### What was built
 
-- M2 (SOSDET, branch `mod-api`) and M3 (here, `compat/region-rework/`) by agents; M1 and the spec by the lead.
+- **M0** ([spike report](spikes/region-rework.md)): Region rework next to our mods breaks in both load orders, before any play (after them: a crash at start; first: a crash as the world is made).
+- **M1** (this repository): the lobby refuses SyxSpeed, and Region rework without the companion mod, on the PC that has them, with the reason (spec 0.79, section 5 item 6). The companion counts as one of ours. twopc: `--first-mod`, `--rr-test`, and a refusal by the joiner's own lobby ends `--expect-refused`.
+- **M2** (SOSDET, branch `mod-api`, SOSDET ADR 0006, its `docs/modding.md` for outside modders): the engine's API for other mods, `sosdet.ext`: world and city commands by key, world save sections (every save, the world-only load, the hash), city-to-world crossings applied exactly once (cumulative totals in the city report, the world's applied totals saved and hashed), report values, and the humans calls. With no mod registered, saves, reports and hashes are as before. Registering a key again replaces the object, since the game constructs script objects at every scan.
+- **M3** (`compat/region-rework/`, ADR 0013): `tools/vendor.py` makes the pinned copy; the build merges the 28 game classes three ways (17 shared), applies the compat's patches (`compat-patches/`, game classes and Region rework's own code), fails on any conflict, checks that every member our other classes use of a replaced class is still there (`keptMembers`), compiles with ECJ at 16, and checks the jar. At start the companion checks the game build, both our mods, that every class came from its jar, and what it uses of them; otherwise it stops with the game's notice naming the order. Region rework's JSON save is gone: its data is written field by field with a format version.
+- **M4:** every "the player" state in world code per human (`RDDeficits` and the logistics register); the world update runs for each human that isn't dormant, with that human current; Region rework's `FACTIONS.player()` in world code made the region's human or any human (`compat/region-rework/REVIEW.md` has the table). `RDOptionalConsumption` was already per region (section 4.2 was wrong there).
+- **M5:** five world commands (`sosgsgmp-rr.recipe`, `.upgrade`, `.logistics`, `.optional`, `.slave`) and four city commands for the supply building (`.supplyFetch`, `.supplyPrio`, `.supplyAllow`, `.supplyAllowAll`). A choice is sent as the value it is set to; every applier checks the region is the issuer's. The new race edicts go through the engine's region edict command.
+- **M6:** the supply building's deliveries are a crossing, `sosgsgmp-rr.supplies`; the city subtracts what it sent that the world hasn't taken yet. No report values were needed: school science, estates and government points are boosts the engine's city report already carries per human. Prisoners by caravan go through vanilla's arrival, which the engine already turns into a transaction.
+- **M7:** one world section, `sosgsgmp-rr.world` (format version 2): each human's deficits and logistics register, then the per-region data; its hash covers it all; a save without it (any campaign before the companion) starts every human's state empty.
+- **Test driver** (test tooling, `SOSGSGMP_RR_TEST=1`, twopc `--rr-test`): each PC's player issues each action, a test deficit (`sosgsgmp-rr.testDeficit`) and three deliveries, through the same capture a click uses.
+
+### Bugs the game runs found, fixed
+
+- **A campaign save from before the companion didn't load:** a region building at level 2 where Region rework has one level. A loaded level past the top is now the top level (compat patch to `RDBuilding`).
+- **A view's or a resync's world load crashed after such a save** (SOSDET): a world-only load used the data layouts of the last whole save loaded, and a pre-companion save has another layout. The engine now gives each layout header the running game's own layout before a world-only load (`GameWorldLoad.layoutLoaders`); with the same layout it changes nothing.
+- **A viewer crashed on a tourist's review:** a citizen's profession is saved as the room's index, and Region rework made its supply building among the vanilla rooms, shifting every room after it. The companion makes it after every vanilla room (compat patch to `ROOMS`), so an old save's indices stay right.
+
+### Tests (2026-12-07)
+
+- Builds: SOSDET `gradlew.bat build` (535 tests, 0 failed); this repository `gradlew.bat build` against it (427 tests, 0 failed; `LoopbackSetupTest.aPlayerWhoLeavesFrozenLeavesAfterTheSaveWithoutAHold` timed out twice in full runs under load and passed alone and in quiet full runs, so it is timing-sensitive, not broken by this work); the companion `gradlew.bat -p compat/region-rework build` (51 tests, 0 failed, `checkJar` and `keptMembers` pass).
+- SOSDET rig `M2A` (the engine's fixture mod: one command, section, crossing and report value; two copies, a world resync at 3,000): `RESULT: all copies identical to step 7000; engine hashes agree`.
+- **No change without mods:** rig `NOMODMAIN` (main's engine) and `NOMODAPI` (this branch), Mogus-72, two copies, 3,000 steps: both `RESULT: all copies identical to step 3000`, and the hash at every one of the 3,001 steps is the same in both runs.
+- `M0A`, `M0B`: the failures above (main's builds with the Workshop Region rework).
+- `RRS1`: a new two-player world with the companion first, 6,000 steps, a save at 3,000: `RESULT: PASS: 10 common hash steps, 0 differ`, the campaign saved on both, no crash file.
+- `RRS2`: the companion after our mods: both games stop at the menu with the notice naming `game.raiding.RaidingMap$1` from `SOSDET.jar` and the order.
+- `RRT1d`: the owner's region rework save (campaign 6a3dfa272df0eaf1, record 110, three players on one PC, the companion first, `--rr-test`, the joiner viewing the host's city from step 4,000 to 6,090, a campaign save at 8,560, 10,000 steps): `RESULT: PASS`, 48 hash lines with no desync, no crash file. The host issued all five actions on its own regions; the joiners hold only their capitals, so theirs were the recipe only. Each player's three deliveries arrived once: supplies 0, 50, 100 against received 0, 50, 100.
+- `RRT2`: that campaign's save 111 resumed (the companion's section loaded), a desync forced at step 2,010, the world resync at 2,041 on all three PCs, 5,000 steps: `RESULT: PASS`.
+- Leak check: clean on both branches.
+
+### Not seen yet
+
+- A real two-PC session, Steam, the Steam Deck and a Mac; a player building the supply building and its haulers filling crates in a campaign (the driver delivers through the crate's own call, not a hauler); the joiners' upgrade, logistics, optional input and slave actions (record 110 gives them no region besides the capital); hot-join with the companion.
+- Region rework's AI for NPC empires and the 11 classes we don't share were read for the per-human review but not played at length.
+- Each world save walks Region rework's recipe table (every region by every blueprint pair); a save took no visible longer in these runs, not measured.
 
