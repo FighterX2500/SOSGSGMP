@@ -51,6 +51,8 @@ import sosgsgmp.game.PlayerDeals;
 import sosgsgmp.game.PlayerStations;
 import sosgsgmp.net.ConditionedNode;
 import sosgsgmp.net.NetConditions;
+import sosgsgmp.session.DebugCommand;
+import sosgsgmp.session.DebugSweep;
 import sosgsgmp.session.SetupSession;
 import util.data.DOUBLE_O.DOUBLE_OE;
 import view.main.VIEW;
@@ -136,6 +138,10 @@ import world.map.regions.Region;
  * multiplayer, from this PC, as a click on each would ({@link MpDebugSweep}): a few each frame, a {@code debugpress}
  * event each, a {@code debugsweep} event with the tally at the end. The city's entries only when this PC runs its own
  * city; for a viewer's check of them, another PC first asks to view this one's city ({@code target}, {@code view}).
+ * One entry at a time, for scripting a test setup: {@code debugpress general|world|city <key...>} (the entry, through
+ * the same path as a click on it) and {@code debugplace world|city <x1> <y1> <w> <h> <key...>} (the placer over those
+ * tiles of that map, as a drag or click with its tool); the key is the rest of the line, in any case. Each writes a
+ * {@code debugpress} event and answers with its result ({@code sent}, {@code ran}, {@code refused}, {@code unknown}).
  */
 final class MpAutopilotCommands {
 
@@ -1043,6 +1049,15 @@ final class MpAutopilotCommands {
 				return "refused: " + why;
 			views.ask(slot);
 			return "asked to view " + other().name + "'s city";
+		}
+		case DebugCommand.PRESS:
+		case DebugCommand.PLACE: {
+			String why = MpDebugSweep.refusal();
+			if (why != null)
+				return "refused: " + why;
+			DebugCommand c = DebugCommand.parse(a);
+			return DebugSweep.name(MpDebugSweep.press(c.panel(), c.key(), c.area(), a[0], null, engine.step(), event))
+					+ ": " + c;
 		}
 		case "debugsweep": {
 			if (sweep != null)

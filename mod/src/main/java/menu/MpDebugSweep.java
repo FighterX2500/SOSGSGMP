@@ -18,7 +18,9 @@ import world.map.regions.Region;
  * and outside the step. Each press is a {@code debugpress} event; the last one a {@code debugsweep} event with the tally.
  *
  * <p>A placer places through {@link Engine#devPlace}, the path a drag with its tool takes, on a small fixed area: near
- * this player's capital on the world map, near its throne in its city.
+ * this player's capital on the world map, near its throne in its city. The autopilot's single-entry commands,
+ * {@code debugpress} and {@code debugplace}, press through the same {@link #press(DebugSweep.Panel, String, int[],
+ * String, String, long, BiConsumer)}.
  */
 final class MpDebugSweep {
 
@@ -83,20 +85,24 @@ final class MpDebugSweep {
 
 	private void press(DebugSweep.Press p, long step) {
 		DebugSweep.Entry e = p.entry();
-		int panel = devPanel(e.panel());
-		String area = "";
-		DebugSweep.Result result;
-		if (p.kind() == DebugSweep.Kind.PLACE) {
-			int[] a = area(e.panel());
-			area = ",\"area\":\"" + a[0] + "," + a[1] + "," + a[2] + "," + a[3] + "\"";
-			result = result(Engine.devPlace(panel, e.key(), a[0], a[1], a[2], a[3]));
-		} else {
-			result = result(Engine.devPress(panel, e.key()));
-		}
-		tally.count(p, result);
-		event.accept("debugpress", "\"step\":" + step + ",\"panel\":\"" + DebugSweep.name(e.panel()) + "\",\"key\":\""
-				+ DebugSweep.json(e.key()) + "\",\"press\":\"" + DebugSweep.name(p.kind()) + "\",\"cls\":\""
-				+ DebugSweep.name(e.cls()) + "\",\"result\":\"" + DebugSweep.name(result) + "\"" + area);
+		int[] area = p.kind() == DebugSweep.Kind.PLACE ? area(e.panel()) : null;
+		tally.count(p, press(e.panel(), e.key(), area, DebugSweep.name(p.kind()), DebugSweep.name(e.cls()), step, event));
+	}
+
+	/**
+	 * One entry pressed through {@link Engine#devPress}, or with {@code area} (x1, y1, width, height in tiles) a placer
+	 * placed through {@link Engine#devPlace}, as a click or a drag would: the sweep's presses and the autopilot's
+	 * {@code debugpress} and {@code debugplace}. Writes a {@code debugpress} event; {@code cls} may be null.
+	 */
+	static DebugSweep.Result press(DebugSweep.Panel panel, String key, int[] area, String press, String cls, long step,
+			BiConsumer<String, String> event) {
+		DebugSweep.Result result = area == null ? result(Engine.devPress(devPanel(panel), key))
+				: result(Engine.devPlace(devPanel(panel), key, area[0], area[1], area[2], area[3]));
+		event.accept("debugpress", "\"step\":" + step + ",\"panel\":\"" + DebugSweep.name(panel) + "\",\"key\":\""
+				+ DebugSweep.json(key) + "\",\"press\":\"" + press + "\"" + (cls == null ? "" : ",\"cls\":\"" + cls + "\"")
+				+ ",\"result\":\"" + DebugSweep.name(result) + "\""
+				+ (area == null ? "" : ",\"area\":\"" + area[0] + "," + area[1] + "," + area[2] + "," + area[3] + "\""));
+		return result;
 	}
 
 	// the engine's DevEntry numbers and the sweep's own types (ADR 0007: the plain sweep never imports the engine)

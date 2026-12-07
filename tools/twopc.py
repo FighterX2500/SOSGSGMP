@@ -347,7 +347,9 @@ def main():
     ap.add_argument("--cmd", action="append", default=[], metavar="WHO:STEP:COMMANDS",
                     help="once WHO's game (host, join, local or late) reports step STEP or later, its autopilot gets"
                          " COMMANDS (MpAutopilotCommands; several separated by ';'), e.g. 'host:1200:debugsweep' or"
-                         " 'join:600:target 0;view'. Repeatable; a debugsweep must end with nothing refused or unknown")
+                         " 'join:600:target 0;view', or one entry at a time: 'host:300:debugpress general add credits;"
+                         "debugplace world 120 64 3 3 <placer key>'. Repeatable; a debugsweep must end with nothing"
+                         " refused or unknown")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds before the runner gives up")
     args = ap.parse_args()
     if args.mods_from:
