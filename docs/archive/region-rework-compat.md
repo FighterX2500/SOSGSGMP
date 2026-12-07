@@ -166,7 +166,7 @@ Each step is its own card. M0 and M1 are useful whatever happens next.
 - Run SOSDET, SOSGSGMP and Region rework together in both orders, to confirm the failure that section 3 expects.
 - Owner: contact PrPleGoo (option B, and a vendored copy).
 
-**Verified by:** a spike report, `docs/plan/spikes/region-rework.md`.
+**Verified by:** a spike report, `docs/archive/spikes/region-rework.md`.
 
 ### M1. The lobby compares every enabled mod (SOSGSGMP, small)
 

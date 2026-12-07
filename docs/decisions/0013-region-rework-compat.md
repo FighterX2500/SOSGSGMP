@@ -1,6 +1,6 @@
 # 0013: Region rework through a compat mod with a pinned, merged copy
 
-Status: Accepted (the lead, under the owner's delegation, 2026-12-07) · Plan: [region-rework-compat.md](../plan/region-rework-compat.md), step M3 · The compat mod lives in `compat/region-rework/`
+Status: Accepted (the lead, under the owner's delegation, 2026-12-07) · Plan: [region-rework-compat.md](../archive/region-rework-compat.md), step M3 · The compat mod lives in `compat/region-rework/`
 
 ## Context
 
