@@ -190,3 +190,53 @@ Each stage builds and passes its tests before the next. Engine stages come first
 - **Entry-by-entry work:** the WORLD/CITY split (stage 3) is the bulk of the work and the place where desyncs will come from. Some entries may need small engine fixes of their own.
 - **Entries that are already broken in vanilla:** some may crash or misbehave in single player too. The owner's rule is to fix them, which can grow stage 7.
 - **City entries without a viewer:** they apply only on the owner's PC, and no hash covers city state. The sweep proves their sync only while a view is open. That is the right check: without a viewer, nobody else runs that city.
+
+## 7. State on 2026-12-07 (SOSGSGMP, stages 2 and 6)
+
+Commits on `debug-panels` (not pushed):
+
+- `8610c1a` The developer tools test switch, carried by the lobby to every PC
+- `8dc474e` Top bar buttons for the debug panels in a test session
+- `9588371` The autopilot's debugsweep: every debug panel entry pressed from one PC
+- `44c0e8e` twopc: --devtools for a test session, --cmd for commands at a step
+- `299983c` debugsweep places every placer through Engine.devPlace
+- and this docs commit.
+
+**Built:**
+
+- **The switch:** the host's `SOSGSGMP_DEVTOOLS=1`, read once by the multiplayer menu, goes into every lobby it hosts, new or resumed (`LobbySettings.devTools`). The Welcome carries it to the joining PCs and to a PC joining the running game; restarts keep it. Every PC calls `Engine.devTools` with it at its engine session's start (`WorldSetupAdapter.beginSession`); the lobby shows "Developer tools (test) on" and the session log has a line at the start. Network protocol 37 → 38.
+- **The buttons:** General, World and City in hook M8's top bar, only with the session's developer tools on. The M8 patch is unchanged: `MpPanelButton.beside` builds them.
+- **The sweep:** the autopilot command `debugsweep` (`menu.MpDebugSweep`; its order and tally are plain Java, `sosgsgmp.session.DebugSweep`). Each press is a `debugpress` event; the end is a `debugsweep` event with the count of each result and the refused or unknown entries by name.
+- **twopc:** `--devtools` (the host's variable) and `--cmd WHO:STEP:COMMANDS` (repeatable; `;` separates commands). A run fails when a command was never sent, or a sweep didn't end or had a press refused or unknown.
+
+**Commands and results:**
+
+- `gradlew.bat compileJava compileTestJava`, `test` and `build`, with `SOSDET_DIR` pointing at the engine's `debug-panels` worktree: pass. 418 tests, 0 failures. 13 are new: `LobbySettingsTest` 4, `ProtocolTest` 1, `LoopbackSetupTest` 2, `DebugSweepTest` 6. One earlier run had 3 failures from engine classes missing while the engine's jar was being rebuilt; the rerun passed.
+- No game was run (the rig was busy). The buttons, the lobby line and the sweep in a game are for the acceptance run (stage 8).
+
+**Decisions taken here (delegated by the owner):**
+
+- **Old versions:** the switch travels in the Welcome, so the protocol version is raised. A PC of version 37 is refused as another version, never read as on or off. Every settings constructor without the switch leaves it off. Nothing persists it: no campaign record or save format changes.
+- **A bad value fails:** a `SOSGSGMP_DEVTOOLS` other than `1`, `0` or empty stops the multiplayer menu with a message naming the value.
+- **The buttons** are text buttons in the small font, the toggle's height. They are not on views without a top bar (the battle view, the setup's screens).
+- **The sweep's order:**
+  - the general, world and city panels, each in the engine's key order;
+  - then the placers;
+  - then every checkbox again, so it ends as it was and both values travel;
+  - then `comp debug` on, and 60 steps later off.
+
+  Four presses a frame. Every entry that isn't OFF is pressed, local ones too. So the sweeping PC opens the local popups and runs `hideui` (Esc brings the UI back).
+- **The sweep refuses:** with developer tools off (no notices are tested that way), and while another sweep runs.
+- **Own city:** on a viewer's or an eliminated player's PC, the sweep leaves out the city panel and every CITY entry, but still runs. The engine refuses that PC's world entries, and the tally names them.
+- **No `viewfor` command:** the viewer's PC asks for the view with the existing commands, `--cmd "<viewer>:<step>:target <slot>;view"`. The owner's autopilot allows it (`viewanswer=allow`, twopc's default). The view must be open before the sweep starts, since one sweep presses all three panels.
+- **Placer areas:**
+  - world: 3 × 3 tiles, 4 tiles south-east of the capital's centre;
+  - city: 4 × 4 tiles, 10 tiles south-east of the throne.
+- **`Engine.devPlace`:** used as it is in the engine's built jar, `devPlace(panel, key, x1, y1, w, h)`. It was not yet committed in SOSDET when this was written.
+
+**Open points:**
+
+- The acceptance run (stage 8), for example: `python tools\twopc.py --here --campaign <campaign id>:94 --devtools --steps <N> --cmd "join:<s1>:target <host slot>;view" --cmd "host:<s2>:debugsweep" ...`, then the same for each player in turn. The run must also check the pass criteria of stage 8 (no desync hold, no `viewdesync`, no `*-desync.rec`, no crash file).
+- A placer's area may land on water, a building or the map's edge, where the tool places nothing. The tally then shows `sent` with no effect. Only the run shows how much is really placed.
+- The `devPlace` signature must stay as built; if the engine changes it, `MpDebugSweep.press` changes with it.
+- The top bar's look with the three buttons is unchecked (the owner checks GUI in the game).
