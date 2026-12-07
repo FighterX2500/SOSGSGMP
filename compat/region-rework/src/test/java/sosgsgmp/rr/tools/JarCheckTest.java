@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -35,7 +36,7 @@ public class JarCheckTest {
 	}
 
 	private static final String[] GOOD = { "META-INF/MANIFEST.MF", "sosgsgmp/", "sosgsgmp/rr/", JarCheck.FIRST, "sosgsgmp/rr/RrChecks.class",
-			"sosgsgmp/rr/needs.txt", "prplegoo/regions/RD2.class", "world/region/RD.class", "world/region/RD$1.class" };
+			"sosgsgmp/rr/needs.txt", JarCheck.PINS, "prplegoo/regions/RD2.class", "world/region/RD.class", "world/region/RD$1.class" };
 
 	@Test
 	void theCompatsClassesPass() throws IOException {
@@ -51,7 +52,7 @@ public class JarCheckTest {
 
 	@Test
 	void theStartUpCheckMustComeFirst() throws IOException {
-		List<String> problems = JarCheck.problems(jar("prplegoo/regions/RD2.class", JarCheck.FIRST, "world/region/RD.class"), SOURCES);
+		List<String> problems = JarCheck.problems(jar(JarCheck.PINS, "prplegoo/regions/RD2.class", JarCheck.FIRST, "world/region/RD.class"), SOURCES);
 		assertEquals(List.of("the first class is prplegoo/regions/RD2.class, not " + JarCheck.FIRST), problems);
 	}
 
@@ -60,6 +61,12 @@ public class JarCheckTest {
 		List<String> problems = JarCheck.problems(jar(JarCheck.FIRST), Set.of("world/region/RD.java", "world/region/RDOutputs.java"));
 		assertTrue(problems.contains("no class compiled from world/region/RD.java"), problems.toString());
 		assertTrue(problems.contains("no class compiled from world/region/RDOutputs.java"), problems.toString());
+	}
+
+	@Test
+	void theMergedClassesPinsMustBeThere() throws IOException {
+		String[] entries = Arrays.stream(GOOD).filter(e -> !e.equals(JarCheck.PINS)).toArray(String[]::new);
+		assertEquals(List.of("no " + JarCheck.PINS), JarCheck.problems(jar(entries), SOURCES));
 	}
 
 	@Test

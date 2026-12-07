@@ -14,13 +14,14 @@ import java.util.zip.ZipFile;
  * Checks the compat's script jar (AGENTS.md packaging rule): only the compat's own classes (sosgsgmp/rr), Region
  * rework's (prplegoo) and the classes compiled from the merged and vendored game-package files; no Jackson, no Lombok,
  * no SOSDET or SOS GSG MP class, no other game class; every merged file compiled; the start-up check the jar's first
- * class, so the game's script scan runs it before any other. Arguments: the jar, then a file listing the game-package
+ * class, so the game's script scan runs it before any other; the merged classes' pins there. Arguments: the jar, then a file listing the game-package
  * sources compiled into it (one path per line, e.g. world/region/RD.java).
  */
 public final class JarCheck {
 
 	static final String FIRST = "sosgsgmp/rr/RrStartup.class";
-	private static final Set<String> FILES = Set.of("META-INF/MANIFEST.MF", "sosgsgmp/rr/needs.txt");
+	static final String PINS = "sosgsgmp/rr/merged.txt";
+	private static final Set<String> FILES = Set.of("META-INF/MANIFEST.MF", "sosgsgmp/rr/needs.txt", PINS);
 
 	private JarCheck() {
 	}
@@ -46,6 +47,8 @@ public final class JarCheck {
 		Set<String> seen = new TreeSet<>();
 		String first = null;
 		try (ZipFile zip = new ZipFile(jar.toFile())) {
+			if (zip.getEntry(PINS) == null)
+				problems.add("no " + PINS);
 			for (ZipEntry entry : zip.stream().toList()) {
 				String name = entry.getName();
 				if (entry.isDirectory() || FILES.contains(name))

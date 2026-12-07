@@ -11,8 +11,11 @@ import java.security.CodeSource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
+import java.util.zip.ZipFile;
 
 import game.VERSION;
 import snake2d.CORE;
@@ -24,7 +27,8 @@ import snake2d.LOG;
  * initialises every class of each script jar, in jar order, before any game is made; this class is the compat jar's
  * first (the build checks it), so its initialiser runs before any other class of the jar is used. It checks the game
  * build, that SOSDET and SOS GSG MP are there, that every class of the jar was loaded from the jar (the compat is listed
- * first) and that what the compat uses of SOSDET and SOS GSG MP exists; on a problem it stops the game with the game's
+ * first), that what the compat uses of SOSDET and SOS GSG MP exists and that the classes it merged from them are those
+ * of the enabled SOSDET and SOS GSG MP ({@link MergedPins}); on a problem it stops the game with the game's
  * own notice, as SOS GSG MP's hook M11 does for a missing engine. It keeps no state.
  */
 public final class RrStartup {
@@ -47,19 +51,16 @@ public final class RrStartup {
 			return null; // not run from a jar: a developer's classpath, nothing to check
 		String ownLocation = own.toUri().toString();
 		List<String> classes = new ArrayList<>();
-		List<String> needs = new ArrayList<>();
+		List<String> needs;
+		List<String> merged;
 		try (JarFile jar = new JarFile(own.toFile())) {
 			for (JarEntry entry : Collections.list(jar.entries())) {
 				String name = entry.getName();
 				if (name.endsWith(".class"))
 					classes.add(name.substring(0, name.length() - ".class".length()).replace('/', '.'));
 			}
-			JarEntry entry = jar.getJarEntry(NEEDS);
-			if (entry != null) {
-				try (InputStream in = jar.getInputStream(entry)) {
-					needs.addAll(List.of(new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")));
-				}
-			}
+			needs = lines(jar, NEEDS);
+			merged = lines(jar, MergedPins.RESOURCE);
 		} catch (IOException e) {
 			return "SOS GSG MP: Region rework can't read its own jar " + own + ": " + e;
 		}
@@ -71,7 +72,54 @@ public final class RrStartup {
 				origins.add(origin(name, loader));
 		}
 		List<String> missing = engine && mod ? RrApi.missing(needs, loader) : List.of();
-		return RrChecks.problem(VERSION.VERSION_STRING, engine, mod, ownLocation, origins, missing);
+		String mergedDifference = engine && mod ? mergedDifference(merged, loader) : null;
+		return RrChecks.problem(VERSION.VERSION_STRING, engine, mod, ownLocation, origins, missing, mergedDifference);
+	}
+
+	/** A text file of the jar as lines; none when it isn't there. */
+	private static List<String> lines(JarFile jar, String name) throws IOException {
+		JarEntry entry = jar.getJarEntry(name);
+		if (entry == null)
+			return List.of();
+		try (InputStream in = jar.getInputStream(entry)) {
+			return List.of(new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n"));
+		}
+	}
+
+	/**
+	 * The first difference between the classes the build merged from SOSDET and SOS GSG MP (the pins it recorded) and
+	 * those in the running SOSDET and SOS GSG MP jars, found through a class of each; null when they are the same.
+	 */
+	private static String mergedDifference(List<String> recorded, ClassLoader loader) {
+		Map<String, String> anchors = Map.of(MergedPins.SOSDET, "sosdet.Sosdet", MergedPins.SOSGSGMP, "menu.MpPlayers");
+		List<String> running = new ArrayList<>();
+		for (Map.Entry<String, Set<String>> jar : MergedPins.classes(recorded).entrySet()) {
+			String anchor = anchors.get(jar.getKey());
+			if (anchor == null)
+				return "the build names an unknown mod " + jar.getKey();
+			Path path = jarOf(anchor, loader);
+			if (path == null)
+				return jar.getKey() + "'s classes aren't in a jar";
+			try (ZipFile zip = new ZipFile(path.toFile())) {
+				running.addAll(MergedPins.pins(zip, jar.getKey(), jar.getValue()));
+			} catch (IOException e) {
+				return jar.getKey() + "'s jar " + path + " can't be read: " + e;
+			}
+		}
+		return MergedPins.difference(recorded, running);
+	}
+
+	private static Path jarOf(String className, ClassLoader loader) {
+		try {
+			CodeSource source = Class.forName(className, false, loader).getProtectionDomain().getCodeSource();
+			URL location = source == null ? null : source.getLocation();
+			if (location == null)
+				return null;
+			Path path = Path.of(location.toURI());
+			return Files.isRegularFile(path) ? path : null;
+		} catch (ClassNotFoundException | LinkageError | URISyntaxException | IllegalArgumentException e) {
+			return null;
+		}
 	}
 
 	private static Path ownJar() {

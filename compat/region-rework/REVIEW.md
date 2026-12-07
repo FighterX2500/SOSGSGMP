@@ -17,6 +17,8 @@ Region rework's own code (`vendor/java`) stays the pinned copy: the compat chang
 - `world/region/updating/Shipper.java` (clean but wrong, plan section 4.1): Region rework's new "the player's regions only" check (`f != FACTIONS.player()`) became `!(f instanceof Player)`, as the engine's check a few lines above: every human's regions ship. The state they ship into is per human or per region since M4 (below).
 - `view/world/ui/panels/UIAdminPanel.java`: Region rework keeps its copy in `world/region/updating`, but its package is the game's `view.world.ui.panels`: it replaces the game's class. It is kept as a patch like the other copies, not vendored as source.
 
+The compat's copies of these 17 classes shadow SOSDET's and SOS GSG MP's own, so the build pins them (`pinMerged`): the SHA-256 of each one's class files, inner classes included, in the SOSDET or SOS GSG MP jar it was built with, written into the jar as `sosgsgmp/rr/merged.txt`. At start `RrStartup` reads the same entries from the enabled SOSDET and SOS GSG MP jars; a changed, missing or extra class file stops the game with a notice naming the first one: the compat must be rebuilt with them. ECJ builds the same bytes from the same source: SOSDET and SOS GSG MP rebuilt from the same commits in other folders gave the same 101 pins.
+
 The build also checks what the compiler can't (`keptMembers`): every method, field and named class that SOSDET's and SOS GSG MP's other classes use of a replaced class is still there. It passes. Region rework did drop two things the engine's copies have, which nothing of ours uses: `RDBuildPoints.RDBuildPoint.hover(GUI_BOX, Region)` (now takes a `BOOSTABLE_O`) and `RDBuilding.BBoost`'s `froms`, `tos`, `min`, `max`.
 
 ## Region rework's lines in the shared files (M4)

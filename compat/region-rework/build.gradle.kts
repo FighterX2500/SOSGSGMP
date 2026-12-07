@@ -8,8 +8,9 @@
 //      merged with vanilla + Region rework's patch (theirs), then the compat's own patch; fails on any conflict left.
 //   2. compileJava (javac): the compat's own plain code (src/main); compileMerged (ECJ): the merged game classes, Region
 //      rework's code with the compat's patches, and the compat's code that uses them (src/rr: commands, crossing, section).
-//   3. apiNeeds: what the compat uses of SOSDET and SOS GSG MP, checked at start (sosgsgmp.rr.RrStartup); keptMembers:
-//      what SOSDET and SOS GSG MP use of the classes the compat replaces is still there.
+//   3. apiNeeds: what the compat uses of SOSDET and SOS GSG MP, and pinMerged: the SHA-256 of the shared classes in their
+//      jars, both checked at start (sosgsgmp.rr.RrStartup); keptMembers: what SOSDET and SOS GSG MP use of the classes
+//      the compat replaces is still there.
 //   4. scriptJar + checkJar, buildData (Region rework's data, its changes to vanilla's data rebuilt), assembleMod.
 // Never copies game files into the repository: game classes and data only as patches against vanilla.
 
@@ -41,6 +42,10 @@ sourceSets {
         runtimeClasspath += tool.output
     }
 }
+
+// The PinMerged tool records the merged classes with the start-up check's own MergedPins (plain Java, in src/main).
+tool.compileClasspath += sourceSets.main.get().output
+tool.runtimeClasspath += sourceSets.main.get().output
 
 // ---------------------------------------------------------------- inputs: the game, SOSDET, SOS GSG MP
 
@@ -191,6 +196,22 @@ val apiNeeds by tasks.registering(JavaExec::class) {
     })
 }
 
+val pinsFile = layout.buildDirectory.file("rr-pins/sosgsgmp/rr/merged.txt")
+
+val pinMerged by tasks.registering(JavaExec::class) {
+    description = "Records the SHA-256 of the shared classes' files in the SOSDET and SOS GSG MP jars the merge was built with (checked at start by RrStartup)."
+    dependsOn(mergeGameFiles)
+    classpath = tool.runtimeClasspath
+    mainClass.set("sosgsgmp.rr.tools.PinMerged")
+    inputs.dir(mergeDir)
+    inputs.files({ engineJar() }, { modJar() })
+    outputs.file(pinsFile)
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf(pinsFile.get().asFile.absolutePath, mergeDir.get().asFile.resolve("shared.txt").absolutePath,
+            enginePatches().absolutePath, engineJar().absolutePath, modPatches().absolutePath, modJar().absolutePath)
+    })
+}
+
 val keptMembers by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Checks the merged classes still have every member and named class SOSDET's and SOS GSG MP's other classes use."
@@ -211,7 +232,7 @@ tasks.jar {
 
 val scriptJar by tasks.registering(Jar::class) {
     description = "The compat's script jar: its start-up check first, then its own classes, Region rework's and the merged game classes."
-    dependsOn(compileMerged, apiNeeds)
+    dependsOn(compileMerged, apiNeeds, pinMerged)
     archiveFileName.set("SOSGSGMP-RR.jar")
     destinationDirectory.set(layout.buildDirectory.dir("libs"))
     // The start-up check must be the jar's first class: the game initialises a script jar's classes in jar order.
@@ -220,6 +241,7 @@ val scriptJar by tasks.registering(Jar::class) {
     from(sourceSets.main.get().output.classesDirs) { exclude("sosgsgmp/rr/RrStartup.class") }
     from(mergedClassesDir) { include("**/*.class") }
     from(layout.buildDirectory.dir("rr-needs")) { include("**/*.txt") }
+    from(layout.buildDirectory.dir("rr-pins")) { include("**/*.txt") }
     manifest {
         attributes("Implementation-Title" to "SOSGSGMP-RR", "Implementation-Version" to project.version)
     }

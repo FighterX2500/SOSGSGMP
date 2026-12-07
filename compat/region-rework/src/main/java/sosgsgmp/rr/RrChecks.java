@@ -24,9 +24,11 @@ final class RrChecks {
 	/**
 	 * The notice, or null. gameVersion is the running game's; engine and mod say whether SOSDET's and SOS GSG MP's
 	 * classes are there; ownJar is the compat jar's file name; origins covers every class in it; missingApi lists what
-	 * the compat uses of SOSDET and SOS GSG MP that isn't there.
+	 * the compat uses of SOSDET and SOS GSG MP that isn't there; mergedDifference is the first difference between the
+	 * classes the compat merged from SOSDET and SOS GSG MP and the enabled mods' own ({@link MergedPins}), or null.
 	 */
-	static String problem(String gameVersion, boolean engine, boolean mod, String ownJar, List<Origin> origins, List<String> missingApi) {
+	static String problem(String gameVersion, boolean engine, boolean mod, String ownJar, List<Origin> origins, List<String> missingApi,
+			String mergedDifference) {
 		if (!GAME_VERSION.equals(gameVersion))
 			return "SOS GSG MP: Region rework is made for Songs of Syx " + GAME_VERSION + ", and this game is " + gameVersion
 					+ ".\n\nDisable SOS GSG MP: Region rework, or play it on game " + GAME_VERSION + ".";
@@ -47,6 +49,10 @@ final class RrChecks {
 			return "SOS GSG MP: Region rework doesn't match the SOSDET or SOS GSG MP that is enabled: "
 					+ (missingApi.size() == 1 ? "" : missingApi.size() + " parts are missing, among them ") + missingApi.get(0)
 					+ ".\n\nUpdate the three mods together.";
+		if (mergedDifference != null)
+			return "SOS GSG MP: Region rework was built for another build of SOSDET or SOS GSG MP: " + mergedDifference
+					+ ".\n\nIt carries its own copies of game classes those mods change, merged with Region rework's, so it must be "
+					+ "rebuilt with the SOSDET and SOS GSG MP that are enabled. Update the three mods together.";
 		return null;
 	}
 
