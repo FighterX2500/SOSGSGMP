@@ -15,7 +15,13 @@ import java.util.List;
 public record GameFiles(long game, List<Mod> mods) {
 
     /** The mods every multiplayer game needs; any other is unsupported, though allowed when every PC has it. */
-    private static final List<String> OURS = List.of("SOSDET", "SOS GSG MP");
+    private static final List<String> OURS = List.of("SOSDET", "SOS GSG MP", "SOS GSG MP: Region rework");
+    /** Region rework's name in its {@code _Info.txt}: multiplayer plays it only through {@link #COMPANION}. */
+    private static final String REGION_REWORK = "Region rework";
+    /** The companion mod that carries its own copy of Region rework, made for multiplayer (spec §2). */
+    private static final String COMPANION = "SOS GSG MP: Region rework";
+    /** The start of SyxSpeed's name ("SyxSpeed - Faster Simulation"): it changes the game code the engine changes. */
+    private static final String SYXSPEED = "SyxSpeed";
     /** The most lines {@link #differences} lists before it stops counting. */
     private static final int MAX_LINES = 8;
 
@@ -65,6 +71,23 @@ public record GameFiles(long game, List<Mod> mods) {
         for (Mod m : mods)
             if (!OURS.contains(m.name))
                 out.add(m.name);
+        return out;
+    }
+
+    /**
+     * Why this PC can't host or join a multiplayer game: one line per enabled mod known not to work in multiplayer (spec
+     * §5, item 6), as the player reads it; empty when none is enabled.
+     */
+    public List<String> refused() {
+        List<String> out = new ArrayList<>();
+        for (Mod m : mods) {
+            if (m.name.startsWith(SYXSPEED))
+                out.add("Mod '" + m.name + "' doesn't work in multiplayer: it changes the same game code as SOSDET."
+                        + " Disable it in the launcher.");
+            else if (m.name.equals(REGION_REWORK) && named(mods, COMPANION) == null)
+                out.add("Mod '" + m.name + "' works in multiplayer only through the mod '" + COMPANION
+                        + "', listed first. Enable that one, or disable Region rework, in the launcher.");
+        }
         return out;
     }
 
