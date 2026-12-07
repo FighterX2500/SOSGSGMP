@@ -1620,7 +1620,18 @@ public final class MpAutopilot {
 	/** Event lines not yet in the file. */
 	private final StringBuilder unwritten = new StringBuilder();
 
-	private static String clean(String s) {
-		return s == null ? "" : s.replace('"', '\'').replace('\\', '/').replace('\n', ' ');
+	/**
+	 * {@code s} for an event's JSON string: quotes become apostrophes, backslashes slashes and control characters (line
+	 * ends, tabs) spaces; null is empty. Every autopilot event's text goes through it.
+	 */
+	static String clean(String s) {
+		if (s == null)
+			return "";
+		StringBuilder b = new StringBuilder(s.length());
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			b.append(c == '"' ? '\'' : c == '\\' ? '/' : c < ' ' ? ' ' : c);
+		}
+		return b.toString();
 	}
 }

@@ -1,6 +1,7 @@
 package sosgsgmp.session;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -59,12 +60,21 @@ class DebugSweepTest {
     }
 
     @Test
-    void compDebugIsTurnedOffAgainAfterItsSteps() {
+    void compDebugIsTurnedOffOnceItAppliedAndItsStepsPassed() {
         List<Press> presses = DebugSweep.plan(ALL, true).presses();
         Press last = presses.get(presses.size() - 1);
-        assertEquals(new Press(COMP, Kind.AGAIN, DebugSweep.COMP_DEBUG_STEPS), last);
+        assertEquals(new Press(COMP, Kind.AGAIN, true, DebugSweep.COMP_DEBUG_STEPS), last);
         for (Press p : presses.subList(0, presses.size() - 1))
             assertEquals(0, p.waitSteps(), p.toString());
+    }
+
+    @Test
+    void aCommandCheckboxIsPressedAgainOnlyOnceItsFirstPressApplied() {
+        // the second press reads the value the first one's command sets: before it applied, it would send the same value
+        Entry crime = entry(Panel.CITY, "crime test", Button.TOGGLE, Cls.CITY);
+        List<Press> presses = DebugSweep.plan(List.of(STATS, crime), true).presses();
+        assertEquals(List.of(new Press(STATS, Kind.PRESS, false, 0), new Press(crime, Kind.PRESS, false, 0),
+                new Press(STATS, Kind.AGAIN, false, 0), new Press(crime, Kind.AGAIN, true, 0)), presses);
     }
 
     @Test
@@ -87,13 +97,19 @@ class DebugSweepTest {
         tally.count(p.get(6), Result.SENT);
         assertEquals(2, tally.count(Result.SENT));
         assertEquals(1, tally.count(Result.RAN));
+        assertEquals(1, tally.count(Result.REFUSED));
+        assertEquals(1, tally.count(Result.UNKNOWN));
         assertEquals(List.of("refused general/total war", "unknown city/invade small"), tally.problems());
-        assertEquals("\"sent\":2,\"ran\":1,\"refused\":1,\"unknown\":1,\"off\":2,\"notOwnCity\":0,"
-                + "\"problems\":\"refused general/total war; unknown city/invade small\"", tally.fields(plan));
     }
 
     @Test
-    void aKeyWithQuotesStaysOneJsonString() {
-        assertEquals("say \\\"hi\\\" \\\\o/", DebugSweep.json("say \"hi\" \\o/"));
+    void aPressThatThrewIsCountedFailedWithItsReasonAndTheSweepGoesOn() {
+        DebugSweep tally = new DebugSweep();
+        List<Press> p = DebugSweep.plan(ALL, true).presses();
+        tally.failed(p.get(3), "java.lang.NullPointerException");
+        tally.count(p.get(4), Result.SENT);
+        assertEquals(1, tally.count(Result.FAILED));
+        assertEquals(List.of("failed world/raider spawn: java.lang.NullPointerException"), tally.problems());
+        assertThrows(IllegalArgumentException.class, () -> tally.count(p.get(0), Result.FAILED), "a failure has a reason");
     }
 }

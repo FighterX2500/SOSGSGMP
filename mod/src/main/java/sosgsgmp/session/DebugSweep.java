@@ -12,7 +12,9 @@ import java.util.List;
  * <p>The order: the general panel, the world panel, the city panel, each in the engine's key order, every entry once;
  * then the placers; then every checkbox a second time, so the sweep leaves each as it found it and both values travel;
  * then {@value #COMP_DEBUG} on, and {@value #COMP_DEBUG_STEPS} steps later off again (left on, it rewrites city tiles at
- * every update and slows the game to a crawl). An entry that is off in multiplayer is never pressed. On a PC that runs
+ * every update and slows the game to a crawl). A second press that is a command waits until every command the sweep
+ * sent has applied on this PC ({@link Press#afterApplied}): a checkbox's command carries the value it flips to, read
+ * from this PC's game, so a second press before the first applied would send the same value again. An entry that is off in multiplayer is never pressed. On a PC that runs
  * another player's city (a viewer) or none (an eliminated player), the city's entries are left out: the city panel
  * works on the player's own city only (decision D4).
  */
@@ -56,7 +58,9 @@ public final class DebugSweep {
         /** Refused, with a notice. */
         REFUSED,
         /** No such entry in the panel as last built. */
-        UNKNOWN
+        UNKNOWN,
+        /** The press threw: the sweep goes on, and names it. */
+        FAILED
     }
 
     /** One entry of a debug panel: its panel, its key (the label in lower case), its button and its class. */
@@ -71,9 +75,10 @@ public final class DebugSweep {
     /**
      * One press of the sweep.
      *
-     * @param waitSteps the steps after the press before it that this one waits
+     * @param afterApplied it waits until every command the sweep sent so far has applied on this PC
+     * @param waitSteps    and then this many steps more
      */
-    public record Press(Entry entry, Kind kind, int waitSteps) {
+    public record Press(Entry entry, Kind kind, boolean afterApplied, int waitSteps) {
     }
 
     /**
@@ -118,27 +123,35 @@ public final class DebugSweep {
                     continue;
                 }
                 if (e.button() == Button.PLACER || e.cls() == Cls.ARMS_TOOL) {
-                    places.add(new Press(e, Kind.PLACE, 0));
+                    places.add(new Press(e, Kind.PLACE, false, 0));
                     continue;
                 }
-                presses.add(new Press(e, Kind.PRESS, 0));
-                if (e.button() == Button.TOGGLE)
-                    again.add(new Press(e, Kind.AGAIN, 0));
+                presses.add(new Press(e, Kind.PRESS, false, 0));
+                if (e.button() == Button.TOGGLE) // a local checkbox flipped at once; a command's flip waits for it
+                    again.add(new Press(e, Kind.AGAIN, e.cls() != Cls.LOCAL, 0));
             }
         presses.addAll(places);
         presses.addAll(again);
         if (compDebug != null) {
-            presses.add(new Press(compDebug, Kind.PRESS, 0));
-            presses.add(new Press(compDebug, Kind.AGAIN, COMP_DEBUG_STEPS));
+            presses.add(new Press(compDebug, Kind.PRESS, false, 0));
+            presses.add(new Press(compDebug, Kind.AGAIN, true, COMP_DEBUG_STEPS));
         }
         return new Plan(presses, off, notOwnCity);
     }
 
     /** Counts a press's result. */
     public void count(Press p, Result result) {
+        if (result == Result.FAILED)
+            throw new IllegalArgumentException("SOSGSGMP: a failed press is counted with its reason (failed)");
         counts[result.ordinal()]++;
         if (result == Result.REFUSED || result == Result.UNKNOWN)
             problems.add(name(result) + " " + name(p.entry().panel()) + "/" + p.entry().key());
+    }
+
+    /** Counts a press that threw, named with {@code why}. */
+    public void failed(Press p, String why) {
+        counts[Result.FAILED.ordinal()]++;
+        problems.add("failed " + name(p.entry().panel()) + "/" + p.entry().key() + ": " + why);
     }
 
     /** The presses with {@code result} so far. */
@@ -146,28 +159,13 @@ public final class DebugSweep {
         return counts[result.ordinal()];
     }
 
-    /** Every refused or unknown press so far, as {@code refused city/<key>}, in order. */
+    /** Every refused, unknown or failed press so far, as {@code refused city/<key>}, in order. */
     public List<String> problems() {
         return List.copyOf(problems);
-    }
-
-    /** The tally as an event's JSON fields: a count per result and the refused or unknown presses by name. */
-    public String fields(Plan plan) {
-        StringBuilder b = new StringBuilder();
-        for (Result r : Result.values())
-            b.append('"').append(name(r)).append("\":").append(counts[r.ordinal()]).append(',');
-        b.append("\"off\":").append(plan.off()).append(",\"notOwnCity\":").append(plan.notOwnCity())
-                .append(",\"problems\":\"").append(json(String.join("; ", problems))).append('"');
-        return b.toString();
     }
 
     /** An enum's name as the events write it: {@code sent}, {@code city}, {@code press}. */
     public static String name(Enum<?> value) {
         return value.name().toLowerCase(java.util.Locale.ROOT);
-    }
-
-    /** {@code text} inside a JSON string. */
-    public static String json(String text) {
-        return text.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }

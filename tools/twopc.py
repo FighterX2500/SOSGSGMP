@@ -715,19 +715,23 @@ def main():
 
 
 def sweep_verdict(who, sent, evs):
-    """--cmd debugsweep: every sweep sent to the game `who` ended, with no press refused or unknown (stage 6 of plan
-    debug-panel-sync.md; whether every PC stayed in step is the run's own verdict)."""
+    """--cmd debugsweep: every sweep sent to the game `who` ended, with no press refused, unknown or failed (stage 6 of
+    plan debug-panel-sync.md; whether every PC stayed in step is the run's own verdict)."""
     answers = [e for e in evs if e["event"] == "cmd" and e["action"].startswith("debugsweep")]
     ends = [e for e in evs if e["event"] == "debugsweep"]
     for e in answers:
         log("%s: debugsweep at step %d: %s" % (who, e["step"], e["result"]))
     for e in ends:
-        log("%s: debugsweep ended at step %d: sent %d, ran %d, refused %d, unknown %d, off %d,"
-            " not own city %d%s" % (who, e["step"], e["sent"], e["ran"], e["refused"], e["unknown"], e["off"],
-                                    e["notOwnCity"], "; " + e["problems"] if e["problems"] else ""))
-    ok = len(ends) == sent and all(e["refused"] == 0 and e["unknown"] == 0 for e in ends)
+        if "error" in e:
+            log("%s: debugsweep stopped at step %d: %s" % (who, e["step"], e["error"]))
+            continue
+        log("%s: debugsweep ended at step %d: sent %d, ran %d, refused %d, unknown %d, failed %d, off %d,"
+            " not own city %d%s" % (who, e["step"], e["sent"], e["ran"], e["refused"], e["unknown"], e["failed"],
+                                    e["off"], e["notOwnCity"], "; " + e["problems"] if e["problems"] else ""))
+    ok = len(ends) == sent and all("error" not in e and e["refused"] == e["unknown"] == e["failed"] == 0 for e in ends)
     if not ok:
-        log("FAIL: %s: %d debugsweep sent, %d ended, or a press was refused or unknown" % (who, sent, len(ends)))
+        log("FAIL: %s: %d debugsweep sent, %d ended, or one stopped or had a press refused, unknown or failed"
+            % (who, sent, len(ends)))
     return ok
 
 

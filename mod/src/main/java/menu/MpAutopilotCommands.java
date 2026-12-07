@@ -1,5 +1,7 @@
 package menu;
 
+import static menu.MpAutopilot.clean;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -246,8 +248,13 @@ final class MpAutopilotCommands {
 						+ clean(setup.chat().line(i).text()) + "\"");
 			chatSeen = added;
 		}
-		if (sweep != null && sweep.frame(engine.step()))
+		try {
+			if (sweep != null && sweep.frame(engine.step()))
+				sweep = null;
+		} catch (RuntimeException e) { // each press is guarded; this is the sweep's own bookkeeping: it ends, the game goes on
+			event.accept("debugsweep", "\"step\":" + engine.step() + ",\"error\":\"" + clean(e.toString()) + "\"");
 			sweep = null;
+		}
 		if (!Files.exists(file))
 			return;
 		List<String> lines;
@@ -1779,9 +1786,5 @@ final class MpAutopilotCommands {
 				engine.step(), (long) FACTIONS.player().credits().getD(),
 				DIP.WAR().is(FACTIONS.player(), other()), Engine.spectating(), Engine.lastHuman(),
 				Engine.besiegedSince(FACTIONS.player().index()) >= 0, Engine.besiegedSince(other().index()) >= 0, armies);
-	}
-
-	private static String clean(String s) {
-		return s == null ? "" : s.replace('"', '\'').replace('\\', '/').replace('\n', ' ');
 	}
 }

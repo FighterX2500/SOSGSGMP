@@ -6,6 +6,7 @@ import java.util.function.BiConsumer;
 
 import game.faction.FACTIONS;
 import settlement.room.main.throne.THRONE;
+import sosdet.Applied;
 import sosdet.DevEntry;
 import sosdet.Engine;
 import sosgsgmp.session.DebugSweep;
@@ -16,6 +17,9 @@ import world.map.regions.Region;
  * From this PC it presses every in-scope entry of the game's three developer debug panels through
  * {@link Engine#devPress}, the path a click on the entry's button takes, in {@link DebugSweep}'s order, a few each frame
  * and outside the step. Each press is a {@code debugpress} event; the last one a {@code debugsweep} event with the tally.
+ * A second press that waits for the commands before it ({@link DebugSweep.Press#afterApplied}) goes once this PC's
+ * applied ring ({@link Engine#applied}) holds every debug command the sweep sent. A press that throws is counted failed
+ * and named, and the sweep goes on.
  *
  * <p>A placer places through {@link Engine#devPlace}, the path a drag with its tool takes, on a small fixed area: near
  * this player's capital on the world map, near its throne in its city. The autopilot's single-entry commands,
@@ -31,15 +35,25 @@ final class MpDebugSweep {
 	/** The city placers' area: this many tiles east and south of the throne, and its side. */
 	private static final int CITY_OFFSET = 10, CITY_SIDE = 4;
 
+	/** The engine's debug panel commands' ids (SOSDET docs/commands.md: the 9100s, {@code debug}). */
+	private static final int DEBUG_FIRST = 9100, DEBUG_LAST = 9199;
+
 	private final DebugSweep.Plan plan;
 	private final DebugSweep tally = new DebugSweep();
 	private final BiConsumer<String, String> event;
 	private int next;
-	private long lastStep;
+	/** This PC's debug commands the sweep sent, and those this PC applied or skipped so far (the applied ring). */
+	private int sent, applied;
+	/** The applied ring read up to this entry; the entries read, reused. */
+	private long appliedSeq;
+	private final List<Applied> appliedRead = new ArrayList<>();
+	/** The step at which every command sent had applied, for the press that waits after it; -1 while some hasn't. */
+	private long allAppliedAt = -1;
 
 	private MpDebugSweep(DebugSweep.Plan plan, BiConsumer<String, String> event) {
 		this.plan = plan;
 		this.event = event;
+		this.appliedSeq = Engine.lastApplied();
 	}
 
 	/** Why a sweep can't start on this PC now, or null. */
@@ -69,24 +83,68 @@ final class MpDebugSweep {
 
 	/** Once per frame, outside the step: the next presses. True once the sweep is over. */
 	boolean frame(long step) {
+		readApplied();
 		for (int n = 0; n < PER_FRAME && next < plan.presses().size(); n++) {
 			DebugSweep.Press p = plan.presses().get(next);
-			if (p.waitSteps() > 0 && step < lastStep + p.waitSteps())
-				return false;
+			if (p.afterApplied()) {
+				if (applied < sent) {
+					allAppliedAt = -1;
+					return false;
+				}
+				if (allAppliedAt < 0)
+					allAppliedAt = step;
+				if (step < allAppliedAt + p.waitSteps())
+					return false;
+			}
 			press(p, step);
-			lastStep = step;
+			allAppliedAt = -1;
 			next++;
 		}
 		if (next < plan.presses().size())
 			return false;
-		event.accept("debugsweep", "\"step\":" + step + "," + tally.fields(plan));
+		StringBuilder b = new StringBuilder("\"step\":").append(step);
+		for (DebugSweep.Result r : DebugSweep.Result.values())
+			b.append(",\"").append(DebugSweep.name(r)).append("\":").append(tally.count(r));
+		b.append(",\"off\":").append(plan.off()).append(",\"notOwnCity\":").append(plan.notOwnCity()).append(",\"problems\":\"")
+				.append(MpAutopilot.clean(String.join("; ", tally.problems()))).append('"');
+		event.accept("debugsweep", b.toString());
 		return true;
 	}
 
+	/**
+	 * Counts this PC's debug commands applied or skipped since the last read. When the ring overwrote entries before they
+	 * were read, the sweep can't tell whose they were and stops waiting for its own.
+	 */
+	private void readApplied() {
+		appliedRead.clear();
+		long lost = Engine.applied(appliedSeq, appliedRead);
+		appliedSeq = Engine.lastApplied();
+		if (lost > 0) {
+			applied = sent;
+			return;
+		}
+		int pc = Engine.local();
+		for (Applied a : appliedRead)
+			if (a.pc() == pc && a.command() >= DEBUG_FIRST && a.command() <= DEBUG_LAST)
+				applied++;
+	}
+
+	/** One press; a press that throws is counted failed, named, and the sweep goes on (the test game doesn't stop). */
 	private void press(DebugSweep.Press p, long step) {
 		DebugSweep.Entry e = p.entry();
-		int[] area = p.kind() == DebugSweep.Kind.PLACE ? area(e.panel()) : null;
-		tally.count(p, press(e.panel(), e.key(), area, DebugSweep.name(p.kind()), DebugSweep.name(e.cls()), step, event));
+		try {
+			int[] area = p.kind() == DebugSweep.Kind.PLACE ? area(e.panel()) : null;
+			DebugSweep.Result r = press(e.panel(), e.key(), area, DebugSweep.name(p.kind()), DebugSweep.name(e.cls()), step,
+					event);
+			tally.count(p, r);
+			if (r == DebugSweep.Result.SENT)
+				sent++;
+		} catch (RuntimeException ex) {
+			tally.failed(p, ex.toString());
+			event.accept("debugpress", "\"step\":" + step + ",\"panel\":\"" + DebugSweep.name(e.panel()) + "\",\"key\":\""
+					+ MpAutopilot.clean(e.key()) + "\",\"press\":\"" + DebugSweep.name(p.kind()) + "\",\"result\":\"failed\","
+					+ "\"error\":\"" + MpAutopilot.clean(ex.toString()) + "\"");
+		}
 	}
 
 	/**
@@ -99,7 +157,7 @@ final class MpDebugSweep {
 		DebugSweep.Result result = area == null ? result(Engine.devPress(devPanel(panel), key))
 				: result(Engine.devPlace(devPanel(panel), key, area[0], area[1], area[2], area[3]));
 		event.accept("debugpress", "\"step\":" + step + ",\"panel\":\"" + DebugSweep.name(panel) + "\",\"key\":\""
-				+ DebugSweep.json(key) + "\",\"press\":\"" + press + "\"" + (cls == null ? "" : ",\"cls\":\"" + cls + "\"")
+				+ MpAutopilot.clean(key) + "\",\"press\":\"" + press + "\"" + (cls == null ? "" : ",\"cls\":\"" + cls + "\"")
 				+ ",\"result\":\"" + DebugSweep.name(result) + "\""
 				+ (area == null ? "" : ",\"area\":\"" + area[0] + "," + area[1] + "," + area[2] + "," + area[3] + "\""));
 		return result;
