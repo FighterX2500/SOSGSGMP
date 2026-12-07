@@ -85,7 +85,9 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 		long startId = resumed == null ? WorldSetupAdapter.startId(save)
 				: resumed.campaign().id() ^ (restart != null ? restart.number() : resumed.number());
 		Path file = save != null ? game.saveFile(save) : game.savePath(resumed.file());
-		game.beginSession(setup.isHost(), f.slotOf(setup.localPlayerId()), startId, seed);
+		game.beginSession(setup.isHost(), f.slotOf(setup.localPlayerId()), startId, seed, setup.devTools());
+		if (setup.devTools())
+			log.line("Developer tools (test) on: the host's SOSGSGMP_DEVTOOLS; every PC's debug panels are on");
 		CORE_STATE view;
 		try {
 			view = new GameLoader(file).getState();

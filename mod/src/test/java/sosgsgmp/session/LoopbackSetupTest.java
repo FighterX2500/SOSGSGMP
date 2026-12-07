@@ -172,6 +172,8 @@ class LoopbackSetupTest {
     private final FakeWorld bobWorld = new FakeWorld();
     private final FakeWorld cidWorld = new FakeWorld();
     private HostedLobby lobby;
+    /** The host's lobby has developer tools on (decision D2); off unless a test sets it before the start. */
+    private boolean devTools;
     private SetupSession host;
     private SetupSession bob;
     private SetupSession cid;
@@ -197,8 +199,8 @@ class LoopbackSetupTest {
 
     /** As {@link #startSetup(boolean)}, with the lobby's titles setting (spec §5 Titles). */
     private void startSetup(boolean living, sosgsgmp.setup.TitlesMode titles) throws Exception {
-        HostedLobby h = new HostedLobby(new LobbySettings("normal", 4).withLivingWorld(living).withTitles(titles), "Ann",
-                "Ann".hashCode(), BUILDS, 0);
+        HostedLobby h = new HostedLobby(new LobbySettings("normal", 4).withLivingWorld(living).withTitles(titles)
+                .withDevTools(devTools), "Ann", "Ann".hashCode(), BUILDS, 0);
         lobby = h;
         lobbies.add(h);
         JoinedLobby jb = join(h, "Bob");
@@ -714,6 +716,61 @@ class LoopbackSetupTest {
      * in, sends the snapshot and takes his pick; the restart reaches every PC, and every PC's new setup has Dan in its
      * roster and slot map, Dan the founding save, and the new session starts on every PC.
      */
+    @Test
+    void developerToolsAreOffOnEveryPcUnlessTheHostsLobbyHasThem() throws Exception {
+        startSetup();
+        for (SetupSession s : List.of(host, bob, cid))
+            assertFalse(s.devTools());
+    }
+
+    @Test
+    void theHostsDeveloperToolsReachEveryPcAndAPlayerJoiningTheRunningGame() throws Exception {
+        devTools = true;
+        playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        for (SetupSession s : List.of(host, bob, cid))
+            assertTrue(s.devTools(), "every PC's engine session turns the panels on alike");
+        JoinedLobby jd = join(lobby, "Dan");
+        playUntil("Dan's ask at the host", () -> {
+            jd.update();
+            return "Dan".equals(host.joinAsk()) && jd.running();
+        });
+        assertTrue(jd.settings().devTools(), "the welcome to the running game carries the switch");
+        host.answerJoin(null);
+        playUntil("Dan let in", () -> {
+            jd.update();
+            return jd.state() == LobbyState.STARTED;
+        });
+        FakeWorld danWorld = new FakeWorld();
+        SetupSession dan = jd.handOver(danWorld, danWorld);
+        setups.add(dan);
+        assertTrue(dan.devTools(), "the newcomer's setup has the others' developer tools");
+
+        FactionPick pick = new FactionPick("HUMAN", "Dan's", "", new byte[0], 50, 60);
+        dan.pick(pick);
+        FactionPick[] got = new FactionPick[1];
+        playUntil("Dan's pick at the host", () -> (got[0] = host.takeJoinPick()) != null);
+        host.answerJoinPick(null);
+        playUntil("the host's answer at Dan", () -> dan.takeJoinPicked() != null);
+        SetupSession host2 = host.restart(4, 37, got[0], 1500, new byte[Pieces.PIECE_BYTES + 5]);
+        SetupSession[] next = new SetupSession[3];
+        SetupSession[] olds = {bob, cid, dan};
+        until("the restart at every joined PC", () -> {
+            host2.update();
+            boolean all = true;
+            for (int i = 0; i < 3; i++) {
+                if (next[i] == null)
+                    next[i] = olds[i].takeRestart();
+                all &= next[i] != null;
+            }
+            return all;
+        });
+        setups.clear();
+        setups.add(host2);
+        setups.addAll(List.of(next));
+        for (SetupSession s : setups)
+            assertTrue(s.devTools(), "every PC's restarted session keeps the developer tools");
+    }
+
     @Test
     void aPlayerJoinsTheRunningGameAndEveryPcRestartsWithThem() throws Exception {
         playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());

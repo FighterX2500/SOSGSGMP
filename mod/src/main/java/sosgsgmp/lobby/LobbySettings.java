@@ -13,8 +13,11 @@ import sosgsgmp.setup.TitlesMode;
  *        into it on the real political map (spec §5 World, SOS-187); off, the classic setup. A resume plays its saved
  *        world, so it is off there
  * @param titles which titles the factions hold (spec §5 Titles); a resume's are its campaign's
+ * @param devTools test tooling, never offered to players: the host's {@value #DEVTOOLS_VARIABLE} is set, and every PC's
+ *        engine session has the game's developer debug panels on (spec §4, plan debug-panel-sync.md §3.1)
  */
-public record LobbySettings(String difficulty, int maxPlayers, Resume resume, boolean livingWorld, TitlesMode titles) {
+public record LobbySettings(String difficulty, int maxPlayers, Resume resume, boolean livingWorld, TitlesMode titles,
+        boolean devTools) {
 
     /** A campaign save to resume: only its players can join, and every PC loads its own save of that number. */
     public record Resume(Campaign campaign, int number) {
@@ -31,6 +34,8 @@ public record LobbySettings(String difficulty, int maxPlayers, Resume resume, bo
      * running game takes the first free NPC slot above the last player's, usually above 15 (SOS-190).
      */
     public static final int MAX_SLOTS = 64;
+    /** The host's test switch for the developer debug panels (decision D2): {@code 1} on; unset, empty or {@code 0} off. */
+    public static final String DEVTOOLS_VARIABLE = "SOSGSGMP_DEVTOOLS";
 
     public LobbySettings {
         if (difficulty == null || difficulty.isEmpty())
@@ -44,6 +49,11 @@ public record LobbySettings(String difficulty, int maxPlayers, Resume resume, bo
             throw new IllegalArgumentException("SOSGSGMP: a resume builds no world, living or classic");
         if (titles == null)
             throw new IllegalArgumentException("SOSGSGMP: lobby without a titles setting");
+    }
+
+    /** Settings without developer tools, as players always have them. */
+    public LobbySettings(String difficulty, int maxPlayers, Resume resume, boolean livingWorld, TitlesMode titles) {
+        this(difficulty, maxPlayers, resume, livingWorld, titles, false);
     }
 
     /** Settings with no titles. */
@@ -64,11 +74,32 @@ public record LobbySettings(String difficulty, int maxPlayers, Resume resume, bo
 
     /** These settings with the living world on or off (SOS-187). */
     public LobbySettings withLivingWorld(boolean on) {
-        return new LobbySettings(difficulty, maxPlayers, resume, on, titles);
+        return new LobbySettings(difficulty, maxPlayers, resume, on, titles, devTools);
     }
 
     /** These settings with {@code mode}'s titles (spec §5 Titles). */
     public LobbySettings withTitles(TitlesMode mode) {
-        return new LobbySettings(difficulty, maxPlayers, resume, livingWorld, mode);
+        return new LobbySettings(difficulty, maxPlayers, resume, livingWorld, mode, devTools);
+    }
+
+    /** These settings with the developer tools on or off (test tooling, decision D2). */
+    public LobbySettings withDevTools(boolean on) {
+        return new LobbySettings(difficulty, maxPlayers, resume, livingWorld, titles, on);
+    }
+
+    /** The host's {@value #DEVTOOLS_VARIABLE}, read once by the menu: whether the lobbies it hosts have developer tools. */
+    public static boolean devToolsFromEnvironment() {
+        return parseDevTools(System.getenv(DEVTOOLS_VARIABLE));
+    }
+
+    /** {@value #DEVTOOLS_VARIABLE}'s value: {@code 1} on; null, blank or {@code 0} off; anything else fails, naming it. */
+    public static boolean parseDevTools(String value) {
+        if (value == null || value.isBlank())
+            return false;
+        return switch (value.strip()) {
+            case "1" -> true;
+            case "0" -> false;
+            default -> throw new IllegalArgumentException("SOSGSGMP: " + DEVTOOLS_VARIABLE + " is '" + value + "'; 1 turns the developer tools on, 0 or nothing leaves them off");
+        };
     }
 }

@@ -39,6 +39,8 @@ public final class HostedSetup implements SetupSession {
     private final String difficulty;
     /** The lobby's world: a living world, where every player settles on the built world (SOS-187, SOS-214). */
     private final boolean livingWorld;
+    /** The lobby's developer tools (decision D2), for a PC that joins the running game too. */
+    private final boolean devTools;
     /** The lobby's titles setting, a resume's its campaign's (spec §5 Titles). */
     private final TitlesMode titles;
     /** A living world built to settle on, until this PC takes it to load; null otherwise. */
@@ -184,6 +186,7 @@ public final class HostedSetup implements SetupSession {
         this.factionWorld = factionWorld;
         this.difficulty = settings.difficulty();
         this.livingWorld = settings.livingWorld();
+        this.devTools = settings.devTools();
         this.titles = settings.titles();
         this.joined = new HashMap<>(joined);
         this.players = new ArrayList<>(players);
@@ -405,6 +408,11 @@ public final class HostedSetup implements SetupSession {
     @Override
     public TitlesMode titles() {
         return titles;
+    }
+
+    @Override
+    public boolean devTools() {
+        return devTools;
     }
 
     /** A vote's opening or result: every PC hears it, this one too, in the host's order. */
@@ -885,7 +893,8 @@ public final class HostedSetup implements SetupSession {
         candidate = new Candidate(peer, nextPlayerId(), known == null ? h.name() : known.name(), h.playerKey(),
                 known == null ? -1 : known.slot());
         node.send(peer, new Message.Welcome(candidate.id, new LobbySettings(difficulty, LobbySettings.MAX_PLAYERS)
-                .withTitles(titles))); // a newcomer picks titles as the campaign's setting says (spec §5 Titles)
+                .withTitles(titles) // a newcomer picks titles as the campaign's setting says (spec §5 Titles)
+                .withDevTools(devTools))); // and its engine session has the others' developer tools
         node.send(peer, new Message.Running(known != null));
         notes.add(h.name() + (known == null ? " asks to join the running game" : " asks to come back from a freeze, slot " + known.slot()));
     }
@@ -1031,7 +1040,7 @@ public final class HostedSetup implements SetupSession {
             node.send(peer, roster);
         notes.add(note);
         replaced = true; // not left: the connection stays with the new setup, and this one sends nothing more
-        LobbySettings s = LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number()));
+        LobbySettings s = LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number())).withDevTools(devTools);
         // a restart has nobody missing: nothing is frozen or removed at its start
         HostedSetup h = new HostedSetup(node, joined2, players2, keys2, world, factionWorld, s, chat, builds, joined2.keySet(), false);
         h.restartInfo = r;

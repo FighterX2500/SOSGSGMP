@@ -35,6 +35,7 @@ class ProtocolTest {
             new Message.Welcome(3, new LobbySettings("hard", 16)),
             new Message.Welcome(5, new LobbySettings("hard", 16).withLivingWorld(true)),
             new Message.Welcome(6, new LobbySettings("hard", 16).withTitles(sosgsgmp.setup.TitlesMode.HOST)),
+            new Message.Welcome(7, new LobbySettings("hard", 16).withTitles(sosgsgmp.setup.TitlesMode.HOST).withDevTools(true)),
             new Message.Roster(List.of(new LobbyPlayer(0, "Ann", true), new LobbyPlayer(5, "Bøb", false))),
             new Message.Refused(Refusal.FULL),
             new Message.Hello("Bob", 7L, new Builds("0.71.44", 1, 2, new GameFiles(-5, List.of(
@@ -90,6 +91,8 @@ class ProtocolTest {
             new Message.Resync(1, 0, 0, 1, new byte[0]),
             new Message.Resync(Integer.MAX_VALUE, Long.MAX_VALUE, 2, 3, new byte[Pieces.PIECE_BYTES]),
             new Message.Welcome(3, LobbySettings.resuming(new LobbySettings.Resume(CampaignStoreTest.CAMPAIGN_FOR_TESTS, 12))),
+            new Message.Welcome(4, LobbySettings.resuming(new LobbySettings.Resume(CampaignStoreTest.CAMPAIGN_FOR_TESTS, 12))
+                    .withDevTools(true)),
             new Message.SaveAt(new SaveOrder(1, 0, CampaignRecord.Kind.SAVE, 0, CampaignStoreTest.CAMPAIGN_FOR_TESTS, false)),
             new Message.SaveAt(new SaveOrder(Integer.MAX_VALUE, Long.MAX_VALUE, CampaignRecord.Kind.AUTO, 10, CampaignStoreTest.CAMPAIGN_FOR_TESTS, true)),
             new Message.Saved(2, Long.MIN_VALUE, ""),
@@ -169,6 +172,16 @@ class ProtocolTest {
         byte[] start = Protocol.encode(new Message.Start(false));
         start[1] = 1;
         assertEquals(new Message.Unsupported(1), Protocol.decode(start));
+    }
+
+    @Test
+    void aWelcomeOfVersion37WithoutTheDeveloperToolsSwitchIsUnsupported() throws IOException {
+        // version 38 added the switch: a PC of the older layout is refused as another version, never read as on or off
+        byte[] welcome = Protocol.encode(new Message.Welcome(1, new LobbySettings("hard", 16)));
+        welcome[1] = 37;
+        assertEquals(new Message.Unsupported(37), Protocol.decode(welcome));
+        assertFalse(((Message.Welcome) Protocol.decode(Protocol.encode(new Message.Welcome(1, new LobbySettings("hard", 16)))))
+                .settings().devTools(), "a lobby without the variable keeps the developer tools off");
     }
 
     @Test

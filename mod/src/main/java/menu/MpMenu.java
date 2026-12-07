@@ -22,6 +22,7 @@ import sosgsgmp.campaign.DataLayout;
 import sosgsgmp.game.DataFolders;
 import sosgsgmp.lobby.Builds;
 import sosgsgmp.lobby.LobbyPrefs;
+import sosgsgmp.lobby.LobbySettings;
 import sosgsgmp.net.SteamNode;
 import sosgsgmp.session.LobbySession;
 import util.info.INFO;
@@ -47,6 +48,8 @@ final class MpMenu {
 	final MpInviteWatch invites;
 	/** Test tooling: the autopilot, or null in play. */
 	final MpAutopilot autopilot = MpAutopilot.fromEnv();
+	/** Test tooling (decision D2): the lobbies this PC hosts have developer tools, from SOSGSGMP_DEVTOOLS; read once. */
+	final boolean devTools = LobbySettings.devToolsFromEnvironment();
 	private final Path prefsFile;
 
 	/**

@@ -532,14 +532,14 @@ public final class MpAutopilot {
 		if (!resume)
 			// as Create Lobby: the remembered mode, or the game's first when none is (a fresh profile)
 			return new LobbySettings(difficulty.isEmpty() ? mp.modes.keys[mp.modes.index(mp.prefs.difficulty)] : difficulty,
-					Math.max(players, 2)).withLivingWorld(living).withTitles(titles);
+					Math.max(players, 2)).withLivingWorld(living).withTitles(titles).withDevTools(mp.devTools);
 		List<CampaignRecord> all = MpSaves.store().all();
 		if (all.isEmpty())
 			throw new IllegalStateException("SOSGSGMP: " + VARIABLE + " resume=1, but this data folder has no campaign save");
 		CampaignRecord r = all.get(0);
 		event("resume", "\"campaign\":\"" + Long.toHexString(r.campaign().id()) + "\",\"number\":" + r.number() + ",\"file\":\""
 				+ clean(r.file()) + "\"");
-		return LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number()));
+		return LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number())).withDevTools(mp.devTools);
 	}
 
 	/** The lobby screen, every frame: the host starts once every player is in. */

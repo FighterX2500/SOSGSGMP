@@ -452,6 +452,8 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			settings.add(",  living world");
 		if (ls != null && ls.titles() != TitlesMode.NONE)
 			settings.add(",  titles: ").add(ls.titles().label);
+		if (ls != null && ls.devTools()) // test tooling, decision D2: never in a lobby players make
+			settings.add(",  Developer tools (test) on");
 		settings.color(COLORS.label);
 		settings.adjustWidth(); // wraps at the block's width: a living world's line is longer than the block (SOS-187)
 
