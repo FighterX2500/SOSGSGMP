@@ -201,7 +201,8 @@ Commits on `debug-panels` (not pushed):
 - `93bbbca` twopc: --devtools for a test session, --cmd for commands at a step
 - `14ad8b5` debugsweep places every placer through Engine.devPlace
 - `4f1ea57` Docs: the developer tools test switch, the debug panel buttons and the sweep
-- after review: `9f968d2` DebugSweep keeps the engine out (ADR 0007); `6893c76` hook M8's row without a card key; and this docs commit.
+- after review: `9f968d2` DebugSweep keeps the engine out (ADR 0007); `6893c76` hook M8's row without a card key; `7bfd517` docs.
+- owner's requests: `67df65e` autopilot commands debugpress and debugplace; `f05fa17` the autopilot lands through the game's own tool; and this docs commit.
 
 **Built:**
 
@@ -241,6 +242,18 @@ Commits on `debug-panels` (not pushed):
     - Why it can't simply switch: a player's landing reaches `PlacableFixedTool.click(GameWindow)`, which takes its tile from `window.tile()`. The window updates that tile from the mouse every frame, in a private `SubMouse`. To land there from code, the autopilot would have to write that private mouse after the window's update and before the click (reflection on several members, and the order within a frame matters), or move the OS cursor (unreliable with three games on one PC, or on a locked screen).
     - `view/tool` is the engine's to patch (no game file is patched by both), so the mod can't add a hook there.
     - **Proposed for the engine:** a test call that runs the armed tool's click as if the mouse were on a given tile (for example `Engine.toolClickAt(tx, ty)`). The autopilot would then arm the placer with `VIEW.s().tools.place(landingParty)`, call it, and every new-game twopc run would land as a player does.
+    - **Done later the same day:** the engine added `Engine.toolClickAt`, and the autopilot now lands through it (next item).
+- **Single-entry commands** (owner's request, for scripting a test setup such as a save prepared with chosen entries):
+  - `debugpress general|world|city <key...>` presses one entry through `Engine.devPress`.
+  - `debugplace world|city <x1> <y1> <w> <h> <key...>` places one placer over those tiles through `Engine.devPlace`.
+  - The key is the rest of the line, its words joined by one space and lower-cased, as the panels' maps hold keys. So a key with two spaces in a row can't be typed.
+  - Each writes a `debugpress` event and answers with its result. Both are refused while developer tools are off; a malformed command answers `failed:` with its usage.
+  - The words are parsed in plain Java (`sosgsgmp.session.DebugCommand`, 4 tests). The sweep presses through the same method (`MpDebugSweep.press`).
+- **The autopilot's landing** (`WorldSetupAdapter.landAt`):
+  - It finds its spot as before (`MpAutopilot.fits`), arms vanilla's landing party placer with `VIEW.s().tools.place`, and calls `Engine.toolClickAt` at that tile. Then `place(null)` puts the default tool back, so the city view doesn't keep the landing tool.
+  - It uses the city view's tool manager, not the landing view's own (`SettViewStart`), which is private. Both reach the same `PlacableFixedTool.click` and its hooks.
+  - When the engine finds no armed tool, the `landfail` event says so.
+  - Checked by compiling only; the first twopc new-game run shows it.
 
 **Open points:**
 
