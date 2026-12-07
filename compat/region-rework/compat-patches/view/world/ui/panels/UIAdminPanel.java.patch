@@ -1,0 +1,12 @@
+--- a/view/world/ui/panels/UIAdminPanel.java
++++ b/view/world/ui/panels/UIAdminPanel.java
+@@ -104,3 +104,3 @@
+             public void update(GText text) {
+-                GFORMAT.iofk(text, RD.ESTATES().getCurrentEstateCount(), (int)RD.ESTATES().maxEstates.get(FACTIONS.player()));
++                GFORMAT.iofk(text, RD.ESTATES().getCurrentEstateCount(FACTIONS.player()), (int)RD.ESTATES().maxEstates.get(FACTIONS.player())); // SOSGSGMP-RR: this PC's human's
+             }
+@@ -111,3 +111,3 @@
+             public void update(GText text) {
+-                GFORMAT.perc(text, RD.ESTATES().getConsumptionMultiplier());
++                GFORMAT.perc(text, RD.ESTATES().getConsumptionMultiplier(FACTIONS.player())); // SOSGSGMP-RR: this PC's human's
+             }

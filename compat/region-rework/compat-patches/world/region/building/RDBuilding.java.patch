@@ -1,0 +1,7 @@
+--- a/world/region/building/RDBuilding.java
++++ b/world/region/building/RDBuilding.java
+@@ -374,3 +374,3 @@
+ 
+-        if (reg.faction() == FACTIONS.player()) {
++        if (reg.faction() instanceof game.faction.player.Player) { // SOSGSGMP-RR: every human pays for its own regions' buildings
+             int cr = this.levels.get(level).cost - this.levels.get(RD.BUILDINGS().tmp().level(this, reg)).cost;
