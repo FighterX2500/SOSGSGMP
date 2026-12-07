@@ -69,25 +69,36 @@ With the mods disabled in the launcher, the game is vanilla again; neither mod c
 ## Building
 
 You need:
-- a JDK 21 or newer (`JAVA_HOME` set). The commands below are for Windows, where development happens. On macOS or Linux, `./gradlew compileJava compileTestJava test` works too: first put `systemProp.javax.net.ssl.trustStoreType=PKCS12` in `~/.gradle/gradle.properties`, since the project's `Windows-ROOT` trust store exists only on Windows. `installMod` needs `APPDATA`, so there you copy the mod folder into the `mods` folder (see [Playing](#playing)) by hand;
+- Windows, Linux or macOS. Development happens on Windows, and the multi-game test tools (`tools/twopc.py`, `raid3.py`, `battles3.py` and the like) run only there;
+- a JDK 21 or newer (`JAVA_HOME` set);
+- `git` on the `PATH` (the build applies the mod's hooks with `git apply`);
 - Songs of Syx V71, build 71.44 (the build refuses any other);
-- SOSDET built first: by default the build reads `..\SOSDET\build\mod\SOSDET\V71\script\SOSDET.jar` (set `SOSDET_DIR` to change it). Build it with `gradlew.bat assemble` there ([SOSDET's README](https://github.com/FighterX2500/Songs-of-Syx-Deterministic-Engine#building)).
+- SOSDET built first: by default the build reads `../SOSDET/build/mod/SOSDET/V71/script/SOSDET.jar` (set `SOSDET_DIR` to change it). Build it with `gradlew.bat assemble` there ([SOSDET's README](https://github.com/FighterX2500/Songs-of-Syx-Deterministic-Engine#building)).
 
-Set `SOS_GAME_DIR` to the game folder, the one that holds `SongsOfSyx.jar`, then build:
+Set `SOS_GAME_DIR` to the game folder, the one that holds `SongsOfSyx.jar`, then build. On Windows:
 
 ```
 set SOS_GAME_DIR=C:\Program Files (x86)\Steam\steamapps\common\Songs of Syx
 gradlew.bat build
 ```
 
-The result is the mod folder `build\mod\SOSGSGMP`.
+On Linux or macOS:
+
+```
+export SOS_GAME_DIR="/path/to/Songs of Syx"
+./gradlew build
+```
+
+The result is the mod folder `build/mod/SOSGSGMP`. If the first build's downloads fail with a certificate error on Windows, antivirus HTTPS scanning (Avast's Web Shield, for example) is the usual cause: add `systemProp.javax.net.ssl.trustStoreType=Windows-ROOT` to your own `%USERPROFILE%\.gradle\gradle.properties`.
+
+The commands below are written for Windows; on Linux and macOS use `./gradlew` in place of `gradlew.bat`.
 
 | Command | What it does |
 | --- | --- |
 | `gradlew.bat compileJava compileTestJava` | Fast check |
 | `gradlew.bat test` | Tests |
 | `gradlew.bat build` | Tests, the jar check and the mod folder |
-| `gradlew.bat installMod` | Copies the mod to `%APPDATA%\songsofsyx\mods\SOSGSGMP`; enable it in the launcher after SOSDET |
+| `gradlew.bat installMod` | Copies the mod to the game's `mods` folder (`%APPDATA%\songsofsyx\mods\SOSGSGMP` on Windows); enable it in the launcher after SOSDET |
 | `gradlew.bat uninstallMod` | Removes it again |
 
 Two-PC tests: `python tools\twopc.py` plays a whole game by itself on this PC (the host) and on a second PC (the joiner). `python tools\collect.py --remote user@address` zips both PCs' logs and crash files.
