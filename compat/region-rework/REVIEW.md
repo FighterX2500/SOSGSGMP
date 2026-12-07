@@ -170,7 +170,7 @@ In the engine's world part `FACTIONS.player()` is the human the world works on n
 
 Every `FACTIONS.player()` Region rework adds, and its lines in the shared files:
 
-- `RDDeficits` (111, 144, 147): the resolution uses the current human (`RD.update` makes each current in turn); the region it sends the caravan to is drawn with the game's `RND`, the engine's seeded stream in the world part. The caravan, a picture of the resolution, may be null (no free caravan): Region rework then threw; now the picture is skipped and the deficit still resolves.
+- `RDDeficits` (111, 144, 147): the resolution uses the current human (`RD.update` makes each current in turn); the region it sends the caravan to is drawn with the game's `RND`, the engine's seeded stream in the world part. The caravan, a picture of the resolution, may be null (no free caravan): Region rework then threw; now the picture is skipped and the deficit still resolves. A human with no regions or no capital sends no caravan at all (no region to draw from, none to leave from); its supplies still resolve the deficit.
 - `RDEstates` (40, 55), `RDResettlement` (19, 37): the region's realm (above).
 - `RDUpgrades.setLevel` (68): checks the level's requirements for `FACTIONS.player()`; it is called only from the upgrade command's applier (the issuer current, its unlocks read from its report) or in single player. Kept.
 - `Creator` (merged 567, 590, 614): the "lacking input" boosts apply to every human's region with its own human's deficits (`!(faction instanceof Player)` for "not a human"). 810 and 815 are vanilla's.
