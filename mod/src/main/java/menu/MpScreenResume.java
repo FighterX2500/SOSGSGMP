@@ -193,7 +193,7 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 			error.clear().add("This PC's player key isn't in the campaign any more (its lobby settings were reset), so it can't host it.");
 			return false;
 		}
-		LobbySettings settings = LobbySettings.resuming(new LobbySettings.Resume(c, r.number()));
+		LobbySettings settings = LobbySettings.resuming(new LobbySettings.Resume(c, r.number())).withDevTools(mp.devTools);
 		if (steam) {
 			mp.invites.stop(); // Steam runs once in the process (SOS-103)
 			SteamNode node = SteamNode.host(SteamworksPort::lease, LobbySettings.MAX_PLAYERS); // room for a player joining later (SOS-190)

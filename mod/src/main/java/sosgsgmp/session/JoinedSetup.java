@@ -43,6 +43,8 @@ public final class JoinedSetup implements SetupSession {
     private byte[] save;
     /** The lobby's world: a living world, where this PC's player settles on the host's built world (SOS-187). */
     private final boolean livingWorld;
+    /** The host's lobby has developer tools on (decision D2). */
+    private final boolean devTools;
     /** The lobby's titles setting, a resume's its campaign's (spec §5 Titles). */
     private final TitlesMode titles;
     private Pieces.Receiver settleParts = new Pieces.Receiver();
@@ -100,22 +102,25 @@ public final class JoinedSetup implements SetupSession {
      */
     JoinedSetup(Node node, int localId, List<LobbyPlayer> players, MapWorld world, FactionWorld factionWorld,
             LobbySettings.Resume resume, boolean livingWorld, Chat chat, Builds builds) {
-        this(node, localId, players, world, factionWorld, resume, livingWorld, TitlesMode.NONE, chat, builds, false, false);
+        this(node, localId, players, world, factionWorld, resume, livingWorld, TitlesMode.NONE, chat, builds, false, false,
+                false);
     }
 
     /**
      * {@code candidate}: this PC asked to join a running game (hot-join, SOS-190), and the host let it in.
      * {@code freezeMissing}: the host's Start froze a resume's missing players instead of removing them.
+     * {@code devTools}: the host's lobby has developer tools on (decision D2).
      */
     JoinedSetup(Node node, int localId, List<LobbyPlayer> players, MapWorld world, FactionWorld factionWorld,
             LobbySettings.Resume resume, boolean livingWorld, TitlesMode titles, Chat chat, Builds builds,
-            boolean candidate, boolean freezeMissing) {
+            boolean candidate, boolean freezeMissing, boolean devTools) {
         if (freezeMissing && resume == null)
             throw new IllegalArgumentException("SOSGSGMP: missing players frozen at the start of a game that resumes nothing");
         this.candidate = candidate;
         this.freezeMissing = freezeMissing;
         this.node = node;
         this.livingWorld = livingWorld;
+        this.devTools = devTools;
         this.titles = resume != null ? resume.campaign().titles() : titles;
         this.chat = chat;
         this.builds = builds;
@@ -242,6 +247,11 @@ public final class JoinedSetup implements SetupSession {
     @Override
     public TitlesMode titles() {
         return titles;
+    }
+
+    @Override
+    public boolean devTools() {
+        return devTools;
     }
 
     /** Nothing: only the host counts the votes. */
@@ -623,7 +633,8 @@ public final class JoinedSetup implements SetupSession {
     private void restart(Message.Restart r) {
         // a restart has nobody missing: nothing is frozen or removed at its start
         JoinedSetup next = new JoinedSetup(node, localPlayerId(), players, world, factionWorld,
-                new LobbySettings.Resume(r.campaign(), r.number()), false, r.campaign().titles(), chat, builds, false, false);
+                new LobbySettings.Resume(r.campaign(), r.number()), false, r.campaign().titles(), chat, builds, false, false,
+                devTools); // the restarted session keeps the developer tools
         next.restartInfo = r;
         next.log = log; // the same file goes on (SOS-246)
         if (r.rejoins() && rejoinFiles == null) {

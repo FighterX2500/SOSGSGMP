@@ -72,6 +72,12 @@ public interface SetupSession {
     /** The lobby's titles setting (spec §5 Titles): who picks titles, and which every faction holds. */
     TitlesMode titles();
 
+    /**
+     * Test tooling (decision D2): the host's lobby has developer tools on, so this PC's engine session turns the game's
+     * developer debug panels on at its start. Off in every lobby players make.
+     */
+    boolean devTools();
+
     /** The titles setting when this PC's player picks titles in the setup (spec §5 Titles); null when they pick none. */
     default TitlesMode titlesToPick() {
         return titles().picks(isHost()) ? titles() : null;

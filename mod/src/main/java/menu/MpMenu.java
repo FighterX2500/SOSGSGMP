@@ -22,6 +22,7 @@ import sosgsgmp.campaign.DataLayout;
 import sosgsgmp.game.DataFolders;
 import sosgsgmp.lobby.Builds;
 import sosgsgmp.lobby.LobbyPrefs;
+import sosgsgmp.lobby.LobbySettings;
 import sosgsgmp.net.SteamNode;
 import sosgsgmp.session.LobbySession;
 import util.info.INFO;
@@ -47,6 +48,12 @@ final class MpMenu {
 	final MpInviteWatch invites;
 	/** Test tooling: the autopilot, or null in play. */
 	final MpAutopilot autopilot = MpAutopilot.fromEnv();
+	/** Test tooling (decision D2): SOSGSGMP_DEVTOOLS as this PC's environment has it, read once. */
+	private final String devToolsValue = System.getenv(LobbySettings.DEVTOOLS_VARIABLE);
+	/** The lobbies this PC hosts have developer tools. */
+	final boolean devTools = LobbySettings.parseDevTools(devToolsValue);
+	/** Why SOSGSGMP_DEVTOOLS is ignored, shown in the lobby this PC hosts; null when it isn't. */
+	final String devToolsProblem = LobbySettings.devToolsProblem(devToolsValue);
 	private final Path prefsFile;
 
 	/**
@@ -114,6 +121,8 @@ final class MpMenu {
 	private MpMenu(Menu menu, MpInviteWatch invites) {
 		this.menu = menu;
 		this.invites = invites;
+		if (devToolsProblem != null)
+			LOG.ln("SOSGSGMP: " + devToolsProblem);
 		DataLayout layout = DataFolders.layout();
 		prefsFile = layout.lobbyPrefs();
 		prefs = loadPrefs(layout.lobbyPrefsToRead()); // an older version's file until it moves; saved to the new one (SOS-155)

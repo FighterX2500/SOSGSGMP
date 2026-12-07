@@ -532,14 +532,14 @@ public final class MpAutopilot {
 		if (!resume)
 			// as Create Lobby: the remembered mode, or the game's first when none is (a fresh profile)
 			return new LobbySettings(difficulty.isEmpty() ? mp.modes.keys[mp.modes.index(mp.prefs.difficulty)] : difficulty,
-					Math.max(players, 2)).withLivingWorld(living).withTitles(titles);
+					Math.max(players, 2)).withLivingWorld(living).withTitles(titles).withDevTools(mp.devTools);
 		List<CampaignRecord> all = MpSaves.store().all();
 		if (all.isEmpty())
 			throw new IllegalStateException("SOSGSGMP: " + VARIABLE + " resume=1, but this data folder has no campaign save");
 		CampaignRecord r = all.get(0);
 		event("resume", "\"campaign\":\"" + Long.toHexString(r.campaign().id()) + "\",\"number\":" + r.number() + ",\"file\":\""
 				+ clean(r.file()) + "\"");
-		return LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number()));
+		return LobbySettings.resuming(new LobbySettings.Resume(r.campaign(), r.number())).withDevTools(mp.devTools);
 	}
 
 	/** The lobby screen, every frame: the host starts once every player is in. */
@@ -1176,7 +1176,10 @@ public final class MpAutopilot {
 		event("loading", "");
 	}
 
-	/** The landing party at the first spot from the city's centre where it fits, as a click there places it. */
+	/**
+	 * The landing party at the first spot from the city's centre where it fits, placed through the game's own tool as a
+	 * player's click there places it (WorldSetupAdapter.landAt), so every new-game run lands as a player does.
+	 */
 	private boolean landParty() {
 		PlacableFixed p = SETT.PLACERS().landingParty;
 		int c = SETT.TWIDTH / 2;
@@ -1187,13 +1190,11 @@ public final class MpAutopilot {
 			if (found < 0)
 				continue;
 			int cx = found >> 16, cy = found & 0xFFFF;
-			p.init(cx, cy);
-			int x1 = cx - p.width() / 2, y1 = cy - p.height() / 2;
-			for (int dy = 0; dy < p.height(); dy++)
-				for (int dx = 0; dx < p.width(); dx++)
-					p.place(x1 + dx, y1 + dy, dx, dy);
-			p.afterPlaced(x1, y1);
-			return true;
+			String why = new sosgsgmp.game.WorldSetupAdapter().landAt(cx, cy);
+			if (why == null)
+				return true;
+			landWhy = "the landing party fits at " + cx + "," + cy + ": " + why;
+			return false;
 		}
 		landWhy = "city " + SETT.TWIDTH + ", placer " + p.width() + "x" + p.height() + ": " + whole + " spots refused whole (last: "
 				+ wholeWhy + "), " + tiles + " by a tile (last at " + tileAt + ")";
@@ -1619,7 +1620,18 @@ public final class MpAutopilot {
 	/** Event lines not yet in the file. */
 	private final StringBuilder unwritten = new StringBuilder();
 
-	private static String clean(String s) {
-		return s == null ? "" : s.replace('"', '\'').replace('\\', '/').replace('\n', ' ');
+	/**
+	 * {@code s} for an event's JSON string: quotes become apostrophes, backslashes slashes and control characters (line
+	 * ends, tabs) spaces; null is empty. Every autopilot event's text goes through it.
+	 */
+	static String clean(String s) {
+		if (s == null)
+			return "";
+		StringBuilder b = new StringBuilder(s.length());
+		for (int i = 0; i < s.length(); i++) {
+			char c = s.charAt(i);
+			b.append(c == '"' ? '\'' : c == '\\' ? '/' : c < ' ' ? ' ' : c);
+		}
+		return b.toString();
 	}
 }

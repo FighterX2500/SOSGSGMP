@@ -33,7 +33,7 @@ import sosgsgmp.setup.TitlesMode;
 public final class Protocol {
 
     /** Raise whenever any message's layout changes. */
-    public static final int VERSION = 37;
+    public static final int VERSION = 38;
 
     /** Largest message accepted, in bytes. */
     public static final int MAX_MESSAGE = 64 * 1024;
@@ -99,6 +99,7 @@ public final class Protocol {
                     out.writeByte(w.settings().maxPlayers());
                     out.writeBoolean(w.settings().livingWorld());
                     out.writeByte(w.settings().titles().ordinal());
+                    out.writeBoolean(w.settings().devTools()); // version 38: the test switch (decision D2)
                     LobbySettings.Resume resume = w.settings().resume();
                     out.writeBoolean(resume != null);
                     if (resume != null) {
@@ -599,11 +600,12 @@ public final class Protocol {
         int max = in.readUnsignedByte();
         boolean livingWorld = in.readBoolean();
         TitlesMode titles = titles(in);
+        boolean devTools = in.readBoolean();
         LobbySettings.Resume resume = null;
         try {
             if (in.readBoolean())
                 resume = new LobbySettings.Resume(campaign(in), in.readInt());
-            return new LobbySettings(difficulty, max, resume, livingWorld, titles);
+            return new LobbySettings(difficulty, max, resume, livingWorld, titles, devTools);
         } catch (IllegalArgumentException e) {
             throw new IOException(e.getMessage(), e);
         }

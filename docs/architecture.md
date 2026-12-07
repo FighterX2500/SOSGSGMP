@@ -82,6 +82,13 @@ The connection is a star: a peer sends to the host, which feeds its own engine a
 - **Size and compression.** Pieces of at most 48 KB, under the 64 KB message cap. Each stream a PC makes runs through its own Deflater, flushed after every send (SOS-96); city reports shrink 13–16 times. The playtest log's status line carries the rates.
 - **Versions.** Every message starts with the protocol version (`Protocol.VERSION`); one of another version decodes as `Unsupported`, so a PC of another version can't join. A Steam lobby also carries the version, so the list names such a host at once.
 
+## Test switches
+
+Test tooling reads environment variables, never set in play: `SOSGSGMP_AUTOPILOT` (`menu.MpAutopilot`), `SOSGSGMP_NETEM` (`NetConditions`) and `SOSGSGMP_DEVTOOLS` ([debug-panel-sync.md](plan/debug-panel-sync.md), spec §4).
+
+- **Developer tools** (`SOSGSGMP_DEVTOOLS=1`): only the host's counts. The multiplayer menu reads it once (`MpMenu.devTools`, `LobbySettings.parseDevTools`; any value but `1`, `0` or nothing is off, with the reason in the log and the host's lobby) and puts it in the settings of every lobby it hosts, new or resumed (`LobbySettings.devTools`). The lobby's Welcome carries it to every joining PC, and to a PC joining the running game (protocol version 38); a restart keeps it. The lobby shows "Developer tools (test) on". At the engine session's start every PC calls `Engine.devTools` with the lobby's value (`WorldSetupAdapter.beginSession`), and the session log says so. With it on, hook M8's top bars have a General button and one for their own view's panel (World on the world map, City in the city), which open the game's debug panels, and the engine turns each click into a command applied on every PC as the player who clicked (SOSDET plan 0024). Nothing persists it: a resumed campaign is a test session only if its host sets the variable again.
+- **The sweep:** the autopilot's `debugsweep` (`menu.MpDebugSweep`, its order and tally in `sosgsgmp.session.DebugSweep`) presses every entry through `Engine.devPress` and `Engine.devPlace`, the paths a click and a drag take; `tools/twopc.py --devtools --cmd WHO:STEP:debugsweep` runs it. `debugpress` and `debugplace` (`sosgsgmp.session.DebugCommand`) press or place one entry the same way, for scripting a test setup.
+
 ## Static state
 
 AGENTS.md forbids mutable static state. Two approved exceptions, each cleared or shared safely across sessions:

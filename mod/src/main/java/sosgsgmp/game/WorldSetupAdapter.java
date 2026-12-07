@@ -398,9 +398,10 @@ public final class WorldSetupAdapter implements FactionWorld {
      * The engine session the setup's load runs in, before the load (as SOSDET's rig starts an own-city run): the host
      * runs the AI general, the others follow its log; this PC's number is its slot; only the world is lockstep. The
      * load draws from the simulation stream seeded with {@code seed}, so every PC loads the same world. The session
-     * holds at step 0 until the game starts.
+     * holds at step 0 until the game starts. {@code devTools}: the lobby's test switch (decision D2), the same on every
+     * PC, turns the game's developer debug panels on in this session.
      */
-    public void beginSession(boolean host, int pc, long startId, int seed) {
+    public void beginSession(boolean host, int pc, long startId, int seed, boolean devTools) {
         if (Engine.active())
             throw new IllegalStateException("SOSGSGMP: an engine session is already running at the setup's load");
         Engine.begin();
@@ -413,6 +414,7 @@ public final class WorldSetupAdapter implements FactionWorld {
         Engine.localBattles(true); // a battle against NPCs runs on its player's PC, the world running on (spec §8)
         Engine.workFolder(DataFolders.layout().engine()); // the battle and view saves stay out of the player's saves (SOS-155)
         Engine.armLoadSeed(loadSeed(seed));
+        Engine.devTools(devTools);
     }
 
     /**
@@ -509,6 +511,29 @@ public final class WorldSetupAdapter implements FactionWorld {
     public void openLanding() {
         if (POP.tot() == 0)
             VIEW.s().clear();
+    }
+
+    /**
+     * Test tooling (the autopilot): this PC's landing party, centred on city tile {@code cx, cy}, placed as a player's
+     * click there places it. The city's tool manager arms vanilla's landing party placer, and the engine clicks the armed
+     * tool at that tile through the same hooks a player's click reaches ({@code Engine.toolClickAt}); then the manager's
+     * default tool is back. Neither disturbs the city view, so a retry each second leaves it alone. Returns null when the
+     * party landed (the city has people, as vanilla's landing view checks), else why not.
+     */
+    public String landAt(int cx, int cy) {
+        VIEW.s().tools.place(SETT.PLACERS().landingParty, null, false);
+        boolean clicked;
+        try {
+            clicked = Engine.toolClickAt(cx, cy);
+        } finally {
+            VIEW.s().tools.place(null, null, false);
+        }
+        if (!clicked)
+            return "the engine's tool click (Engine.toolClickAt) found no armed tool to click in the city's or the world's"
+                    + " tool manager";
+        if (!landed())
+            return "the landing party's tool was clicked at " + cx + "," + cy + ", but the city has no people after it";
+        return null;
     }
 
     /** This PC's landing party is placed: its city has people, as vanilla's landing view checks (SettViewStart). */
