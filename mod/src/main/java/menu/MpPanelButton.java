@@ -6,13 +6,17 @@ import java.util.function.Supplier;
 import init.constant.C;
 import init.sprite.SPRITES;
 import init.sprite.UI.Icon;
+import init.sprite.UI.UI;
 import snake2d.MButt;
 import snake2d.Renderer;
 import snake2d.util.datatypes.COORDINATE;
 import snake2d.util.gui.GuiSection;
 import snake2d.util.gui.renderable.RENDEROBJ;
+import snake2d.util.sprite.SPRITE;
+import sosdet.Engine;
 import sosgsgmp.game.PlayerDeals;
 import util.gui.misc.GBox;
+import view.interrupter.IDebugPanelAbs;
 import view.interrupter.Interrupter;
 import view.main.VIEW;
 import view.sett.SettViewStart;
@@ -24,7 +28,8 @@ import view.world.generator.WorldViewGenerator;
  * directly left of the city/world toggle and the same size. Hook M8 puts them there, in the city's and the world's top
  * bar, in a multiplayer game only. The view's {@code Interrupters.multiplayerPanel} and {@code multiplayerChat}, fields
  * hook M8 adds, hold this load's windows; they set them after every load, so the buttons keep no reference to a session
- * past their view.
+ * past their view. In a test session with developer tools on (decision D2), three more buttons open the game's General,
+ * World and City debug panels, without the launcher's Developer setting.
  */
 public final class MpPanelButton {
 
@@ -39,18 +44,25 @@ public final class MpPanelButton {
 
 	private static final CharSequence HOVER = "Hide or show the multiplayer setup panel.";
 	private static final CharSequence CHAT_HOVER = "Hide or show the chat.";
+	/** The room each debug panel button leaves around its label, in pixels. */
+	private static final int DEBUG_MARGIN = 12;
 
 	private MpPanelButton() {
 	}
 
 	/**
 	 * Hook M8: the city/world toggle with the buttons left of it in a multiplayer game, built as the top bar is (the
-	 * session starts before the game loads); the toggle alone in single player.
+	 * session starts before the game loads, and has its developer tools set by then); the toggle alone in single player.
 	 */
 	public static RENDEROBJ beside(RENDEROBJ toggle, Supplier<Panel> panel, Supplier<Panel> chat) {
 		if (!PlayerDeals.inSession())
 			return toggle;
 		GuiSection s = new GuiSection();
+		if (Engine.devTools()) { // test tooling (decision D2): never in a game players make
+			s.addRightC(0, debugButton("General", "general", toggle, () -> VIEW.inters().debugpanel));
+			s.addRightC(0, debugButton("World", "world map's", toggle, () -> VIEW.world().debug));
+			s.addRightC(0, debugButton("City", "city's", toggle, () -> VIEW.s().debug));
+		}
 		s.addRightC(0, button(SPRITES.icons().l.flags, HOVER, toggle, panel));
 		s.addRightC(0, button(SPRITES.icons().l.event, CHAT_HOVER, toggle, chat));
 		s.addRightC(0, toggle);
@@ -75,6 +87,29 @@ public final class MpPanelButton {
 		};
 		b.body().setDim(size.body().width(), size.body().height());
 		b.hoverInfoSet(hover);
+		return b;
+	}
+
+	/**
+	 * A button that opens one of the game's developer debug panels, as the launcher's Developer setting's cog does, the
+	 * toggle's height and as wide as its label.
+	 */
+	private static RENDEROBJ debugButton(String label, String which, RENDEROBJ size, Supplier<IDebugPanelAbs> debug) {
+		SPRITE text = UI.FONT().S.getText(label);
+		// a top bar button is 36 pixels wide plus the pixels asked for
+		UIPanelTop.Butt b = new UIPanelTop.Butt(text, Math.max(0, text.width() + DEBUG_MARGIN - 36)) {
+			@Override
+			protected void clickA() {
+				debug.get().show();
+			}
+
+			@Override
+			protected void renAction() {
+				selectedSet(debug.get().isActivated());
+			}
+		};
+		b.body().setHeight(size.body().height());
+		b.hoverInfoSet("Developer tools (test session): the " + which + " debug panel. A click applies on every PC as you.");
 		return b;
 	}
 
