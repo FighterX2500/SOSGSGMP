@@ -1,0 +1,23 @@
+--- a/world/entity/caravan/Shipments.java
++++ b/world/entity/caravan/Shipments.java
+@@ -78,6 +78,20 @@
+         return null;
+     }
+ 
++    public Shipment createActualDest(Region start, Region dest, TRADE_TYPE type) {
++        COORDINATE cc = WORLD.PATH().rnd(start);
++        if (cc != null) {
++            Shipment c = create();
++            c.add(cc.x(), cc.y(), dest.faction(), type);
++            if (c.added())
++                return c;
++
++            free.push(c);
++            return null;
++        }
++        return null;
++    }
++
+     @Override
+     protected Shipment create() {
+         if (!free.isEmpty()) {

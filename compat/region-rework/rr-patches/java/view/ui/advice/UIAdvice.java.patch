@@ -1,0 +1,45 @@
+--- a/view/ui/advice/UIAdvice.java
++++ b/view/ui/advice/UIAdvice.java
+@@ -55,6 +55,7 @@
+ import view.ui.message.MessageSection;
+ import view.ui.message.MessageText;
+ import view.world.generator.WorldViewGenerator;
++import world.region.RD;
+ 
+ public class UIAdvice extends GuiSection{
+ 
+@@ -99,6 +100,10 @@
+     private static CharSequence ¤¤Trade = "You are able to trade wares att any price, but it's in your interest to buy low and sell high. You can control this by setting max or min prices in the trade panel.";
+     private static CharSequence ¤¤TradeG = "You are trading all goods at reasonable prices";
+     private static CharSequence ¤¤TradeB = "You are trading some goods at exorbitant prices.";
++
++    private static CharSequence RegionSupplies = "Regions can require goods for their operations. When you have a supply deficit, all regions suffer. Regional Supply Depots in the capital work to solve these deficits. Build a depot or investigate your logistics if you are suffering from deficits.";
++    private static CharSequence RegionSuppliesG = "All your regions have suffient supplies";
++    private static CharSequence RegionSuppliesB = "Your regions are suffering from supply shortages.";
+ 
+ 
+     private static CharSequence ¤¤mAdvice = "Advice";
+@@ -185,7 +190,7 @@
+ 
+             @Override
+             protected void render(SPRITE_RENDERER r, float ds, boolean isActive, boolean isSelected,
+-                    boolean isHovered) {
++                                  boolean isHovered) {
+ 
+                 super.render(r, ds, isActive, isSelected, isHovered);
+                 if (silence)
+@@ -504,6 +509,14 @@
+ 
+         };
+ 
++        new Entry(all, UI.icons().m.gov, RegionSupplies, RegionSuppliesG, RegionSuppliesB) {
++            @Override
++            boolean is() {
++                return RD.DEFICITS().anyDeficits();
++            }
++
++        };
++
+         ArrayList<RENDEROBJ> rows = new ArrayList<RENDEROBJ>(all.size()+1);
+ 
+         for (Entry e : all)

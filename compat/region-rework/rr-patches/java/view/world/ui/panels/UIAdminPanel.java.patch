@@ -1,0 +1,51 @@
+--- a/view/world/ui/panels/UIAdminPanel.java
++++ b/view/world/ui/panels/UIAdminPanel.java
+@@ -2,6 +2,7 @@
+ 
+ import game.boosting.BOOSTABLES;
+ import game.faction.FACTIONS;
++import init.sprite.UI.UI;
+ import snake2d.util.datatypes.DIR;
+ import snake2d.util.gui.GUI_BOX;
+ import snake2d.util.gui.GuiSection;
+@@ -84,8 +85,6 @@
+                         Region r = FACTIONS.player().realm().region(ier.get()+1);
+                         if (r != null)
+                             GFORMAT.iIncr(text, RD.BUILDINGS().costs.GOV.consumed(r));
+-                        text.s();
+-                        text.add(RD.BUILDINGS().costs.GOV.consumed(FACTIONS.player()));
+                     }
+                 });
+ 
+@@ -96,8 +95,30 @@
+             }
+         });
+ 
+-        section.addRelBody(16, DIR.S, bu.createHeight(HEIGHT-section.body().height()-32, true));
++        section.addRelBody(16, DIR.S, bu.createHeight((HEIGHT/2)-section.body().height()-32, true));
+ 
++        GuiSection estates = new GuiSection();
++
++        estates.addRelBody(0, DIR.S, new GStat() {
++            @Override
++            public void update(GText text) {
++                GFORMAT.iofk(text, RD.ESTATES().getCurrentEstateCount(), (int)RD.ESTATES().maxEstates.get(FACTIONS.player()));
++            }
++        }.hv("Used estates / Max estates"));
++
++        estates.addRelBody(0, DIR.S, new GStat() {
++            @Override
++            public void update(GText text) {
++                GFORMAT.perc(text, RD.ESTATES().getConsumptionMultiplier());
++            }
++        }.hv("Estate maintenance rate"));
++
++        GText text = new GText(UI.FONT().S, 8);
++        text.setMaxWidth(250);
++        text.add("Estates can be built in your realm to generate Gov Points. You have a soft maximum for the amount of estates you can maintain. If you build too many, estates will require 10% extra resources for each estate over the limit.");
++        estates.addDown(0, text);
++
++        section.addDown(0, estates);
+     }
+ 
+ }

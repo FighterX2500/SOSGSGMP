@@ -1,0 +1,93 @@
+--- a/view/world/ui/region/PlayInfo.java
++++ b/view/world/ui/region/PlayInfo.java
+@@ -1,12 +1,16 @@
+ package view.world.ui.region;
+ 
+ import game.GAME;
++import game.boosting.BOOSTABLES;
++import game.boosting.BOOSTABLE_O;
+ import game.boosting.tmp.TmpBoostingButt;
+ import game.faction.FACTIONS;
++import game.faction.FWorth;
+ import game.faction.FBanner;
+ import game.faction.diplomacy.DIP;
+ import game.faction.npc.FactionNPC;
+ import game.faction.royalty.opinion.ROPINION;
++import game.raiding.RaidingMap;
+ import init.settings.S;
+ import init.sprite.UI.UI;
+ import snake2d.SPRITE_RENDERER;
+@@ -112,27 +116,6 @@
+ 
+                 @Override
+                 public void hoverInfoGet(GBox b) {
+-
+-                    b.textLL(¤¤DistanceToCapitol);
+-                    b.add(GFORMAT.i(b.text(), RD.DIST().distance().get(g.get())));
+-                    b.NL();
+-                    b.textLL(Dic.¤¤Neighbours);
+-                    b.NL();
+-                    for (RegDist d : WORLD.PATH().regFinder.all(g.get(), Treaty.REG_NEIGHS, WRegSel.DUMMY())) {
+-                        Region reg = d.reg;
+-                        if (reg.faction() == null) {
+-                            b.add(FBanner.rebel.MEDIUM);
+-                        }else {
+-                            b.add(reg.faction().banner().MEDIUM);
+-                        }
+-                        b.textL(reg.info.name());
+-                        b.tab(7);
+-                        b.add(GFORMAT.i(b.text(), d.distance));
+-                        b.NL();
+-                    }
+-
+-                    b.sep();
+-
+                     b.title(RD.DIST().bProximity.name);
+                     b.text(RD.DIST().bProximity.desc);
+                     b.sep();
+@@ -209,12 +192,18 @@
+ 
+                 @Override
+                 public void update(GText text) {
+-                    GFORMAT.iIncr(text, (int)c.bo.get(g.get()));
++                    double value = c.bo == BOOSTABLES.CIVICS().GOV && g.get().faction() != null
++                        ? c.bo.get(g.get().faction())
++                        : c.bo.get(g.get());
++                    GFORMAT.iIncr(text, (int)value);
+                 }
+ 
+                 @Override
+                 public void hoverInfoGet(GBox b) {
+-                    c.hover(b, g.get());
++                    BOOSTABLE_O boostableValue = c.bo == BOOSTABLES.CIVICS().GOV && g.get().faction() != null
++                            ? g.get().faction()
++                            : g.get();
++                    c.hover(b, boostableValue);
+ 
+ 
+ 
+@@ -286,6 +275,7 @@
+         }.hoverTitleSet(¤¤abandon));
+ 
+ 
++        GuiSection s = new GuiSection();
+         GuiSection pop = MiscBasics.info(g);
+         StringInputSprite name = new StringInputSprite(RegionInfo.nameSize, UI.FONT().H2) {
+             @Override
+@@ -294,13 +284,15 @@
+             };
+         };
+         pop.add(new GInput(name), 0, -48);
++        s.add(pop);
++        s.addDownC(2, MiscBasics.prospect(g));
+ 
+         butts.addRightC(0, new GButt.ButtPanel(UI.icons().m.questionmark) {
+ 
+             @Override
+             protected void clickA() {
+                 name.text().clear().add(g.get().info.name());
+-                VIEW.inters().popup.show(pop, this);
++                VIEW.inters().popup.show(s, this);
+             }
+ 
+             @Override

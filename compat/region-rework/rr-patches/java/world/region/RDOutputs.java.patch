@@ -1,0 +1,52 @@
+--- a/world/region/RDOutputs.java
++++ b/world/region/RDOutputs.java
+@@ -27,12 +27,13 @@
+ import world.region.RD.RDInit;
+ import world.region.RD.RDUpdatable;
+ import world.region.pop.RDRace;
++import world.region.updating.Shipper;
+ 
+ public final class RDOutputs {
+ 
+     private static CharSequence ¤¤taxes = "¤Taxes";
+     public static CharSequence ¤¤Squeeze = "¤Squeeze";
+-    public static CharSequence ¤¤SqueezeD = "¤Squeeze this settlement for what it's got. Instantly delivering goods, but devastating the region, and upsetting the populace.";
++    public static CharSequence ¤¤SqueezeD = "¤Squeeze this settlement for what it's got. Instantly delivering goods and some extra denari, but upsetting the populace.";
+     private static CharSequence ¤¤taxD = "¤Taxes are generated from your subjects. Higher tax rate increases taxes, but decreases loyalty.";
+ 
+     static {
+@@ -205,31 +206,10 @@
+ 
+ 
+         f.credits().inc(RD.OUTPUT().MONEY.boost.get(reg)*sqeezeAmountDays, CTYPE.TAX);
+-
+-        int am = 0;
+-        for (RDResource res : RD.OUTPUT().RES) {
+-            am += res.boostYearlyPart.get(reg)*sqeezeAmountDays/TIME.years().bitConversion(TIME.days());
+-            am += res.boost.get(reg)*sqeezeAmountDays;
+-
+-        }
+-
+-        if (am <= 0) {
+-            RD.DEVASTATION().current.incD(reg, 0.5);
+-            squeeze.incD(reg, 0.5);
+-            return;
+-        }
+-        Shipment c = WORLD.ENTITIES().caravans.create(reg, f.capitolRegion(), TRADE_TYPE.tax);
+-        if (c != null) {
+-            for (RDResource res : RD.OUTPUT().RES) {
+-                int a = (int) (res.boostYearlyPart.get(reg)*sqeezeAmountDays/TIME.years().bitConversion(TIME.days()));
+-                a += res.boost.get(reg)*sqeezeAmountDays;
+-                if (a > 0) {
+-                    c.loadAndReserve(res.res, a);
+-                }
+-            }
+-        }
+-        RD.DEVASTATION().current.incD(reg, 0.5);
+         squeeze.incD(reg, 0.5);
++
++        Shipper shipper = RD.UPDATER().getShipper();
++        shipper.setShipOnNextUpdate(reg);
+     }
+ 
+ 

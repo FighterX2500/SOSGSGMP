@@ -1,0 +1,12 @@
+--- a/assets/init/player/titles/THE_BUILDER.txt
++++ b/assets/init/player/titles/THE_BUILDER.txt
+@@ -1,7 +1,8 @@
++__OVERWRITE: true,
+ ICON_I: 12,
+ REQUIRES: {
+ 	GREATERE: {
+-		BUILDING_CIVIC_CENTRE_LEVEL_7: 3,
++		BUILDING_CIVIC_GROWTH_LEVEL_7: 3,
+ 	},
+ },
+ UNLOCKS_FACTION: [

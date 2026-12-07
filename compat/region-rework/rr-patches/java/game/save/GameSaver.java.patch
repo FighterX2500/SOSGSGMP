@@ -1,0 +1,37 @@
+--- a/game/save/GameSaver.java
++++ b/game/save/GameSaver.java
+@@ -70,7 +70,7 @@
+             }
+ 
+ 
+-            FilePutter fp = new FilePutter(path, 120*SETT.TAREA);
++            FilePutter fp = new FilePutter(path, 120*SETT.TAREA*5);
+             save(fp);
+             CORE.checkIn();
+             ACTION a = new ACTION() {
+@@ -90,7 +90,7 @@
+             System.gc();
+             return succ ? path : null;
+ 
+-        }catch(IOException e) {
++        }catch(Exception e) {
+             e.printStackTrace();
+             SPRITES.loader().minify(false, ¤¤save);
+             return null;
+@@ -197,7 +197,7 @@
+                 am++;
+             }
+         }
+-        while (am >= max) {
++        if (am >= max) {
+             String least = null;
+             for (String s : PATHS.local().save().getFiles()) {
+                 if (SaveFile.name(s).equals(sname)){
+@@ -206,7 +206,6 @@
+                     }
+                 }
+             }
+-            am--;
+             PATHS.local().save().delete(least);
+         }
+         return save(SaveFile.stamp(sname), mini) != null;
