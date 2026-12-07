@@ -301,6 +301,9 @@ val modDir = layout.buildDirectory.dir("mod/SOSGSGMP-RR")
 val assembleMod by tasks.registering(Sync::class) {
     group = "build"
     description = "Assembles the mod folder build/mod/SOSGSGMP-RR."
+    // The jar's checks run before any mod folder is made, so assemble, installMod and a pack get them too (the
+    // merged classes' pins come with scriptJar).
+    dependsOn(checkJar, keptMembers)
     from(modInfo)
     from("vendor/LICENSE-RegionRework", "vendor/NOTICE")
     from(scriptJar) { into("V71/script") }
