@@ -1,0 +1,7 @@
+--- a/prplegoo/regions/ui/RecipeButt.java
++++ b/prplegoo/regions/ui/RecipeButt.java
+@@ -93,3 +93,3 @@
+         if (S.get().developer || this.industry.lockable().passes(g.get().faction())) {
+-            RD.RECIPES().setRecipe(g.get(), bu.index() ,blue, industryIndexOnBlue);
++            sosgsgmp.rr.mp.RrCommands.setRecipe(g.get(), bu.index(), blue, industryIndexOnBlue); // SOSGSGMP-RR: a command in a session
+             VIEW.inters().popup.close();

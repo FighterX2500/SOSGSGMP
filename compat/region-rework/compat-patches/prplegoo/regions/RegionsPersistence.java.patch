@@ -1,0 +1,9 @@
+--- a/prplegoo/regions/RegionsPersistence.java
++++ b/prplegoo/regions/RegionsPersistence.java
+@@ -14,2 +14,6 @@
+ public class RegionsPersistence implements SCRIPT, SCRIPT.SCRIPT_INSTANCE {
++    public RegionsPersistence() {
++        sosgsgmp.rr.mp.RrMod.register(); // SOSGSGMP-RR: the engine API's commands, crossing and section, registered by the script's constructor
++    }
++
+     @Override
