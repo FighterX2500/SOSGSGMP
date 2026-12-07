@@ -6,7 +6,8 @@
 // and SOS GSG MP. Its jar holds Region rework (vendored, pinned) merged with SOSDET's and SOS GSG MP's changes:
 //   1. mergeGameFiles: each game class Region rework replaces = vanilla + SOSDET's or SOS GSG MP's patch (ours)
 //      merged with vanilla + Region rework's patch (theirs), then the compat's own patch; fails on any conflict left.
-//   2. compileJava (javac): the compat's own code; compileMerged (ECJ): the merged game classes and Region rework's code.
+//   2. compileJava (javac): the compat's own plain code (src/main); compileMerged (ECJ): the merged game classes, Region
+//      rework's code with the compat's patches, and the compat's code that uses them (src/rr: commands, crossing, section).
 //   3. apiNeeds: what the compat uses of SOSDET and SOS GSG MP, checked at start (sosgsgmp.rr.RrStartup); keptMembers:
 //      what SOSDET and SOS GSG MP use of the classes the compat replaces is still there.
 //   4. scriptJar + checkJar, buildData (Region rework's data, its changes to vanilla's data rebuilt), assembleMod.
@@ -105,6 +106,7 @@ val mergeGameFiles by tasks.registering(JavaExec::class) {
     classpath = tool.runtimeClasspath
     mainClass.set("sosgsgmp.rr.tools.Merge")
     inputs.dir("rr-patches/java")
+    inputs.dir("vendor/java")
     inputs.files(fileTree("compat-patches"))
     inputs.files(fileTree(enginePatches()) { include("*.patch") }, fileTree(modPatches()) { include("*.patch") })
     outputs.dir(mergeDir)
@@ -140,10 +142,10 @@ val mergedClassesDir = layout.buildDirectory.dir("classes/merged")
 val gameSourcesList = layout.buildDirectory.file("rr-merge-lists/game-sources.txt")
 
 val compileMerged by tasks.registering {
-    description = "Compiles the merged game classes and Region rework's code with ECJ, against the compat, SOSDET, SOS GSG MP and the game."
+    description = "Compiles the merged game classes, Region rework's code and the compat's code that uses them (src/rr) with ECJ, against the compat, SOSDET, SOS GSG MP and the game."
     dependsOn(mergeGameFiles, tasks.compileJava)
     inputs.dir(mergeDir)
-    inputs.dir("vendor/java")
+    inputs.files(fileTree("src/rr/java"))
     inputs.files(sourceSets.main.get().output.classesDirs)
     outputs.dir(mergedClassesDir)
     outputs.file(gameSourcesList)
@@ -151,9 +153,12 @@ val compileMerged by tasks.registering {
         val out = mergedClassesDir.get().asFile
         out.deleteRecursively()
         val merged = mergeDir.get().asFile.resolve("src")
-        val vendor = file("vendor/java")
+        // Region rework's own code with the compat's patches (the merge writes it), then the compat's code that uses it
+        val vendor = mergeDir.get().asFile.resolve("vendor")
+        val rr = file("src/rr/java")
         val sources = merged.walkTopDown().filter { it.isFile && it.name.endsWith(".java") }.toList() +
-            vendor.walkTopDown().filter { it.isFile && it.name.endsWith(".java") }.toList()
+            vendor.walkTopDown().filter { it.isFile && it.name.endsWith(".java") }.toList() +
+            rr.walkTopDown().filter { it.isFile && it.name.endsWith(".java") }.toList()
         // SOSDET first: its patched game classes carry the members the merged classes call; then SOS GSG MP, then the game.
         ecj(mergedRelease, sourceSets.main.get().output.classesDirs.files.toList() + engineJar() + modJar() + gameJar(), sources, out)
         // The game-package classes the jar may hold, as source paths. A vendored file's class is where its package line

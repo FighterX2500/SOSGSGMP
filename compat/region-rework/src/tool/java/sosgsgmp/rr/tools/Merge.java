@@ -17,13 +17,15 @@ import java.util.stream.Stream;
  * patch in rr-patches/java: base = the vanilla file; ours = vanilla with the patch of SOSDET or SOS GSG MP that changes
  * it, if one does; theirs = base with Region rework's patch; all three normalised; then git merge-file, then the
  * compat's own patch for that file (compat-patches/<path>.patch, applied to the merge output, conflict markers
- * included). The build fails on a conflict left, a patch that doesn't apply, a compat patch for a file Region rework
- * doesn't change, or two of our patches changing one file. Which files are shared is worked out from the patches every
- * time, never kept in a list.
+ * included). Region rework's own code (vendor/java) gets the compat's patch for it the same way, applied to the
+ * vendored file. The build fails on a conflict left, a patch that doesn't apply, a compat patch for a file Region rework
+ * neither changes nor brings, or two of our patches changing one file. Which files are shared is worked out from the
+ * patches every time, never kept in a list.
  *
  * <p>Arguments: game source folder, SOSDET patches folder, SOS GSG MP patches folder, compat folder (holding
- * rr-patches/java and compat-patches), output folder. Writes output/src (the merged files), output/premerge (each
- * merge before the compat patch, the base for writing one) and output/shared.txt (the shared files and their owner).
+ * rr-patches/java, vendor/java and compat-patches), output folder. Writes output/src (the merged files), output/vendor
+ * (Region rework's own code with the compat's patches), output/premerge (each merge before the compat patch, the base
+ * for writing one) and output/shared.txt (the shared files and their owner).
  */
 public final class Merge {
 
@@ -60,10 +62,23 @@ public final class Merge {
 		deleteTree(out);
 		Path rrPatches = compat.resolve("rr-patches/java");
 		Path compatPatches = compat.resolve("compat-patches");
+		Path vendor = compat.resolve("vendor/java");
 		List<String> rrFiles = patchedPaths(rrPatches);
+		List<String> vendored = javaFiles(vendor);
 		for (String path : patchedPaths(compatPatches)) {
-			if (!rrFiles.contains(path))
-				problems.add(path + ": a compat patch for a file Region rework doesn't change");
+			if (!rrFiles.contains(path) && !vendored.contains(path))
+				problems.add(path + ": a compat patch for a file Region rework neither changes nor brings");
+		}
+		for (String path : vendored) {
+			try {
+				String text = read(vendor.resolve(path));
+				Path compatPatch = compatPatches.resolve(path + ".patch");
+				if (Files.isRegularFile(compatPatch))
+					text = applyTo(out.resolve("work/vendor"), path, text, compatPatch, null);
+				write(out.resolve("vendor").resolve(path), text);
+			} catch (MergeException e) {
+				problems.add(e.getMessage());
+			}
 		}
 		StringBuilder shared = new StringBuilder();
 		for (String path : rrFiles) {
@@ -157,6 +172,16 @@ public final class Merge {
 			paths.add(path.substring(2));
 		}
 		return paths;
+	}
+
+	/** The .java files under dir, as paths relative to it, sorted; none when it doesn't exist. */
+	static List<String> javaFiles(Path dir) throws IOException {
+		if (!Files.isDirectory(dir))
+			return List.of();
+		try (Stream<Path> files = Files.walk(dir)) {
+			return files.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java"))
+					.map(p -> dir.relativize(p).toString().replace('\\', '/')).sorted().toList();
+		}
 	}
 
 	/** The paths the .patch files under dir stand for (dir/x/Y.java.patch is x/Y.java), sorted. */

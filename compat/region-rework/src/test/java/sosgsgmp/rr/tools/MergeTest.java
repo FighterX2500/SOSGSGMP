@@ -90,7 +90,35 @@ public class MergeTest {
 		Files.copy(resolvePatch(), Files.createDirectories(compat.resolve("compat-patches/other")).resolve("Other.java.patch"));
 		List<String> problems = new ArrayList<>();
 		Merge.mergeAll(game, Map.of(), compat, tmp.resolve("out"), problems);
-		assertEquals(List.of("other/Other.java: a compat patch for a file Region rework doesn't change"), problems);
+		assertEquals(List.of("other/Other.java: a compat patch for a file Region rework neither changes nor brings"), problems);
+	}
+
+	@Test
+	void aCompatPatchChangesRegionReworksOwnCode() throws IOException {
+		Path compat = tmp.resolve("compat");
+		Files.createDirectories(compat.resolve("rr-patches/java"));
+		Merge.write(compat.resolve("vendor/java/prplegoo/A.java"), "package prplegoo;\nclass A {\n    int x = 1;\n}\n");
+		Merge.write(compat.resolve("vendor/java/prplegoo/B.java"), "package prplegoo;\nclass B {\n}\n");
+		Merge.write(compat.resolve("compat-patches/prplegoo/A.java.patch"),
+				"--- a/prplegoo/A.java\n+++ b/prplegoo/A.java\n@@ -2,3 +2,3 @@\n class A {\n-    int x = 1;\n+    int x = 2;\n }\n");
+		List<String> problems = new ArrayList<>();
+		Merge.mergeAll(tmp.resolve("game"), Map.of(), compat, tmp.resolve("out"), problems);
+		assertEquals(List.of(), problems);
+		assertTrue(Files.readString(tmp.resolve("out/vendor/prplegoo/A.java")).contains("int x = 2;"));
+		assertEquals("package prplegoo;\nclass B {\n}\n", Files.readString(tmp.resolve("out/vendor/prplegoo/B.java")));
+	}
+
+	@Test
+	void aStaleCompatPatchOfRegionReworksOwnCodeIsReported() throws IOException {
+		Path compat = tmp.resolve("compat");
+		Files.createDirectories(compat.resolve("rr-patches/java"));
+		Merge.write(compat.resolve("vendor/java/prplegoo/A.java"), "package prplegoo;\nclass A {\n    int x = 3;\n}\n");
+		Merge.write(compat.resolve("compat-patches/prplegoo/A.java.patch"),
+				"--- a/prplegoo/A.java\n+++ b/prplegoo/A.java\n@@ -2,3 +2,3 @@\n class A {\n-    int x = 1;\n+    int x = 2;\n }\n");
+		List<String> problems = new ArrayList<>();
+		Merge.mergeAll(tmp.resolve("game"), Map.of(), compat, tmp.resolve("out"), problems);
+		assertEquals(1, problems.size());
+		assertTrue(problems.get(0).startsWith("prplegoo/A.java: A.java.patch doesn't apply"), problems.get(0));
 	}
 
 	@Test
