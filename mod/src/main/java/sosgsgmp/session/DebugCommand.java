@@ -7,8 +7,8 @@ import java.util.Locale;
  * Test tooling (plan debug-panel-sync.md): one entry of a developer debug panel pressed, or one placer placed, by an
  * autopilot command, for scripting a test setup such as a save prepared with chosen entries.
  * {@code debugpress <panel> <key...>} presses the entry; {@code debugplace <panel> <x1> <y1> <w> <h> <key...>} places
- * the placer over those tiles. The panel is {@code general}, {@code world} or {@code city} (placers: world or city);
- * the key is the rest of the line, its words joined by one space and in lower case, as the panel's map holds it.
+ * the placer over those tiles. The panel is {@code general}, {@code world} or {@code city} (placers: world or city), in
+ * any case; the key is the rest of the line, its words joined by one space and in lower case, as the panel's map holds it.
  *
  * @param area x1, y1, width and height in tiles for {@code debugplace}; null for {@code debugpress}
  */
@@ -43,7 +43,7 @@ public record DebugCommand(DebugSweep.Panel panel, String key, int[] area) {
     }
 
     /** {@code debugplace}: the area is placed over; else a press. */
-    public boolean place() {
+    boolean place() {
         return area != null;
     }
 
@@ -53,14 +53,9 @@ public record DebugCommand(DebugSweep.Panel panel, String key, int[] area) {
         return area == null ? null : area.clone();
     }
 
-    /** The area's {@code i}-th number: x1, y1, width, height. */
-    public int area(int i) {
-        return area[i];
-    }
-
     private static DebugSweep.Panel panel(String name, boolean place) {
         for (DebugSweep.Panel p : DebugSweep.Panel.values())
-            if (DebugSweep.name(p).equals(name) && !(place && p == DebugSweep.Panel.GENERAL))
+            if (DebugSweep.name(p).equals(name.toLowerCase(Locale.ROOT)) && !(place && p == DebugSweep.Panel.GENERAL))
                 return p;
         throw new IllegalArgumentException("SOSGSGMP: no " + (place ? "placer " : "") + "panel '" + name + "'; " + usage(place));
     }

@@ -25,6 +25,8 @@ class DebugCommandTest {
         assertFalse(c.place());
         assertNull(c.area());
         assertEquals(new DebugCommand(Panel.CITY, "event: race war", null), parse("debugpress city Event:  race war"));
+        assertEquals(new DebugCommand(Panel.WORLD, "total war", null), parse("debugpress World Total War"),
+                "the panel's word in any case, as the key");
     }
 
     @Test
@@ -34,14 +36,14 @@ class DebugCommandTest {
         assertEquals(Panel.WORLD, c.panel());
         assertEquals("paint: water", c.key());
         assertArrayEquals(new int[] {120, 64, 3, 2}, c.area());
-        assertEquals(64, c.area(1));
+        assertEquals(64, c.area()[1]);
     }
 
     @Test
     void theAreaCantBeChangedFromOutside() {
         DebugCommand c = parse("debugplace city 1 2 3 4 x");
         c.area()[0] = 99;
-        assertEquals(1, c.area(0));
+        assertEquals(1, c.area()[0]);
     }
 
     @Test
