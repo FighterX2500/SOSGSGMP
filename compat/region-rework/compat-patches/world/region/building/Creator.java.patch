@@ -1,0 +1,22 @@
+--- a/world/region/building/Creator.java
++++ b/world/region/building/Creator.java
+@@ -566,3 +566,3 @@
+                     public double get(Region reg) {
+-                        if (reg.faction() != FACTIONS.player()) {
++                        if (!(reg.faction() instanceof game.faction.player.Player)) { // SOSGSGMP-RR: every human's region, with its own human's deficits
+                             return 1;
+@@ -589,3 +589,3 @@
+                         public double get(Region reg) {
+-                            if (reg.faction() != FACTIONS.player()) {
++                            if (!(reg.faction() instanceof game.faction.player.Player)) { // SOSGSGMP-RR: every human's region, with its own human's deficits
+                                 return 1;
+@@ -613,3 +613,3 @@
+                         public double get(Region reg) {
+-                            if (reg.faction() != FACTIONS.player()) {
++                            if (!(reg.faction() instanceof game.faction.player.Player)) { // SOSGSGMP-RR: every human's region, with its own human's deficits
+                                 return 1;
+@@ -617,3 +617,3 @@
+ 
+-                            return RD.DEFICITS().getDeficitModifier(resource.resource);
++                            return RD.DEFICITS().getDeficitModifier(reg, resource.resource.index());
+                         }

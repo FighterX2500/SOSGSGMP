@@ -1,7 +1,31 @@
 --- a/world/region/updating/Shipper.java
 +++ b/world/region/updating/Shipper.java
-@@ -67,3 +67,3 @@
+@@ -15,2 +15,3 @@
+ import snake2d.util.sets.LIST;
++import sosgsgmp.rr.state.RrHash;
+ import world.WORLD;
+@@ -26,2 +27,4 @@
+ 
++import java.util.function.LongBinaryOperator;
++
+ public final class Shipper implements IDataPersistence<ShipperData> {
+@@ -67,3 +70,3 @@
  
 -        if (f != FACTIONS.player()) {
 +        if (!(f instanceof game.faction.player.Player)) { // SOSGSGMP-RR: every human's regions ship, as the engine's check above
              return;
+@@ -80,3 +83,3 @@
+             if (a < 0) {
+-                a = RD.DEFICITS().handleDeficit(resource, a);
++                a = RD.DEFICITS().handleDeficit(f, resource, a); // SOSGSGMP-RR: the region's own human's deficits
+             }
+@@ -267,2 +270,9 @@
+     }
++
++    /** SOSGSGMP-RR: what the regions hold for their next tax caravan into the world hash. No allocation. */
++    public long hash(long h, LongBinaryOperator mix) {
++        h = RrHash.doubles(h, since, mix);
++        h = RrHash.doubles2(h, resources, mix);
++        return RrHash.ints2(h, slaves, mix);
++    }
+ }
