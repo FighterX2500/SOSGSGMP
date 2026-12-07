@@ -1,0 +1,7 @@
+--- a/world/region/updating/Shipper.java
++++ b/world/region/updating/Shipper.java
+@@ -67,3 +67,3 @@
+ 
+-        if (f != FACTIONS.player()) {
++        if (!(f instanceof game.faction.player.Player)) { // SOSGSGMP-RR: every human's regions ship, as the engine's check above
+             return;
