@@ -195,12 +195,13 @@ Each stage builds and passes its tests before the next. Engine stages come first
 
 Commits on `debug-panels` (not pushed):
 
-- `8610c1a` The developer tools test switch, carried by the lobby to every PC
-- `8dc474e` Top bar buttons for the debug panels in a test session
-- `9588371` The autopilot's debugsweep: every debug panel entry pressed from one PC
-- `44c0e8e` twopc: --devtools for a test session, --cmd for commands at a step
-- `299983c` debugsweep places every placer through Engine.devPlace
-- and this docs commit.
+- `0e09afe` The developer tools test switch, carried by the lobby to every PC
+- `50faac3` Top bar buttons for the debug panels in a test session
+- `2c91fa3` The autopilot's debugsweep: every debug panel entry pressed from one PC
+- `93bbbca` twopc: --devtools for a test session, --cmd for commands at a step
+- `14ad8b5` debugsweep places every placer through Engine.devPlace
+- `4f1ea57` Docs: the developer tools test switch, the debug panel buttons and the sweep
+- after review: `9f968d2` DebugSweep keeps the engine out (ADR 0007); `6893c76` hook M8's row without a card key; and this docs commit.
 
 **Built:**
 
@@ -233,6 +234,13 @@ Commits on `debug-panels` (not pushed):
   - world: 3 × 3 tiles, 4 tiles south-east of the capital's centre;
   - city: 4 × 4 tiles, 10 tiles south-east of the throne.
 - **`Engine.devPlace`:** used as it is in the engine's built jar, `devPlace(panel, key, x1, y1, w, h)`. It was not yet committed in SOSDET when this was written.
+- **After review:**
+  - **ADR 0007:** `DebugSweep` has its own `Panel`, `Button`, `Cls`, `Result` and `Entry` types and imports nothing from `sosdet`. `MpDebugSweep`, the adapter, maps the engine's `DevEntry` numbers to them.
+  - **Public repo:** hook M8's row in `docs/hooks.md` describes its problem instead of naming a tracker card.
+  - **The autopilot's landing stays as it is.** A review found that the landing party placer is also in the city debug panel, and the engine's tool hook caught real landings. The autopilot's tests missed it because the autopilot lands by calling the placer directly (`MpAutopilot.landParty`), not through the game's tool.
+    - Why it can't simply switch: a player's landing reaches `PlacableFixedTool.click(GameWindow)`, which takes its tile from `window.tile()`. The window updates that tile from the mouse every frame, in a private `SubMouse`. To land there from code, the autopilot would have to write that private mouse after the window's update and before the click (reflection on several members, and the order within a frame matters), or move the OS cursor (unreliable with three games on one PC, or on a locked screen).
+    - `view/tool` is the engine's to patch (no game file is patched by both), so the mod can't add a hook there.
+    - **Proposed for the engine:** a test call that runs the armed tool's click as if the mouse were on a given tile (for example `Engine.toolClickAt(tx, ty)`). The autopilot would then arm the placer with `VIEW.s().tools.place(landingParty)`, call it, and every new-game twopc run would land as a player does.
 
 **Open points:**
 
