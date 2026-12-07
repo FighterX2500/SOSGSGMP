@@ -22,5 +22,6 @@ public final class RrMod {
 		SupplyCommands.register();
 		RrSupply.register();
 		RrSection.register();
+		RrTestDriver.register(); // its command only; the driver runs only with SOSGSGMP_RR_TEST=1
 	}
 }

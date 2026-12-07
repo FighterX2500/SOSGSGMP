@@ -70,3 +70,7 @@
 +        // a save without that section starts Region rework's world state empty
 +        LOG.ln("SOSGSGMP-RR: this save keeps Region rework's data in an older form; Region rework's state starts empty");
      }
+@@ -63,2 +59,3 @@
+     public SCRIPT_INSTANCE createInstance() {
++        sosgsgmp.rr.mp.RrTestDriver.install(); // SOSGSGMP-RR: test tooling, only with SOSGSGMP_RR_TEST=1
+         return new RegionsPersistence();

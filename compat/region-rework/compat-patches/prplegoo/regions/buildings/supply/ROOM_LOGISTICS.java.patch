@@ -1,10 +1,15 @@
 --- a/prplegoo/regions/buildings/supply/ROOM_LOGISTICS.java
 +++ b/prplegoo/regions/buildings/supply/ROOM_LOGISTICS.java
-@@ -98,2 +98,7 @@
+@@ -98,2 +98,12 @@
  	
 +	/** SOSGSGMP-RR: the city's supply deliveries in total, for the city's save (Region rework's script save). */
 +	public sosgsgmp.rr.state.SupplySent supplySent() {
 +		return cache.sent;
++	}
++	
++	/** SOSGSGMP-RR: a delivery as a crate makes it (Cache.deliver), for the compat's test driver; the amount taken. */
++	public int deliver(RESOURCE res, int am) {
++		return cache.deliver(res, am);
 +	}
 +	
  	public int goReserve(int mx, int my, ShortCoo coo) {
