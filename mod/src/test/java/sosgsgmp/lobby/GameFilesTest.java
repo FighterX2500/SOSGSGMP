@@ -97,15 +97,26 @@ class GameFilesTest {
         assertTrue(r.get(0).startsWith("Mod 'SyxSpeed - Faster Simulation' doesn't work in multiplayer"), r.get(0));
     }
 
-    /** Spec §5, item 6: Region rework alone is refused; with the companion mod it is allowed (shadowed by the companion). */
+    /**
+     * Spec §5, item 6: Region rework alone is refused; beside the companion mod it is allowed (shadowed by the companion)
+     * only in the version the companion carries.
+     */
     @Test
     void regionReworkNeedsTheCompanion() {
         List<String> r = HOST.refused();
         assertEquals(1, r.size());
         assertTrue(r.get(0).contains("only through the mod 'SOS GSG MP: Region rework'"), r.get(0));
-        GameFiles with = new GameFiles(9, List.of(new GameFiles.Mod("SOS GSG MP: Region rework", "1", 5), ENGINE, MOD, RR));
+        GameFiles with = new GameFiles(9, List.of(new GameFiles.Mod("SOS GSG MP: Region rework", "0.17-1", 5), ENGINE, MOD, RR));
         assertEquals(List.of(), with.refused());
         assertEquals(List.of("Region rework"), with.unsupported());
+    }
+
+    @Test
+    void anotherRegionReworkVersionBesideTheCompanionIsRefused() {
+        GameFiles f = new GameFiles(9, List.of(new GameFiles.Mod("SOS GSG MP: Region rework", "0.16-2", 5), ENGINE, MOD, RR));
+        List<String> r = f.refused();
+        assertEquals(1, r.size());
+        assertTrue(r.get(0).contains("carries its own Region rework 0.16"), r.get(0));
     }
 
     @Test

@@ -84,11 +84,27 @@ public record GameFiles(long game, List<Mod> mods) {
             if (m.name.startsWith(SYXSPEED))
                 out.add("Mod '" + m.name + "' doesn't work in multiplayer: it changes the same game code as SOSDET."
                         + " Disable it in the launcher.");
-            else if (m.name.equals(REGION_REWORK) && named(mods, COMPANION) == null)
-                out.add("Mod '" + m.name + "' works in multiplayer only through the mod '" + COMPANION
-                        + "', listed first. Enable that one, or disable Region rework, in the launcher.");
+            else if (m.name.equals(REGION_REWORK)) {
+                Mod companion = named(mods, COMPANION);
+                if (companion == null)
+                    out.add("Mod '" + m.name + "' works in multiplayer only through the mod '" + COMPANION
+                            + "', listed first. Enable that one, or disable Region rework, in the launcher.");
+                else if (!m.version.equals(carried(companion)))
+                    out.add("Mod '" + m.name + "' " + m.version + " is enabled beside '" + COMPANION + "', which carries "
+                            + "its own Region rework " + carried(companion) + ". Disable Region rework in the launcher.");
+            }
         }
         return out;
+    }
+
+    /**
+     * The Region rework version the companion carries: its own version up to its last '-' ("0.71.44.18-1" carries
+     * 0.71.44.18). Beside it, the Workshop's Region rework is shadowed only when it is that very version: another
+     * version's data files would mix with the companion's.
+     */
+    private static String carried(Mod companion) {
+        int dash = companion.version.lastIndexOf('-');
+        return dash < 0 ? companion.version : companion.version.substring(0, dash);
     }
 
     /**
