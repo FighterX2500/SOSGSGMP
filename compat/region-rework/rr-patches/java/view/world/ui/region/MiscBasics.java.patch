@@ -1,0 +1,102 @@
+--- a/view/world/ui/region/MiscBasics.java
++++ b/view/world/ui/region/MiscBasics.java
+@@ -1,6 +1,7 @@
+ package view.world.ui.region;
+ 
+ import game.boosting.BoostableCat;
++import game.boosting.Booster;
+ import game.faction.FWorth;
+ import init.sprite.SPRITES;
+ import init.sprite.UI.Icon;
+@@ -9,6 +10,7 @@
+ import init.type.CLIMATES;
+ import init.type.TERRAIN;
+ import init.type.TERRAINS;
++import prplegoo.regions.api.gen.ProspectCache;
+ import settlement.stats.STATS;
+ import settlement.tilemap.ground.Ground;
+ import snake2d.SPRITE_RENDERER;
+@@ -40,6 +42,7 @@
+ import world.map.regions.Region;
+ import world.region.RD;
+ import world.region.RDReligions.RDReligion;
++import world.region.building.Creator;
+ import world.region.building.RDBuilding;
+ import world.region.pop.RDRace;
+ 
+@@ -437,10 +440,15 @@
+         final ArrayList<BuildSort> all = new ArrayList<BuildSort>(RD.BUILDINGS().all.size());
+         {
+             for (RDBuilding b : RD.BUILDINGS().all) {
+-                all.add(new BuildSort(b));
++                for(Booster bo : b.levelCap.all()) {
++                    if (bo.info.name.equals(Creator.get¤¤prospect())) {
++                        all.add(new BuildSort(b));
++                        break;
++                    }
++                }
+             }
+         }
+-        final Tree<BuildSort> sort = new Tree<BuildSort>(RD.BUILDINGS().all.size()) {
++        final Tree<BuildSort> sort = new Tree<BuildSort>(all.size()) {
+ 
+             @Override
+             protected boolean isGreaterThan(BuildSort current, BuildSort cmp) {
+@@ -456,10 +464,8 @@
+                 COLOR.WHITE25.render(r, body);
+                 sort.clear();
+                 for (BuildSort b : all) {
+-                    if (b.b.baseFactors.size() > 0) {
+-                        b.init(g.get());
+-                        sort.add(b);
+-                    }
++                    b.init(g.get());
++                    sort.add(b);
+                 }
+ 
+                 int max = AM;
+@@ -467,19 +473,14 @@
+                 while(sort.hasMore() && max > 0) {
+                     BuildSort b = sort.pollGreatest();
+                     max--;
+-                    if (b.value == 1)
+-                        continue;
++
+                     int Y1 = body.y1();
+                     b.b.levels.get(1).icon.renderCY(r, X1, body().cY());
+ 
+                     COLOR col = COLOR.GREEN100;
+                     SPRITE ii = UI.icons().s.plus;
+-                    int am = (int) Math.ceil(Math.abs(b.value-1)*4);
++                    int am = (int) Math.ceil(Math.abs(b.value / 2)) - 1;
+                     am = CLAMP.i(am, 0, 4);
+-                    if (b.value < 1) {
+-                        col = COLOR.REDISH;
+-                        ii = UI.icons().s.minus;
+-                    }
+                     col.bind();
+                     for (int i = 0; i < am; i++) {
+                         ii.render(r, X1+16, Y1+10*i);
+@@ -496,11 +497,8 @@
+                 b.title(Dic.¤¤Prospect);
+                 sort.clear();
+                 for (BuildSort bu : all) {
+-                    if (bu.b.baseFactors.size() > 0) {
+-                        bu.init(g.get());
+-                        sort.add(bu);
+-                    }
+-
++                    bu.init(g.get());
++                    sort.add(bu);
+                 }
+                 while(sort.hasMore()) {
+                     BuildSort bu = sort.pollGreatest();
+@@ -524,7 +522,7 @@
+         }
+ 
+         void init(Region reg) {
+-            value = b.baseEfficiency(reg);
++            value = b.levelCap.get(reg);
+         }
+ 
+     }

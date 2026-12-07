@@ -1,0 +1,67 @@
+--- a/prplegoo/regions/api/region/rd/RDRecipe.java
++++ b/prplegoo/regions/api/region/rd/RDRecipe.java
+@@ -6,2 +6,4 @@
+ import game.boosting.BoosterValue;
++import game.faction.Faction;
++import game.faction.player.Player;
+ import init.resources.RESOURCE;
+@@ -15,2 +17,4 @@
+ import snake2d.LOG;
++import sosdet.ext.Humans;
++import sosgsgmp.rr.state.RrHash;
+ import world.WORLD;
+@@ -19,4 +23,8 @@
+ 
++import java.util.function.LongBinaryOperator;
++
+ public class RDRecipe implements IDataPersistence<RDRecipeData> {
+     private byte[][][] enabledRecipeIndex;
++    // SOSGSGMP-RR: the box is large and mostly 0: the world hash takes its digest, kept up to date by setRecipe
++    private long digest;
+ 
+@@ -55,2 +63,3 @@
+         enabledRecipeIndex = data.enabledRecipeIndex;
++        digest = RrHash.digest(enabledRecipeIndex);
+     }
+@@ -64,2 +73,3 @@
+         enabledRecipeIndex = new byte[WORLD.REGIONS().all().size()][SETT.ROOMS().AMOUNT_OF_BLUEPRINTS*2][SETT.ROOMS().AMOUNT_OF_BLUEPRINTS];
++        digest = 0;
+     }
+@@ -71,3 +81,11 @@
+     public void setRecipe(Region region, int buildingIndex, RoomBlueprintImp blue, int industryIndexOnBlue){
++        byte before = enabledRecipeIndex[region.index()][buildingIndex][blue.index()];
+         enabledRecipeIndex[region.index()][buildingIndex][blue.index()] = (byte) industryIndexOnBlue;
++        long place = RrHash.place(region.index(), buildingIndex, blue.index(), enabledRecipeIndex[0].length, enabledRecipeIndex[0][0].length);
++        digest = RrHash.change(digest, place, before, (byte) industryIndexOnBlue);
++    }
++
++    /** SOSGSGMP-RR: the recipes into the world hash, through their digest. No allocation. */
++    public long hash(long h, LongBinaryOperator mix) {
++        return mix.applyAsLong(h, digest);
+     }
+@@ -107,3 +125,3 @@
+             INDUSTRY_HASER blue = (INDUSTRY_HASER) RD.BUILDINGS().all.get(buildingIndex).getBlue();
+-            double div = blue.industries().get(recipeIndex).conBonus(HCLASS_RACE.clP());
++            double div = conBonus(reg, blue, recipeIndex);
+             div -= 1.0;
+@@ -113,2 +131,20 @@
+             return to() / div;
++        }
++
++        /**
++         * SOSGSGMP-RR: the recipe's consumption bonus of the city of the region's human. The bonus is a city value: the
++         * engine's world part reads it from the current human's city report, so that human is made the region's own
++         * around the read (a region no human holds reads as before).
++         */
++        private static double conBonus(Region reg, INDUSTRY_HASER blue, int recipeIndex) {
++            Faction owner = reg.faction();
++            if (!(owner instanceof Player)) {
++                return blue.industries().get(recipeIndex).conBonus(HCLASS_RACE.clP());
++            }
++            int before = Humans.swap(owner.index());
++            try {
++                return blue.industries().get(recipeIndex).conBonus(HCLASS_RACE.clP());
++            } finally {
++                Humans.swap(before);
++            }
+         }

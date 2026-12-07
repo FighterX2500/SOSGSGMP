@@ -1,0 +1,15 @@
+--- a/world/region/updating/RDUpdater.java
++++ b/world/region/updating/RDUpdater.java
+@@ -23,10 +23,11 @@
+     private float[] timers = new float[WREGIONS.MAX];
+ 
+     private final Shipper shipper = new Shipper();
++    public Shipper getShipper() { return this.shipper; }
+     private final Builder builder = new Builder();
+ 
+ 
+-    private final double upD = TIME.secondsPerDay()/4;
++    private final double upD = TIME.secondsPerDay() >> 2;
+     private final double ship = TIME.secondsPerDay();
+     private final double build = TIME.secondsPerDay()*2;
+ 

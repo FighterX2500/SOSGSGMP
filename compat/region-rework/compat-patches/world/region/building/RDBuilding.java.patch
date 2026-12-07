@@ -1,0 +1,12 @@
+--- a/world/region/building/RDBuilding.java
++++ b/world/region/building/RDBuilding.java
+@@ -97,2 +97,4 @@
+             public void set(Region t, int s) {
++                if (s > max(t)) // SOSGSGMP-RR: a save from before Region rework can hold a level past its fewer levels: its top level
++                    s = max(t);
+                 if (get(t) != 0 && t.faction() != null)
+@@ -374,3 +376,3 @@
+ 
+-        if (reg.faction() == FACTIONS.player()) {
++        if (reg.faction() instanceof game.faction.player.Player) { // SOSGSGMP-RR: every human pays for its own regions' buildings
+             int cr = this.levels.get(level).cost - this.levels.get(RD.BUILDINGS().tmp().level(this, reg)).cost;

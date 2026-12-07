@@ -1,0 +1,55 @@
+--- a/view/world/ui/region/ListPlayer.java
++++ b/view/world/ui/region/ListPlayer.java
+@@ -83,15 +83,22 @@
+         });
+ 
+         title = new HOVERABLE.Sprite(UI.icons().s.human).hoverTitleSet(Dic.¤¤Population);
+-        bu.column(title, 80, new GRowBuilder() {
+-
+-            @Override
+-            public RENDEROBJ build(GETTER<Integer> ier) {
+-                return new GStat() {
+-
+-                    @Override
+-                    public void update(GText text) {
+-                        GFORMAT.i(text, RD.RACES().population.get(reg(ier)));
++        bu.column(title, 140, new GRowBuilder() {
++
++            @Override
++            public RENDEROBJ build(GETTER<Integer> ier) {
++                return new GStat() {
++
++                    @Override
++                    public void update(GText text) {
++                        int popCurrent = RD.RACES().population.get(reg(ier));
++                        GFORMAT.i(text, popCurrent);
++
++                        text.add(" / ");
++
++                        int popTarget = (int) RD.RACES().popTarget.getValue(reg(ier));
++                        GFORMAT.i(text, popTarget);
++
+                     }
+                 }.r(DIR.E);
+             }
+@@ -144,6 +151,20 @@
+ 
+                     };
+ 
++                }.r(DIR.E);
++            }
++        }, DIR.E);
++
++        title = new HOVERABLE.Sprite(UI.icons().s.hammer).hoverTitleSet(RD.SLAVERY().getWorkforce().info.name);
++        bu.column(title, 48, new GRowBuilder() {
++
++            @Override
++            public RENDEROBJ build(GETTER<Integer> ier) {
++                return new GStat() {
++                    @Override
++                    public void update(GText text) {
++                        GFORMAT.i(text, (int) RD.SLAVERY().getWorkforce().bo.get(reg(ier)));
++                    }
+                 }.r(DIR.E);
+             }
+         }, DIR.E);

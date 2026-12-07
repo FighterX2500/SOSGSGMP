@@ -1,0 +1,8 @@
+--- a/prplegoo/regions/ui/OptionalConsumptionButt.java
++++ b/prplegoo/regions/ui/OptionalConsumptionButt.java
+@@ -65,3 +65,4 @@
+     protected void clickA() {
+-        RD.OPTIONAL_CONSUMPTION().flip(g.get(), buildingIndex, resourceIndex);
++        // SOSGSGMP-RR: a command in a session, carrying the value the flip sets
++        sosgsgmp.rr.mp.RrCommands.setOptional(g.get(), buildingIndex, resourceIndex, !RD.OPTIONAL_CONSUMPTION().isEnabled(g.get(), buildingIndex, resourceIndex));
+         VIEW.inters().popup.close();

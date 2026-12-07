@@ -15,7 +15,7 @@ Updated 2026-12-07: main at SOSGSGMP #155 and SOSDET #135 (both merged 2026-12-0
 - **Engine:** `C:\ClaudeFolder\SOSDET`, GitHub `FighterX2500/Songs-of-Syx-Deterministic-Engine` (public).
 - **The game:** `C:\ClaudeFolder\Songs of Syx`, V71 build 71.44.
 
-**Versions:** network protocol 38 (`Protocol.VERSION`), campaign record format 6 (`CampaignRecord.FORMAT`). The mod has 423 `@Test` methods (unit and loopback tests).
+**Versions:** network protocol 38 (`Protocol.VERSION`), campaign record format 6 (`CampaignRecord.FORMAT`). The mod has 427 `@Test` methods (unit and loopback tests); the Region rework companion (`compat/region-rework`) has 51 of its own.
 
 **What works:** every v1 feature in spec §2, played over Steam and direct IP with up to 3 players. The README's "What it does" lists them; section 8 below says when each came in and what each still lacks.
 
@@ -48,6 +48,7 @@ Updated 2026-12-07: main at SOSGSGMP #155 and SOSDET #135 (both merged 2026-12-0
 7. **Follow-up cards:** SOS-244 (the host's log repeats the last session's chat notices after a hot-join restart; log only), SOS-245 (an invite accepted while the game isn't running doesn't join: `+connect_lobby`); also an invite accepted during a game.
 8. **Older open issues:** a viewer's PC stopped at a view's load after a screenshot; a report desync 180 steps after a view ends; every game freezes during an NPC invasion of a player's capital, and a save then hangs; the engine's scenario suite, to record again in today's formats; telemetry (parked). The engine's own (a full resync splits the city report, the battle AI general's CPU use with no battle) are in SOSDET's HANDOFF.
 9. **The outside contributor's PRs** (section 2, Open PRs): the owner decides on co-op; the fixes that don't need it come first.
+10. **Region rework through the companion mod** ([plan](region-rework-compat.md), owner 2026-12-07; spec 0.79): built on the `region-rework` branches (SOSDET's API for other mods, the lobby's refusals, the companion mod in `compat/region-rework/`, ADR 0013); its PRs wait for the owner's review and merge. A pack carries a third mod folder, `SOSGSGMP-RR`, listed first. Open after the merge: a real two-PC session, and the owner's own play of Region rework's supply building in a campaign.
 
 ## 4. Known issues
 

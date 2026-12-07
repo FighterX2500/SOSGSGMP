@@ -157,7 +157,21 @@ final class MpMenu {
 
 	/** An invite accepted in Steam: Join through Steam joins its lobby with the watch's node and opens the lobby screen. */
 	private void joinInvite(long lobby) {
+		if (refused())
+			return;
 		steamJoin.joinInvite(invites.take(), lobby);
+	}
+
+	/**
+	 * True when a mod known not to work in multiplayer is enabled (spec §5, item 6): the Multiplayer screen opens instead,
+	 * where its buttons are greyed and the reasons show.
+	 */
+	private boolean refused() {
+		if (builds.files().refused().isEmpty())
+			return false;
+		LOG.ln("SOSGSGMP: refused, a mod known not to work in multiplayer: " + builds.files().refused());
+		menu.switchScreen(main);
+		return true;
 	}
 
 	private static LobbyPrefs loadPrefs(Path file) {
@@ -194,6 +208,10 @@ final class MpMenu {
 
 	/** Opens the lobby screen; {@code steam} is the host's Steam lobby (for invites), or null. */
 	void openLobby(LobbySession session, SteamNode steam) {
+		if (refused()) {
+			session.leave();
+			return;
+		}
 		lobby.open(session, steam, MpLobbyLog.open(session, prefs.name, builds));
 		menu.switchScreen(lobby);
 	}

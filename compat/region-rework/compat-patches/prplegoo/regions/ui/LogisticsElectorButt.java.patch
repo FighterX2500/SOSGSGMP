@@ -1,0 +1,7 @@
+--- a/prplegoo/regions/ui/LogisticsElectorButt.java
++++ b/prplegoo/regions/ui/LogisticsElectorButt.java
+@@ -47,3 +47,3 @@
+     protected void clickA() {
+-        RD.LOGISTICS().elect(g.get().index(), logisticsBuildingIndex, resourceIndex);
++        sosgsgmp.rr.mp.RrCommands.elect(g.get(), logisticsBuildingIndex, resourceIndex); // SOSGSGMP-RR: a command in a session
+     }

@@ -105,13 +105,16 @@ def data_folder(appdata, size):
     return data
 
 
-def add_mod(data, mod):
-    """One more mod in a data folder, enabled after ours (SOS-159)."""
+def add_mod(data, mod, first=False):
+    """One more mod in a data folder, enabled after ours, or before them with `first` (--first-mod)."""
     if not (mod / "_Info.txt").is_file():
         fail("%s has no _Info.txt: not a mod folder" % mod)
     shutil.copytree(mod, data / "mods" / mod.name)
     p = data / "settings" / "LauncherSettings.txt"
-    s, n = re.subn(r"(MODS: \[[^\]]*)\]", lambda m: m.group(1) + '\t"%s",\r\n]' % mod.name, p.read_bytes().decode("utf-8"))
+    if first:
+        s, n = re.subn(r"MODS: \[\r?\n", lambda m: m.group(0) + '\t"%s",\r\n' % mod.name, p.read_bytes().decode("utf-8"))
+    else:
+        s, n = re.subn(r"(MODS: \[[^\]]*)\]", lambda m: m.group(1) + '\t"%s",\r\n]' % mod.name, p.read_bytes().decode("utf-8"))
     if n != 1:
         fail("LauncherSettings.txt has no MODS list")
     p.write_bytes(s.encode("utf-8"))
@@ -178,8 +181,9 @@ def start_here(data, autopilot, netem=""):
     """A joiner's game on this PC, in its own data folder."""
     env = dict(os.environ, APPDATA=str(data.parent), SteamAppId=STEAM_APP_ID, SOSGSGMP_AUTOPILOT=autopilot,
                SOSGSGMP_STEAM_NET=STEAM_NET[0], SOSGSGMP_NETEM=netem)
+    # the game's console in the instance folder: a crash at start leaves no error file behind its error window
     subprocess.Popen([str(GAME / "jre" / "bin" / "java.exe"), "-cp", str(GAME / "SongsOfSyx.jar"), "init.Main"], cwd=str(GAME),
-                     env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     env=env, stdout=open(str(data.parent / "console.txt"), "wb"), stderr=subprocess.STDOUT)
 
 
 def remote_text(path):
@@ -315,6 +319,9 @@ def main():
                     help="a mod folder the joiner also enables, after ours (SOS-159): with --expect-refused, the lobby refuses it")
     ap.add_argument("--extra-mod", default="",
                     help="a mod folder every PC also enables, after ours (SOS-159): allowed, with the unsupported mods' warning")
+    ap.add_argument("--first-mod", default="",
+                    help="a mod folder every PC enables before ours, as the Region rework companion mod must be; a new"
+                         " game or --campaign, with --here")
     ap.add_argument("--expect-refused", default="",
                     help="the joiner must be refused with a reason containing this text; then the host is stopped (SOS-159)")
     ap.add_argument("--same-files", action="store_true",
@@ -341,6 +348,9 @@ def main():
                     help="with --hot-join: the late game picks this world tile when the carving rule takes it (SOS-216)")
     ap.add_argument("--join-answer", choices=("accept", "refuse"), default="accept",
                     help="with --hot-join: the host's answer to the late game")
+    ap.add_argument("--rr-test", action="store_true",
+                    help="SOSGSGMP_RR_TEST=1 for every game on this PC: the Region rework companion mod's test driver"
+                         " plays a fixed sequence of its actions and supply deliveries for each player (with --first-mod)")
     ap.add_argument("--devtools", action="store_true",
                     help="the host's SOSGSGMP_DEVTOOLS=1: the session has the developer debug panels on every PC"
                          " (a test session, plan debug-panel-sync.md); its lobby carries the switch to the joiners")
@@ -357,6 +367,10 @@ def main():
         MOD_DIRS["SOSGSGMP"] = ROOT / "build" / "mod" / "SOSGSGMP"
     if (args.joiner_mod or args.extra_mod or args.expect_refused or args.same_files) and (not args.here or args.resume):
         fail("--joiner-mod, --extra-mod, --expect-refused and --same-files are for a new game with --here")
+    if args.first_mod and (not args.here or args.resume):
+        fail("--first-mod is for a new game or --campaign, with --here")
+    if args.rr_test:
+        os.environ["SOSGSGMP_RR_TEST"] = "1"  # every game started here inherits it
     width, _, height = args.window.partition("x")
     if args.window and not (width.isdigit() and height.isdigit()):
         fail("--window is WxH, such as 1280x720: '%s'" % args.window)
@@ -457,6 +471,9 @@ def main():
         if args.extra_mod:
             add_mod(local, pathlib.Path(args.extra_mod))
             add_mod(local2, pathlib.Path(args.extra_mod))
+        if args.first_mod:
+            for d in (local, local2) + ((local3,) if args.local_joiner else ()):
+                add_mod(d, pathlib.Path(args.first_mod), first=True)
         log("data folders ready; sending the joiner's to the second PC")
         rdir = None if args.here else send_remote(remote_data.parent)
     local4 = data_folder(INST / "4", window or (1024, 640)) if args.hot_join >= 0 else INST / "4" / "songsofsyx"
@@ -488,7 +505,7 @@ def main():
                        + (",onmissing=freeze" if args.on_missing == "freeze" else "")))
     java = GAME / "jre" / "bin" / "java.exe"
     host = subprocess.Popen([str(java), "-cp", str(GAME / "SongsOfSyx.jar"), "init.Main"], cwd=str(GAME), env=host_env,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            stdout=open(str(local.parent / "console.txt"), "wb"), stderr=subprocess.STDOUT)
     game_pid = relaunched(host)
     log("host started here (pid %d)" % game_pid)
     joiner = "role=join,name=Joiner,address=%s,corrupt=%d,crash=%s,deal=%d,dealcancel=%d,war=%d,tariff=%d,quit=%d,rename=%d,freeze=%s,%s" % (
@@ -535,7 +552,7 @@ def main():
             evs = events(text)
             for e in evs[seen[who]:]:
                 log("%s %s" % (who, json.dumps(e)))
-                if e["event"] in ("done", "closed", "desyncexit", "quitexit", "crash", "mismatch", "frozeexit"):
+                if e["event"] in ("done", "closed", "desyncexit", "quitexit", "crash", "mismatch", "frozeexit", "refused"):
                     if not (who == "local" and rejoin_started and e["event"] == "frozeexit"):
                         done[who] = e
             seen[who] = len(evs)
@@ -915,10 +932,10 @@ def crash_rejoin_verdict(evs, done, gone_who):
 
 
 def files_verdict(args, done, host_pid, datas):
-    """SOS-159: the joiner refused with the reason expected; or, past the lobby, both PCs ended on the reports' other sizes."""
+    """The joiner refused with the reason expected (by the host, or by its own lobby for a mod known not to work); or, past the lobby, both PCs ended on the reports' other sizes."""
     if args.expect_refused:
         reason = done.get("join", {}).get("reason", "")
-        ok = done.get("join", {}).get("event") == "closed" and args.expect_refused in reason
+        ok = done.get("join", {}).get("event") in ("closed", "refused") and args.expect_refused in reason
         log("joiner refused: %s" % reason)
         if running(host_pid):
             subprocess.run(["taskkill", "/PID", str(host_pid), "/F"], capture_output=True)  # the host's lobby waits for a second player

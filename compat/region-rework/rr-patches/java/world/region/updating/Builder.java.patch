@@ -1,0 +1,28 @@
+--- a/world/region/updating/Builder.java
++++ b/world/region/updating/Builder.java
+@@ -22,6 +22,7 @@
+ import world.region.RDOutputs.RDResource;
+ import world.region.RDReligions.RDReligion;
+ import world.region.building.RDBuilding;
++import world.region.pop.RDEdicts;
+ import world.region.pop.RDEdicts.RDRaceEdict;
+ import world.region.pop.RDRace;
+ 
+@@ -82,7 +83,7 @@
+         }
+ 
+         for (RDRace rr : RD.RACES().all) {
+-            for (RDRaceEdict e : RD.RACES().edicts.all)
++            for (RDEdicts.RDRaceEdict e : RD.RACES().edicts.all)
+                 e.toggled(rr).set(reg, 0);
+         }
+ 
+@@ -275,7 +276,7 @@
+ 
+             for (RDRace r : RD.RACES().all) {
+                 double v = builder.policy(r.race, reg);
+-                for (RDRaceEdict ee : RD.RACES().edicts.all) {
++                for (RDEdicts.RDRaceEdict ee : RD.RACES().edicts.all) {
+                     ee.toggled(r).set(reg, 0);
+                 }
+ 

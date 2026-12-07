@@ -1,0 +1,30 @@
+--- a/prplegoo/regions/buildings/supply/Gui.java
++++ b/prplegoo/regions/buildings/supply/Gui.java
+@@ -70,3 +70,3 @@
+ 					protected void clickA() {
+-						g.get().fetchingToggle();
++						SupplyCommands.setFetching(g.get(), !g.get().fetching()); // SOSGSGMP-RR: a city command in a session
+ 					}
+@@ -112,3 +112,3 @@
+ 					protected void clickA() {
+-						g.get().prioritizeToggle();
++						SupplyCommands.setPrioritizing(g.get(), !g.get().prioritizing()); // SOSGSGMP-RR: a city command in a session
+ 					}
+@@ -215,4 +215,3 @@
+ 					
+-					g.get().allowedToggle(res);
+-					g.get().reset();
++					SupplyCommands.setAllowed(g.get(), res, !g.get().allowed().has(res)); // SOSGSGMP-RR: a city command in a session
+ 				}
+@@ -402,10 +401,3 @@
+ 				protected void clickA() {
+-					boolean sel = sel();
+-					for (int i = 0; i < blueprint.instancesSize(); i++) {
+-						SupplyInstance ins = blueprint.getInstance(i);
+-						if (sel == ins.allowed().has(res)) {
+-							ins.allowedToggle(res);
+-							ins.reset();
+-						}	
+-					}
++					SupplyCommands.setAllowedEverywhere(res, !sel()); // SOSGSGMP-RR: a city command in a session; every building that allowed it as the first did toggles
+ 				}

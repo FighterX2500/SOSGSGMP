@@ -1,0 +1,55 @@
+--- a/init/race/RaceBoosts.java
++++ b/init/race/RaceBoosts.java
+@@ -47,6 +47,9 @@
+ 
+                 for (Race c : RACES.all()) {
+ 
++
++
++
+                     for (BoostSpec s : c.boosts.all()) {
+                         String k = s.boostable.key + s.booster.isMul;
+                         if (!bvmap.containsKey(k)) {
+@@ -68,7 +71,7 @@
+     public BoostSpec pushIfDoesntExist(Race c, double v, Boostable bo, boolean isMul) {
+         String k = bo.key + isMul;
+         double none = isMul ? 1 : 0;
+-        if (bvmap.containsKey(k) && bvmap.get(k).dd[c.index()] == none)
++        if (v == none || (bvmap.containsKey(k) && bvmap.get(k).dd[c.index()] == v))
+             return null;
+ 
+         boolean ret = false;
+@@ -146,15 +149,19 @@
+ 
+             if (e.blueprint().bonus() != null) {
+                 Boostable bo = e.blueprint().bonus();
++                double ave = 0;
++                for (Race r : RACES.all()) {
++                    ave += r.bvalue(bo)-1;
++                }
++                if (ave != 0)
++                    ave /= RACES.all().size();
++                ave += 1;
+ 
+                 for (Race r : RACES.all()) {
+                     double[] vv = skillRelative[r.index()];
+-                    double v = r.bvalue(bo);
+-                    if (v > 1)
+-                        v = 0.5 + v*2;
+-                    else
+-                        v = Math.pow(v, 2)*0.5;
++                    double v = r.bvalue(bo)/ave;
+                     v = CLAMP.d(v, 0, 2);
++                    v /= 2;
+ 
+                     vv[e.eindex()] = v;
+                     skill[r.index()][e.eindex()] = r.bvalue(bo);
+@@ -163,7 +170,7 @@
+             }else {
+                 for (Race r : RACES.all()) {
+                     double[] vv = skillRelative[r.index()];
+-                    vv[e.eindex()] = 0.5;
++                    vv[e.eindex()] = 1.0;
+                     skill[r.index()][e.eindex()] = 1;
+                 }
+             }

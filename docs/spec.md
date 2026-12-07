@@ -1,6 +1,6 @@
 # SoS GSG MP Specification
 
-Version 0.78 · 2026-12-07 (sections 4 and 15: the debug panels in test sessions)
+Version 0.79 · 2026-12-07 (sections 2, 3, 5, 11 and 15: Region rework through a companion mod; mods known not to work are refused)
 
 This file is the source of truth for **what** the mod does. It does not say how to build it; that belongs in `docs/plan/` and `docs/decisions/`. When a rule here changes, update this file in the same PR.
 
@@ -34,7 +34,7 @@ Version 1 includes six features:
 - Anti-cheat
 - A persistent world that runs without players
 - GOG and itch.io versions
-- Compatibility with other mods. They are allowed when every player has the same ones (section 5), but untested.
+- Compatibility with other mods. They are allowed when every player has the same ones (section 5), but untested. One exception: PrPleGoo's Region rework is supported through a companion mod, **SOS GSG MP: Region rework**, which carries its own copy of Region rework at a fixed version (owner, 2026-12-07).
 - Updating the mod for new game versions
 - AI running a disconnected player's city
 
@@ -50,7 +50,7 @@ Version 1 includes six features:
 | Hosting | Listen server: the host plays and hosts |
 | Networking | Two modes: direct IP (an open port, or a VPN such as Radmin VPN), or Steam P2P under Songs of Syx's own App ID (1162750) |
 | Game version | The version in the working folder, pinned. The mod is not updated for later game versions. |
-| Game files and mods | Every player needs the same game files and the same mods, in the same load order. The lobby checks this (section 5). |
+| Game files and mods | Every player needs the same game files and the same mods, in the same load order. The lobby checks this (section 5). SOS GSG MP: Region rework, when used, is listed first, before SOSDET and SOS GSG MP; the game says so at start when it isn't. |
 
 ## 4. Session and time
 
@@ -77,7 +77,7 @@ Every player starts with the same starting resources and difficulty, set by the 
 3. The lobby waits for players to join and shows a list of everyone in it.
 4. The host clicks Start Lobby.
 5. Leaving the lobby asks Confirm or Cancel first.
-6. **Same game files.** A PC whose game files or mods differ from the host's can't join the lobby, a resumed campaign's too. The refusal names what differs: a mod the joining player has and the host doesn't, or the other way round, another version of a mod, a mod whose files differ, the game's own files, or the mods' order. What counts is what changes the game's state: the game's jar, its data under `assets/init` and its script jars, and for each enabled mod in load order its name, its version, its `assets/init` data and its script jars. Languages, sprites and sounds don't count, so players may play in different languages. The lobby shows a four-character code of these files, the same for every player in it. Mods other than SOSDET and SOS GSG MP are allowed when every player has them, and every player's lobby warns: "Unsupported mods: X, Y. They may cause crashes, desyncs and other problems in multiplayer." If two PCs' game data still differ in play, the session ends on every PC with what differs, and no crash (owner, 2026-11-06; SOS-159).
+6. **Same game files.** A PC whose game files or mods differ from the host's can't join the lobby, a resumed campaign's too. The refusal names what differs: a mod the joining player has and the host doesn't, or the other way round, another version of a mod, a mod whose files differ, the game's own files, or the mods' order. What counts is what changes the game's state: the game's jar, its data under `assets/init` and its script jars, and for each enabled mod in load order its name, its version, its `assets/init` data and its script jars. Languages, sprites and sounds don't count, so players may play in different languages. The lobby shows a four-character code of these files, the same for every player in it. Mods other than SOSDET and SOS GSG MP are allowed when every player has them, and every player's lobby warns: "Unsupported mods: X, Y. They may cause crashes, desyncs and other problems in multiplayer." If two PCs' game data still differ in play, the session ends on every PC with what differs, and no crash (owner, 2026-11-06). Mods known not to work in multiplayer are refused, with the reason, on every PC that has one enabled, before it can host or join: SyxSpeed (it changes the same game code as the engine), and Region rework without SOS GSG MP: Region rework, or beside it in another version than the one it carries (owner, 2026-12-07).
 
 **Map**
 
@@ -288,6 +288,8 @@ Any player can view any other player's city, enemies included. This is intended.
 
 **Joining.** (owner, 2026-11-11; SOS-189, SOS-190) A new player can join a running campaign. They join through the host's IP or Steam, after the same game-files check as a lobby, and the host Accepts or Refuses in a popup. On Accept, every game saves the campaign and the newcomer gets a copy of the current world, paused, to pick their race, customize their faction and pick a spot for their city-state by the rules of a living world (section 5) while everyone else plays on. They pick through the setup's own screens, on the world map with no fog, none of the running game's bars and no city to enter: the race screen, the title screen when they pick titles (section 5 Titles), Customize Faction, then the location screen with every player's row, the status line, Back, Ready and Leave, and every spot drawn as in section 5 (owner, 2026-11-12; SOS-198, SOS-212; 2026-11-26). The location screen has the living world's hover window and notices (section 5; SOS-213). The host checks the spot on the live world when they press Ready. Then every game saves the campaign again and loads that save with the newcomer's city-state carved in, which holds every player for up to half a minute, and the newcomer lands in their city. A late joiner starts as every player did: the campaign's starting resources, difficulty and titles choice, no catch-up bonus. A join waits while a battle, an assault, a save, a city view or a desync window is under way, and only one player joins at a time. A join is refused when the world has no faction slot left for another city-state, or the campaign has 16 players. A player the host removed joins the same way, as a new player (see Removing a player).
 
+**Region rework in a campaign.** (owner, 2026-12-07) A campaign can be played with SOS GSG MP: Region rework (section 2) from its start, or take it in at a resume, where every player's Region rework state starts empty. Each player's Region rework state is their own: their regions' recipes, upgrades, logistics, optional consumption and slaves, their supply building's deliveries and their deficits; a resync, a view and a resume carry it. Once a campaign has been saved with it, every PC needs it to play that campaign: it can't be taken out again.
+
 **Removing a player.** The host can remove a player who is missing at resume or disconnected. Every region they held, their city's included, becomes a free region with no owner, as vanilla leaves a destroyed faction's land, and their armies are disbanded. Every army stationed at their capital is stationed no more (section 9). Nothing of their old realm comes back, but they can join the running game again as a new player (see Joining): the host's Accept, a new race, name and spot, and a new city-state with the campaign's starting resources (owner, 2026-11-16). A resume's lobby refuses them and tells them to join once the game runs. An eliminated player can't join as a new player: they come back only to watch (see Elimination). Play goes on without them; nobody waits for them. A city-state carved into the world (a player who settled in a living world or joined later) is removed from the map: its land goes back to the regions around it, while the game holds for every player for a moment, and the chat says so (owner, 2026-11-11; SOS-188).
 
 **Freezing a player.** (owner, 2026-11-12; SOS-192 to SOS-196) A player can leave a running campaign and come back later.
@@ -404,6 +406,9 @@ A v1 feature is accepted when every criterion below passes. **[AT]** marks an au
 - A global event that fires on one city starts on every player's city at the same step. [AT]
 - The lobby list shows every joined player within 2 seconds of them joining. [PT]
 - A joining PC with an extra mod, a missing mod, another version of a mod or a changed `assets/init` file is refused, and the refusal names it; two PCs with the same game files and mods join, whatever their languages. [AT]
+- A PC with SyxSpeed enabled, or Region rework without SOS GSG MP: Region rework or in another version than the one it carries, can neither host nor join, and is told why. [AT]
+- With SOS GSG MP: Region rework on every PC, each player's Region rework actions (recipes, upgrades, logistics, optional consumption, slaves, the supply building) apply the same way on every PC, as the player who acted, and every PC stays in the same state over a run with supply deliveries, a resync and a view. [AT]
+- A campaign save made without Region rework loads with SOS GSG MP: Region rework, every player's Region rework state empty. [AT]
 - A location that breaks the start location rules can't be confirmed, and the reason is shown. [AT]
 - The game stays paused until the last player picks their city start spot, then unpauses automatically. [PT]
 - The host's vote for a new world sends every player back to the map step only with more than half of all players for it; a tie keeps the world, and each player's race and faction stay. [AT]

@@ -1,0 +1,7 @@
+--- a/prplegoo/regions/api/region/building/MaintenanceEfficiencyBo.java
++++ b/prplegoo/regions/api/region/building/MaintenanceEfficiencyBo.java
+@@ -39,3 +39,3 @@
+ 
+-        return RD.DEFICITS().getDeficitModifier(resourceIndex);
++        return RD.DEFICITS().getDeficitModifier(reg, resourceIndex); // SOSGSGMP-RR: the region's own human's deficits
+     }

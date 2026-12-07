@@ -1,0 +1,6 @@
+# Region rework's data files ship byte for byte, as its repository holds them (most with CRLF line ends).
+vendor/data/** -text
+# Region rework's code, written with LF line ends by tools/vendor.py.
+vendor/java/** text eol=lf
+# The merge test's fixtures: the patch among them must reach git apply byte for byte.
+src/test/resources/** -text

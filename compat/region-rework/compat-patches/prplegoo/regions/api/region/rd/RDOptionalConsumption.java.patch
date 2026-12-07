@@ -1,0 +1,42 @@
+--- a/prplegoo/regions/api/region/rd/RDOptionalConsumption.java
++++ b/prplegoo/regions/api/region/rd/RDOptionalConsumption.java
+@@ -13,2 +13,3 @@
+ import snake2d.LOG;
++import sosgsgmp.rr.state.RrHash;
+ import world.WORLD;
+@@ -18,2 +19,4 @@
+ 
++import java.util.function.LongBinaryOperator;
++
+ public class RDOptionalConsumption implements IDataPersistence<RDOptionalConsumptionData> {
+@@ -21,2 +24,4 @@
+     private boolean[][][] enabled;
++    // SOSGSGMP-RR: the box is large and mostly false: the world hash takes its digest, kept up to date by setEnabled
++    private long digest;
+ 
+@@ -59,2 +64,3 @@
+         enabled = data.enabled;
++        digest = RrHash.digest(enabled);
+     }
+@@ -68,2 +74,3 @@
+         enabled = new boolean[WORLD.REGIONS().all().size()][RD.BUILDINGS().all.size()][RESOURCES.ALL().size()];
++        digest = 0;
+     }
+@@ -75,3 +82,16 @@
+     public void flip(Region region, int buildingIndex, int resourceIndex) {
+-        enabled[region.index()][buildingIndex][resourceIndex] = !enabled[region.index()][buildingIndex][resourceIndex];
++        setEnabled(region, buildingIndex, resourceIndex, !enabled[region.index()][buildingIndex][resourceIndex]);
++    }
++
++    /** SOSGSGMP-RR: the choice set to a value, as a command applies it (a flip sent twice would undo itself). */
++    public void setEnabled(Region region, int buildingIndex, int resourceIndex, boolean value) {
++        boolean before = enabled[region.index()][buildingIndex][resourceIndex];
++        enabled[region.index()][buildingIndex][resourceIndex] = value;
++        long place = RrHash.place(region.index(), buildingIndex, resourceIndex, enabled[0].length, enabled[0][0].length);
++        digest = RrHash.change(digest, place, before ? 1 : 0, value ? 1 : 0);
++    }
++
++    /** SOSGSGMP-RR: the choices into the world hash, through their digest. No allocation. */
++    public long hash(long h, LongBinaryOperator mix) {
++        return mix.applyAsLong(h, digest);
+     }

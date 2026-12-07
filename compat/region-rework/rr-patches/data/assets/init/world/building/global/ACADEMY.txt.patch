@@ -1,0 +1,76 @@
+--- a/assets/init/world/building/global/ACADEMY.txt
++++ b/assets/init/world/building/global/ACADEMY.txt
+@@ -1,67 +1,19 @@
+-**	10 garrison = 1 workforce
+-** 2200, 1000, 400, 100
+-** 2200 is roughly 15 regions. lets do 15, 10, 5, 2
+-
+-AI_BUILDS: true,
++__OVERWRITE: true,
++AI_BUILDS: false,
+ LEVELS: [
+ 	{
+-		ICON: 32->TRAINING->0, 
++		ICON: 32->KNOWLEDGE->2, 
+ 		CREDITS: 40000,
+ 		REQUIRES: {
+ 			LESS: {
+-				BUILDING_GLOBAL_ACADEMY_KINGDOM: 4,
++				BUILDING_GLOBAL_ACADEMY_KINGDOM: 10,
+ 			},
+ 		},
+ 		BOOST: {
+-			WORLD_POINT_WORKFORCE>ADD: -2,
++			WORLD_POINT_WORKFORCE>ADD: -10,
+ 		},
+ 		BOOST_GLOBAL: {
+-			WORLD_GARRISON>ADD: 10,
+-		},
+-	},
+-	{
+-		ICON: 32->TRAINING->0, 
+-		CREDITS: 150000,
+-		REQUIRES: {
+-			LESS: {
+-				BUILDING_GLOBAL_ACADEMY_KINGDOM: 5,
+-			},
+-		},
+-		BOOST: {
+-			WORLD_POINT_WORKFORCE>ADD: -25,
+-		},
+-		BOOST_GLOBAL: {
+-			WORLD_GARRISON>ADD: 25,
+-		},
+-	},
+-	{
+-		ICON: 32->TRAINING->0, 
+-		CREDITS: 400000,
+-		REQUIRES: {
+-			LESS: {
+-				BUILDING_GLOBAL_ACADEMY_KINGDOM: 5,
+-			},
+-		},
+-		BOOST: {
+-			WORLD_POINT_WORKFORCE>ADD: -50,
+-		},
+-		BOOST_GLOBAL: {
+-			WORLD_GARRISON>ADD: 50,
+-		},
+-	},
+-	{
+-		ICON: 32->TRAINING->0, 
+-		CREDITS: 400000,
+-		REQUIRES: {
+-			LESS: {
+-				BUILDING_GLOBAL_ACADEMY_KINGDOM: 5,
+-			},
+-		},
+-		BOOST: {
+-			WORLD_POINT_WORKFORCE>ADD: -150,
+-		},
+-		BOOST_GLOBAL: {
+-			WORLD_GARRISON>ADD: 100,
++			WORLD_SCHOOL_SCIENCE>ADD: 0.05,
+ 		},
+ 	},
+ ],

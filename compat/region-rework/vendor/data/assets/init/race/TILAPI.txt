@@ -1,0 +1,4 @@
+_JSON_ADD: true,
+BOOST: {
+	WORLD_BUILDING*>MUL: 1.0,
+},

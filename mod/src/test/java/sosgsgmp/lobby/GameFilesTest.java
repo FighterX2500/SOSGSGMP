@@ -81,6 +81,50 @@ class GameFilesTest {
         assertEquals(List.of(), new GameFiles(9, List.of(ENGINE, MOD)).unsupported());
     }
 
+    @Test
+    void theCompanionModIsOurs() {
+        GameFiles f = new GameFiles(9, List.of(new GameFiles.Mod("SOS GSG MP: Region rework", "1", 5), ENGINE, MOD));
+        assertEquals(List.of(), f.unsupported());
+        assertEquals(List.of(), f.refused());
+    }
+
+    /** Spec §5, item 6: SyxSpeed, whatever its version, is refused on the PC that has it, with the reason. */
+    @Test
+    void syxSpeedIsRefused() {
+        GameFiles f = new GameFiles(9, List.of(ENGINE, MOD, new GameFiles.Mod("SyxSpeed - Faster Simulation", "3.5.5", 6)));
+        List<String> r = f.refused();
+        assertEquals(1, r.size());
+        assertTrue(r.get(0).startsWith("Mod 'SyxSpeed - Faster Simulation' doesn't work in multiplayer"), r.get(0));
+    }
+
+    /**
+     * Spec §5, item 6: Region rework alone is refused; beside the companion mod it is allowed (shadowed by the companion)
+     * only in the version the companion carries.
+     */
+    @Test
+    void regionReworkNeedsTheCompanion() {
+        List<String> r = HOST.refused();
+        assertEquals(1, r.size());
+        assertTrue(r.get(0).contains("only through the mod 'SOS GSG MP: Region rework'"), r.get(0));
+        GameFiles with = new GameFiles(9, List.of(new GameFiles.Mod("SOS GSG MP: Region rework", "0.17-1", 5), ENGINE, MOD, RR));
+        assertEquals(List.of(), with.refused());
+        assertEquals(List.of("Region rework"), with.unsupported());
+    }
+
+    @Test
+    void anotherRegionReworkVersionBesideTheCompanionIsRefused() {
+        GameFiles f = new GameFiles(9, List.of(new GameFiles.Mod("SOS GSG MP: Region rework", "0.16-2", 5), ENGINE, MOD, RR));
+        List<String> r = f.refused();
+        assertEquals(1, r.size());
+        assertTrue(r.get(0).contains("carries its own Region rework 0.16"), r.get(0));
+    }
+
+    @Test
+    void otherModsAreNotRefused() {
+        assertEquals(List.of(), new GameFiles(9, List.of(ENGINE, MOD, new GameFiles.Mod("Hats", "2", 4))).refused());
+        assertEquals(List.of(), new GameFiles(9, List.of(ENGINE, MOD)).refused());
+    }
+
     /** Our own builds are checked first: their refusals tell the player to let Steam finish updating. */
     @Test
     void ourBuildsAreCheckedBeforeTheFiles() {

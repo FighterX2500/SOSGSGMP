@@ -1,0 +1,7 @@
+--- a/prplegoo/regions/ui/SlaveSelector.java
++++ b/prplegoo/regions/ui/SlaveSelector.java
+@@ -41,3 +41,3 @@
+                 protected void clickA() {
+-                    RD.SLAVERY().toggleSlave(region.get(), e);
++                    sosgsgmp.rr.mp.RrCommands.setSlave(region.get(), e, !RD.SLAVERY().has(region.get(), e)); // SOSGSGMP-RR: a command in a session, carrying the value the toggle sets
+                 }

@@ -1,0 +1,13 @@
+GENS: [
+	{
+		INDUSTRIES: [
+			WORKSHOP_*,
+		],
+		LEVELS: 10,
+		OUTPUT: 400,
+		CREDITS: 5000,
+		BOOST: {
+			WORLD_POINT_WORKFORCE>ADD: -50,
+		},
+	},
+],
