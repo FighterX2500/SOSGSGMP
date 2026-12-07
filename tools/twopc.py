@@ -517,6 +517,7 @@ def main():
     # SOS-204: the local game leaves frozen, the late game joins after that, then the local game comes back
     chain = args.freeze and args.hot_join >= 0 and args.rejoin >= 0
     seen = {w: 0 for w in who_all}
+    steps = {}  # each game's latest step in its events, for --cmd
     chose_lost = False
     rejoin_started = False
     done = {}
@@ -538,18 +539,21 @@ def main():
                     if not (who == "local" and rejoin_started and e["event"] == "frozeexit"):
                         done[who] = e
             seen[who] = len(evs)
+            steps[who] = max([e.get("step", -1) for e in evs] + [-1])
             (run / ("%s-events.jsonl" % who)).write_text(text, encoding="utf-8")
         for c in list(cmds):  # --cmd: each game's commands once it reached their step
             who, at, lines = c
-            if who not in texts or max([e.get("step", -1) for e in events(texts[who])] + [-1]) < at:
+            if steps.get(who, -1) < at:
                 continue
             folder = {"host": local, "join": local2, "local": local3, "late": local4}[who]
             if who == "join" and not args.here:
                 path = "%s\\songsofsyx\\%s\\command.txt" % (rdir, str(EVENTS.parent))
-                if remote_ps("Test-Path '%s'" % path).strip() == "True":
+                # written beside it, then renamed in whole, as here: the game never reads a half-written file
+                out = remote_ps("if (Test-Path '%s') { 'busy' } else { [IO.File]::WriteAllText('%s.tmp', '%s');"
+                                " [IO.File]::Move('%s.tmp', '%s'); 'sent' }"
+                                % (path, path, "".join(line + chr(10) for line in lines).replace("'", "''"), path, path))
+                if out.strip() != "sent":
                     continue  # the game hasn't taken the last ones yet
-                remote_ps("[IO.File]::WriteAllText('%s', '%s')" % (path, "".join(line + chr(10) for line in lines)
-                                                                    .replace("'", "''")))
             else:
                 cmd_file = folder / EVENTS.parent / "command.txt"
                 if cmd_file.exists():
