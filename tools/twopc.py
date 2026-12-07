@@ -39,6 +39,8 @@ REMOTE_K = int(os.environ.get("SOSGSGMP_REMOTE_K", "2"))  # the remote data fold
 EVENTS = pathlib.PurePath("sosgsgmp") / "autopilot" / "events.jsonl"
 CAMPAIGNS = ("sosgsgmp/campaigns", "sosgsgmp-campaigns")  # the records; sosgsgmp-campaigns: older versions (SOS-155)
 STEAM_APP_ID = "1162750"  # Songs of Syx; Steam reads it from SteamAppId when the game is not started by Steam
+# --cmd: every command was sent, and every debugsweep ended with no refused or unknown press (checked after the run)
+CMDS_OK = [True]
 
 
 def log(msg):
@@ -339,6 +341,13 @@ def main():
                     help="with --hot-join: the late game picks this world tile when the carving rule takes it (SOS-216)")
     ap.add_argument("--join-answer", choices=("accept", "refuse"), default="accept",
                     help="with --hot-join: the host's answer to the late game")
+    ap.add_argument("--devtools", action="store_true",
+                    help="the host's SOSGSGMP_DEVTOOLS=1: the session has the developer debug panels on every PC"
+                         " (a test session, plan debug-panel-sync.md); its lobby carries the switch to the joiners")
+    ap.add_argument("--cmd", action="append", default=[], metavar="WHO:STEP:COMMANDS",
+                    help="once WHO's game (host, join, local or late) reports step STEP or later, its autopilot gets"
+                         " COMMANDS (MpAutopilotCommands; several separated by ';'), e.g. 'host:1200:debugsweep' or"
+                         " 'join:600:target 0;view'. Repeatable; a debugsweep must end with nothing refused or unknown")
     ap.add_argument("--timeout", type=int, default=1800, help="seconds before the runner gives up")
     args = ap.parse_args()
     if args.mods_from:
@@ -376,6 +385,14 @@ def main():
         fail("--no-joiner is for --resume")
     if args.hot_join >= 0 and args.resume:
         fail("--hot-join is for a new game or --campaign, not --resume")
+    cmds = []  # (who, step, lines) still to send, in the order given
+    for item in args.cmd:
+        who, _, rest = item.partition(":")
+        at, _, text = rest.partition(":")
+        if who not in ("host", "join", "local", "late") or not at.isdigit() or not text.strip():
+            fail("--cmd is WHO:STEP:COMMANDS with WHO host, join, local or late: '%s'" % item)
+        cmds.append((who, int(at), [c.strip() for c in text.split(";") if c.strip()]))
+    swept = {}  # who: the number of debugsweep commands sent to that game
     seeds = campaign_files(args.campaign) if args.campaign else []
     if args.campaign:
         if not args.here or args.resume:
@@ -462,7 +479,7 @@ def main():
     join_capital += ",guipreview=%d" % args.gui_preview if args.gui_preview >= 0 else ""  # the setup's shots, SOS-120
     # Steam finds the App ID here when the game isn't started by Steam
     host_env = dict(os.environ, APPDATA=str(local.parent), SteamAppId=STEAM_APP_ID, SOSGSGMP_STEAM_NET=STEAM_NET[0],
-                    SOSGSGMP_NETEM=NETEM["host"],
+                    SOSGSGMP_NETEM=NETEM["host"], SOSGSGMP_DEVTOOLS="1" if args.devtools else "",
                     SOSGSGMP_AUTOPILOT="role=host,name=Host,players=%d,seed=%d,speed=%g,ondesync=%s,save=%d,resume=%s,ongone=%s,startafter=%d,%s"
                     % (players, args.seed, args.speed, args.on_desync, args.save, "oldest" if args.copies else 1 if args.resume or seeds else 0, args.on_gone, args.start_after,
                        common + host_capital + host_view
@@ -520,6 +537,27 @@ def main():
                         done[who] = e
             seen[who] = len(evs)
             (run / ("%s-events.jsonl" % who)).write_text(text, encoding="utf-8")
+        for c in list(cmds):  # --cmd: each game's commands once it reached their step
+            who, at, lines = c
+            if who not in texts or max([e.get("step", -1) for e in events(texts[who])] + [-1]) < at:
+                continue
+            folder = {"host": local, "join": local2, "local": local3, "late": local4}[who]
+            if who == "join" and not args.here:
+                path = "%s\\songsofsyx\\%s\\command.txt" % (rdir, str(EVENTS.parent))
+                if remote_ps("Test-Path '%s'" % path).strip() == "True":
+                    continue  # the game hasn't taken the last ones yet
+                remote_ps("[IO.File]::WriteAllText('%s', '%s')" % (path, "".join(line + chr(10) for line in lines)
+                                                                    .replace("'", "''")))
+            else:
+                cmd_file = folder / EVENTS.parent / "command.txt"
+                if cmd_file.exists():
+                    continue  # the game hasn't taken the last ones yet
+                tmp = cmd_file.with_suffix(".tmp")  # renamed in whole, never read half-written (battles3 B5)
+                tmp.write_text("".join(line + chr(10) for line in lines), encoding="utf-8")
+                tmp.replace(cmd_file)
+            swept[who] = swept.get(who, 0) + sum(1 for line in lines if line.split()[0] == "debugsweep")
+            cmds.remove(c)
+            log("sent to %s at step %d or later: %s" % (who, at, lines))
         if args.rejoin >= 0 and args.crash and not rejoin_started:
             # the game that crashed joins again once the host removed it: the same data folder, so the same player key
             removed = [e for e in events(texts["host"]) if e["event"] == "retired"]
@@ -573,6 +611,11 @@ def main():
         fail("timed out after %d s" % args.timeout)
 
     evs = {w: events((run / ("%s-events.jsonl" % w)).read_text(encoding="utf-8")) for w in who_all}
+    if cmds:
+        log("--cmd: never sent (the game didn't reach the step): %s" % cmds)
+        CMDS_OK[0] = False
+    for w, n in swept.items():
+        CMDS_OK[0] = sweep_verdict(w, n, evs.get(w, [])) and CMDS_OK[0]
     if args.expect_refused or args.same_files:
         sys.exit(0 if files_verdict(args, done, game_pid, (local, local2)) else 1)
     if args.crash and args.rejoin >= 0:
@@ -667,6 +710,23 @@ def main():
     log("RESULT: %s: %d common hash steps, %d differ%s" % ("PASS" if ok else "FAIL", len(common_steps), len(differ),
                                                           (", first at step %d" % differ[0]) if differ else ""))
     sys.exit(0 if ok else 1)
+
+
+def sweep_verdict(who, sent, evs):
+    """--cmd debugsweep: every sweep sent to the game `who` ended, with no press refused or unknown (stage 6 of plan
+    debug-panel-sync.md; whether every PC stayed in step is the run's own verdict)."""
+    answers = [e for e in evs if e["event"] == "cmd" and e["action"].startswith("debugsweep")]
+    ends = [e for e in evs if e["event"] == "debugsweep"]
+    for e in answers:
+        log("%s: debugsweep at step %d: %s" % (who, e["step"], e["result"]))
+    for e in ends:
+        log("%s: debugsweep ended at step %d: sent %d, ran %d, refused %d, unknown %d, placers pending %d, off %d,"
+            " not own city %d%s" % (who, e["step"], e["sent"], e["ran"], e["refused"], e["unknown"], e["pending"], e["off"],
+                                    e["notOwnCity"], "; " + e["problems"] if e["problems"] else ""))
+    ok = len(ends) == sent and all(e["refused"] == 0 and e["unknown"] == 0 for e in ends)
+    if not ok:
+        log("FAIL: %s: %d debugsweep sent, %d ended, or a press was refused or unknown" % (who, sent, len(ends)))
+    return ok
 
 
 def view_verdict(args, evs):
@@ -998,4 +1058,10 @@ def newest_record(data):
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit as end:
+        if end.code == 0 and not CMDS_OK[0]:  # a run that passed fails when its debug sweeps didn't
+            log("RESULT: FAIL: a --cmd was never sent, or a debugsweep didn't end clean (above)")
+            sys.exit(1)
+        raise
