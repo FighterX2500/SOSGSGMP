@@ -513,6 +513,21 @@ public final class WorldSetupAdapter implements FactionWorld {
             VIEW.s().clear();
     }
 
+    /**
+     * Test tooling (the autopilot): this PC's landing party, centred on city tile {@code cx, cy}, placed as a player's
+     * click there places it. The city's tool manager arms vanilla's landing party placer, and the engine clicks the armed
+     * tool at that tile through the same hooks a player's click reaches ({@code Engine.toolClickAt}); then the manager's
+     * default tool is back. False when the engine found no armed tool to click.
+     */
+    public boolean landAt(int cx, int cy) {
+        VIEW.s().tools.place(SETT.PLACERS().landingParty);
+        try {
+            return Engine.toolClickAt(cx, cy);
+        } finally {
+            VIEW.s().tools.place(null);
+        }
+    }
+
     /** This PC's landing party is placed: its city has people, as vanilla's landing view checks (SettViewStart). */
     public boolean landed() {
         return POP.tot() > 0;

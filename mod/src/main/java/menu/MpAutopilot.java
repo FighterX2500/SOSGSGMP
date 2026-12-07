@@ -1176,7 +1176,10 @@ public final class MpAutopilot {
 		event("loading", "");
 	}
 
-	/** The landing party at the first spot from the city's centre where it fits, as a click there places it. */
+	/**
+	 * The landing party at the first spot from the city's centre where it fits, placed through the game's own tool as a
+	 * player's click there places it (WorldSetupAdapter.landAt), so every new-game run lands as a player does.
+	 */
 	private boolean landParty() {
 		PlacableFixed p = SETT.PLACERS().landingParty;
 		int c = SETT.TWIDTH / 2;
@@ -1187,13 +1190,11 @@ public final class MpAutopilot {
 			if (found < 0)
 				continue;
 			int cx = found >> 16, cy = found & 0xFFFF;
-			p.init(cx, cy);
-			int x1 = cx - p.width() / 2, y1 = cy - p.height() / 2;
-			for (int dy = 0; dy < p.height(); dy++)
-				for (int dx = 0; dx < p.width(); dx++)
-					p.place(x1 + dx, y1 + dy, dx, dy);
-			p.afterPlaced(x1, y1);
-			return true;
+			if (new sosgsgmp.game.WorldSetupAdapter().landAt(cx, cy))
+				return true;
+			landWhy = "the landing party fits at " + cx + "," + cy + ", but the engine's tool click (Engine.toolClickAt) found"
+					+ " no armed tool in the city's tool manager";
+			return false;
 		}
 		landWhy = "city " + SETT.TWIDTH + ", placer " + p.width() + "x" + p.height() + ": " + whole + " spots refused whole (last: "
 				+ wholeWhy + "), " + tiles + " by a tile (last at " + tileAt + ")";
