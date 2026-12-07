@@ -137,7 +137,8 @@ val applyPatches by tasks.registering {
             }
         }
         for (patch in patchFiles()) {
-            val builder = ProcessBuilder("git", "apply", "--whitespace=nowarn", patch.absolutePath)
+            // autocrlf off: patches apply byte for byte on every system, never helped by Git for Windows' default.
+            val builder = ProcessBuilder("git", "-c", "core.autocrlf=false", "apply", "--whitespace=nowarn", patch.absolutePath)
                 .directory(dest).redirectErrorStream(true)
             // build/ lies inside this repository; inside a repository git apply skips paths that aren't the
             // repository's own, without an error. Stop git from finding it, so the patch applies to dest.
@@ -281,20 +282,29 @@ tasks.test {
 
 // ---------------------------------------------------------------- dev install
 
-fun installedModDir(): File {
-    val appData = providers.environmentVariable("APPDATA").orNull ?: throw GradleException("SOSGSGMP: APPDATA is not set")
-    return file(appData).resolve("songsofsyx/mods/SOSGSGMP")
+/** The game's data folder, chosen the way the game chooses it (init/paths/Util.getLocal). */
+fun gameDataDir(): File {
+    val os = System.getProperty("os.name").uppercase()
+    val home = file(System.getProperty("user.home"))
+    return when {
+        os.contains("MAC") || os.contains("DARWIN") -> home.resolve("Library/Application Support/songsofsyx")
+        os.contains("WIN") -> file(providers.environmentVariable("APPDATA").orNull ?: throw GradleException("SOSGSGMP: APPDATA is not set")).resolve("songsofsyx")
+        os.contains("NUX") -> home.resolve(".local/share/songsofsyx")
+        else -> throw GradleException("SOSGSGMP: no game data folder known for ${System.getProperty("os.name")}")
+    }
 }
+
+fun installedModDir(): File = gameDataDir().resolve("mods/SOSGSGMP")
 
 val installMod by tasks.registering(Sync::class) {
     group = "dev"
-    description = "Copies the mod to %APPDATA%\\songsofsyx\\mods\\SOSGSGMP. Enable it in the game's launcher."
+    description = "Copies the mod to the game's mods folder (%APPDATA%\\songsofsyx\\mods\\SOSGSGMP on Windows). Enable it in the game's launcher."
     from(assembleMod)
     into({ installedModDir() })
 }
 
 val uninstallMod by tasks.registering(Delete::class) {
     group = "dev"
-    description = "Removes the mod from %APPDATA%\\songsofsyx\\mods\\SOSGSGMP."
+    description = "Removes the mod from the game's mods folder."
     delete({ installedModDir() })
 }
