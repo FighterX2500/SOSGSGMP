@@ -517,15 +517,23 @@ public final class WorldSetupAdapter implements FactionWorld {
      * Test tooling (the autopilot): this PC's landing party, centred on city tile {@code cx, cy}, placed as a player's
      * click there places it. The city's tool manager arms vanilla's landing party placer, and the engine clicks the armed
      * tool at that tile through the same hooks a player's click reaches ({@code Engine.toolClickAt}); then the manager's
-     * default tool is back. False when the engine found no armed tool to click.
+     * default tool is back. Neither disturbs the city view, so a retry each second leaves it alone. Returns null when the
+     * party landed (the city has people, as vanilla's landing view checks), else why not.
      */
-    public boolean landAt(int cx, int cy) {
-        VIEW.s().tools.place(SETT.PLACERS().landingParty);
+    public String landAt(int cx, int cy) {
+        VIEW.s().tools.place(SETT.PLACERS().landingParty, null, false);
+        boolean clicked;
         try {
-            return Engine.toolClickAt(cx, cy);
+            clicked = Engine.toolClickAt(cx, cy);
         } finally {
-            VIEW.s().tools.place(null);
+            VIEW.s().tools.place(null, null, false);
         }
+        if (!clicked)
+            return "the engine's tool click (Engine.toolClickAt) found no armed tool to click in the city's or the world's"
+                    + " tool manager";
+        if (!landed())
+            return "the landing party's tool was clicked at " + cx + "," + cy + ", but the city has no people after it";
+        return null;
     }
 
     /** This PC's landing party is placed: its city has people, as vanilla's landing view checks (SettViewStart). */

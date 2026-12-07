@@ -1190,10 +1190,10 @@ public final class MpAutopilot {
 			if (found < 0)
 				continue;
 			int cx = found >> 16, cy = found & 0xFFFF;
-			if (new sosgsgmp.game.WorldSetupAdapter().landAt(cx, cy))
+			String why = new sosgsgmp.game.WorldSetupAdapter().landAt(cx, cy);
+			if (why == null)
 				return true;
-			landWhy = "the landing party fits at " + cx + "," + cy + ", but the engine's tool click (Engine.toolClickAt) found"
-					+ " no armed tool in the city's tool manager";
+			landWhy = "the landing party fits at " + cx + "," + cy + ": " + why;
 			return false;
 		}
 		landWhy = "city " + SETT.TWIDTH + ", placer " + p.width() + "x" + p.height() + ": " + whole + " spots refused whole (last: "
