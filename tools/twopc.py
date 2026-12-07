@@ -505,7 +505,7 @@ def main():
                        + (",onmissing=freeze" if args.on_missing == "freeze" else "")))
     java = GAME / "jre" / "bin" / "java.exe"
     host = subprocess.Popen([str(java), "-cp", str(GAME / "SongsOfSyx.jar"), "init.Main"], cwd=str(GAME), env=host_env,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                            stdout=open(str(local.parent / "console.txt"), "wb"), stderr=subprocess.STDOUT)
     game_pid = relaunched(host)
     log("host started here (pid %d)" % game_pid)
     joiner = "role=join,name=Joiner,address=%s,corrupt=%d,crash=%s,deal=%d,dealcancel=%d,war=%d,tariff=%d,quit=%d,rename=%d,freeze=%s,%s" % (
