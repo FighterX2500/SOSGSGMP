@@ -116,8 +116,9 @@ public final class Merge {
 		write(work.resolve("base"), base);
 		write(work.resolve("theirs"), theirs);
 		Git.Result result = Git.mergeFile(work.resolve("ours"), work.resolve("base"), work.resolve("theirs"));
-		if (result.code() < 0)
-			throw new MergeException(path + ": git merge-file failed (" + result.code() + ")");
+		String failure = failure(result, base.isEmpty() && ours.isEmpty() && theirs.isEmpty());
+		if (failure != null)
+			throw new MergeException(path + ": " + failure);
 		String merged = result.output();
 		write(out.resolve("premerge").resolve(path), merged);
 		if (compatPatch != null)
@@ -127,6 +128,19 @@ public final class Merge {
 					: "conflict markers are left after " + compatPatch.getFileName()));
 		}
 		return merged;
+	}
+
+	/**
+	 * Why git merge-file's result is no merge, or null when it is one. Its exit code is the number of conflicts, at most
+	 * 127; a negative code (Windows) or one above 127 (an error exits 255 on Linux and macOS) is a failure, and so is an
+	 * empty output when the input wasn't empty.
+	 */
+	static String failure(Git.Result result, boolean emptyInput) {
+		if (result.code() < 0 || result.code() > 127)
+			return "git merge-file failed (" + result.code() + ")";
+		if (result.output().isEmpty() && !emptyInput)
+			return "git merge-file gave no output (" + result.code() + ")";
+		return null;
 	}
 
 	/** Writes text to dir/path, applies the patch there (only to path when include is set) and returns the result. */

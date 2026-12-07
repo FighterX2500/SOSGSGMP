@@ -2,6 +2,7 @@ package sosgsgmp.rr.tools;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -79,6 +80,17 @@ public class MergeTest {
 		String theirs = base.replace("timer++;", "timer += 2;");
 		String merged = Merge.merge(PATH, base, ours, theirs, null, tmp.resolve("out"));
 		assertTrue(merged.contains("int timer = 2;") && merged.contains("timer += 2;"), merged);
+	}
+
+	@Test
+	void gitMergeFileErrorsAndAnEmptyMergeAreFailures() {
+		assertNull(Merge.failure(new Git.Result(0, "class Demo {}\n"), false));
+		assertNull(Merge.failure(new Git.Result(127, "<<<<<<< ours\n"), false));
+		assertNull(Merge.failure(new Git.Result(0, ""), true));
+		assertEquals("git merge-file failed (255)", Merge.failure(new Git.Result(255, ""), false));
+		assertEquals("git merge-file failed (128)", Merge.failure(new Git.Result(128, "x"), false));
+		assertEquals("git merge-file failed (-1)", Merge.failure(new Git.Result(-1, "x"), false));
+		assertEquals("git merge-file gave no output (0)", Merge.failure(new Git.Result(0, ""), false));
 	}
 
 	@Test
