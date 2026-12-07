@@ -297,6 +297,16 @@ The owner delegated every other decision to the lead (2026-12-07); they are reco
 - `RRT2`: that campaign's save 111 resumed (the companion's section loaded), a desync forced at step 2,010, the world resync at 2,041 on all three PCs, 5,000 steps: `RESULT: PASS`.
 - Leak check: clean on both branches.
 
+### Review (2026-12-07)
+
+The lead read every diff but the vendored copy; then one independent review per repository. Fixed:
+- **SOSDET:** a hot-join's or setup's new city kept the host save's crossing totals, so every PC would have applied the host's deliveries again for the newcomer: a new own city's totals now start at none (`GameMods.newCity`). A report's mod values are read into a buffer, not copied, in the world part. `modding.md`: a repeated command with the same arguments is dropped until the first applies (as the engine's own).
+- **Companion:** it is pinned to the SOSDET and SOS GSG MP builds it merged: the build writes the hash of each shared class it shadows (101 class files), and the start-up check compares them with the running jars and names the first that changed; a `git merge-file` error (exit 128 to 255 on Linux and macOS) or an empty merge fails the build; `checkJar` and `keptMembers` run before the mod folder is made; a human with no region or no capital skips the deficits' caravan instead of a draw over none.
+- **Lobby:** the Workshop's Region rework beside the companion is refused unless it is the version the companion carries (another version's data files would mix with the pinned copy; spec 0.79, section 5 item 6).
+- Not changed: an unknown mod command key stops every PC; the lobby's game-files check makes every PC's mods the same, so it can't arise in a session.
+
+After the fixes: SOSDET 535 tests, this repository 428, the companion 60 (each 0 failed); `RRT3`, the `RRT1d` run again on the final builds (record 110, three games, the companion first and pinned, the test driver, a view from 4,000 to 6,090, a campaign save at 8,560, 10,000 steps): `RESULT: PASS`, 48 hash lines with no desync, every delivery once, no crash file.
+
 ### Not seen yet
 
 - A real two-PC session, Steam, the Steam Deck and a Mac; a player building the supply building and its haulers filling crates in a campaign (the driver delivers through the crate's own call, not a hauler); the joiners' upgrade, logistics, optional input and slave actions (record 110 gives them no region besides the capital); hot-join with the companion.
