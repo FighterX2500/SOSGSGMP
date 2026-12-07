@@ -130,6 +130,12 @@ import world.map.regions.Region;
  * see: the multiplayer panel's Restart battle, or with {@code battle} the battle's own Restart); {@code restartanswer
  * yes|no|none} (this player's answer to the open vote, or none: the window waits out its 30 s); {@code restartstate}
  * (the battle this PC sees, its key, why it can't restart, and the open vote).
+ *
+ * <p>The developer debug panels in a test session (plan debug-panel-sync.md, stage 6; the host started with
+ * {@code SOSGSGMP_DEVTOOLS=1}): {@code debugsweep} presses every entry of the three panels that isn't off in
+ * multiplayer, from this PC, as a click on each would ({@link MpDebugSweep}): a few each frame, a {@code debugpress}
+ * event each, a {@code debugsweep} event with the tally at the end. The city's entries only when this PC runs its own
+ * city; for a viewer's check of them, another PC first asks to view this one's city ({@code target}, {@code view}).
  */
 final class MpAutopilotCommands {
 
@@ -170,6 +176,8 @@ final class MpAutopilotCommands {
 	private DOUBLE_OE<Div> morale;
 	/** The step this PC's run ends at instead of its {@code steps}, from {@code endat}; -1 before. */
 	private long endAt = -1;
+	/** The running {@code debugsweep}, or null. */
+	private MpDebugSweep sweep;
 
 	MpAutopilotCommands(Path events, boolean host, boolean autoBattles, BiConsumer<String, String> event) {
 		this.file = events.resolveSibling("command.txt");
@@ -232,6 +240,8 @@ final class MpAutopilotCommands {
 						+ clean(setup.chat().line(i).text()) + "\"");
 			chatSeen = added;
 		}
+		if (sweep != null && sweep.frame(engine.step()))
+			sweep = null;
 		if (!Files.exists(file))
 			return;
 		List<String> lines;
@@ -1033,6 +1043,15 @@ final class MpAutopilotCommands {
 				return "refused: " + why;
 			views.ask(slot);
 			return "asked to view " + other().name + "'s city";
+		}
+		case "debugsweep": {
+			if (sweep != null)
+				return "refused: a sweep is running";
+			String why = MpDebugSweep.refusal();
+			if (why != null)
+				return "refused: " + why;
+			sweep = MpDebugSweep.start(event);
+			return "sweeping: " + sweep.describe();
 		}
 		case "endat": // a driver ends the run early, at the same step on every PC
 			endAt = Long.parseLong(a[1]);
