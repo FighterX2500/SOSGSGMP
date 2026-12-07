@@ -10,6 +10,7 @@ import init.sprite.UI.UI;
 import snake2d.MButt;
 import snake2d.Renderer;
 import snake2d.util.datatypes.COORDINATE;
+import snake2d.util.datatypes.DIR;
 import snake2d.util.gui.GuiSection;
 import snake2d.util.gui.renderable.RENDEROBJ;
 import snake2d.util.sprite.SPRITE;
@@ -28,8 +29,8 @@ import view.world.generator.WorldViewGenerator;
  * directly left of the city/world toggle and the same size. Hook M8 puts them there, in the city's and the world's top
  * bar, in a multiplayer game only. The view's {@code Interrupters.multiplayerPanel} and {@code multiplayerChat}, fields
  * hook M8 adds, hold this load's windows; they set them after every load, so the buttons keep no reference to a session
- * past their view. In a test session with developer tools on (decision D2), three more buttons open the game's General,
- * World and City debug panels, without the launcher's Developer setting.
+ * past their view. In a test session with developer tools on (decision D2), two more open the game's debug panels
+ * without the launcher's Developer setting: General, and World on the world map's bar or City on the city's.
  */
 public final class MpPanelButton {
 
@@ -59,9 +60,8 @@ public final class MpPanelButton {
 			return toggle;
 		GuiSection s = new GuiSection();
 		if (Engine.devTools()) { // test tooling (decision D2): never in a game players make
-			s.addRightC(0, debugButton("General", "general", toggle, () -> VIEW.inters().debugpanel));
-			s.addRightC(0, debugButton("World", "world map's", toggle, () -> VIEW.world().debug));
-			s.addRightC(0, debugButton("City", "city's", toggle, () -> VIEW.s().debug));
+			s.addRightC(0, debugButton(toggle, false));
+			s.addRightC(0, debugButton(toggle, true)); // World on the world map's bar, City on the city's
 		}
 		s.addRightC(0, button(SPRITES.icons().l.flags, HOVER, toggle, panel));
 		s.addRightC(0, button(SPRITES.icons().l.event, CHAT_HOVER, toggle, chat));
@@ -91,25 +91,36 @@ public final class MpPanelButton {
 	}
 
 	/**
-	 * A button that opens one of the game's developer debug panels, as the launcher's Developer setting's cog does, the
-	 * toggle's height and as wide as its label.
+	 * A button that opens one of the game's developer debug panels, as the launcher's Developer setting's cogs do, the
+	 * toggle's height and as wide as its label: the general panel, or ({@code view}) the panel of the view whose top bar
+	 * shows it, World on the world map and City in the city, since each panel shows only in its own view.
 	 */
-	private static RENDEROBJ debugButton(String label, String which, RENDEROBJ size, Supplier<IDebugPanelAbs> debug) {
-		SPRITE text = UI.FONT().S.getText(label);
+	private static RENDEROBJ debugButton(RENDEROBJ size, boolean view) {
+		SPRITE general = UI.FONT().S.getText("General");
+		SPRITE world = UI.FONT().S.getText("World");
+		SPRITE city = UI.FONT().S.getText("City");
+		int width = view ? Math.max(world.width(), city.width()) : general.width();
 		// a top bar button is 36 pixels wide plus the pixels asked for
-		UIPanelTop.Butt b = new UIPanelTop.Butt(text, Math.max(0, text.width() + DEBUG_MARGIN - 36)) {
+		UIPanelTop.Butt b = new UIPanelTop.Butt(view ? city : general, Math.max(0, width + DEBUG_MARGIN - 36)) {
 			@Override
 			protected void clickA() {
-				debug.get().show();
+				panel().show();
 			}
 
 			@Override
 			protected void renAction() {
-				selectedSet(debug.get().isActivated());
+				if (view)
+					replaceLabel(VIEW.world().isActive() ? world : city, DIR.C);
+				selectedSet(panel().isActivated());
+			}
+
+			private IDebugPanelAbs panel() {
+				return !view ? VIEW.inters().debugpanel : VIEW.world().isActive() ? VIEW.world().debug : VIEW.s().debug;
 			}
 		};
 		b.body().setHeight(size.body().height());
-		b.hoverInfoSet("Developer tools (test session): the " + which + " debug panel. A click applies on every PC as you.");
+		b.hoverInfoSet(view ? "Developer tools (test session): this view's debug panel, the world map's or the city's. A click applies on every PC as you."
+				: "Developer tools (test session): the general debug panel. A click applies on every PC as you.");
 		return b;
 	}
 
