@@ -21,5 +21,6 @@ public final class RrMod {
 		RrCommands.register();
 		SupplyCommands.register();
 		RrSupply.register();
+		RrSection.register();
 	}
 }

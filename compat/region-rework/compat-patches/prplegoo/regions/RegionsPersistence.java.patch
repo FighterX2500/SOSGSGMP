@@ -1,9 +1,72 @@
 --- a/prplegoo/regions/RegionsPersistence.java
 +++ b/prplegoo/regions/RegionsPersistence.java
-@@ -14,2 +14,6 @@
+@@ -2,14 +2,20 @@
+ 
+-import prplegoo.regions.api.gen.ProspectCache;
+-import prplegoo.regions.api.gen.RacePreferenceCache;
+-import prplegoo.regions.persistence.FileGetterApi;
+-import prplegoo.regions.persistence.FilePutterApi;
+ import script.SCRIPT;
++import settlement.main.SETT;
++import snake2d.LOG;
+ import snake2d.util.file.FileGetter;
+ import snake2d.util.file.FilePutter;
+-import world.region.RD;
++import sosgsgmp.rr.state.SupplySent;
+ 
+ import java.io.IOException;
++import java.nio.ByteBuffer;
+ 
++// SOSGSGMP-RR: Region rework's world data is the engine's world section sosgsgmp-rr.world now (sosgsgmp.rr.mp.RrSection),
++// saved once per human for the world, never here. This script's own save holds only city data: the city's supply
++// deliveries in total (SupplySent), which the city's save, a view's and a hot-join's keep with the city.
  public class RegionsPersistence implements SCRIPT, SCRIPT.SCRIPT_INSTANCE {
 +    public RegionsPersistence() {
 +        sosgsgmp.rr.mp.RrMod.register(); // SOSGSGMP-RR: the engine API's commands, crossing and section, registered by the script's constructor
 +    }
 +
      @Override
+@@ -21,13 +27,3 @@
+     public void save(FilePutter file) {
+-        FilePutterApi putter = new FilePutterApi();
+-
+-        putter.put(RD.SLAVERY().getKey(), RD.SLAVERY().getData());
+-        putter.put(RD.RECIPES().getKey(), RD.RECIPES().getData());
+-        putter.put(RD.DEFICITS().getKey(), RD.DEFICITS().getData());
+-        putter.put(RD.UPDATER().getShipper().getKey(), RD.UPDATER().getShipper().getData());
+-        putter.put(RD.OPTIONAL_CONSUMPTION().getKey(), RD.OPTIONAL_CONSUMPTION().getData());
+-        putter.put(RD.UPGRADES().getKey(), RD.UPGRADES().getData());
+-        putter.put(RD.LOGISTICS().getKey(), RD.LOGISTICS().getData());
+-
+-        putter.onGameSaved(file);
++        file.bsE(SETT.ROOMS().LOGISTICS.supplySent().toBytes());
+     }
+@@ -36,15 +32,15 @@
+     public void load(FileGetter file) throws IOException {
+-        FileGetterApi getter = new FileGetterApi();
+-        getter.onGameLoaded(file);
+-
+-        RD.SLAVERY().putData(getter.get(RD.SLAVERY()));
+-        RD.RECIPES().putData(getter.get(RD.RECIPES()));
+-        RD.DEFICITS().putData(getter.get(RD.DEFICITS()));
+-        RD.UPDATER().getShipper().putData(getter.get(RD.UPDATER().getShipper()));
+-        RD.OPTIONAL_CONSUMPTION().putData(getter.get(RD.OPTIONAL_CONSUMPTION()));
+-        RD.UPGRADES().putData(getter.get(RD.UPGRADES()));
+-        RD.LOGISTICS().putData(getter.get(RD.LOGISTICS()));
+-
+-        RacePreferenceCache.Reset();
+-        ProspectCache.Reset();
++        int length = file.i();
++        if (length < 0) {
++            throw new IOException("SOSGSGMP-RR: bad length " + length + " of the Region rework script data");
++        }
++        byte[] bytes = new byte[length];
++        file.bs(bytes);
++        if (bytes.length >= 4 && ByteBuffer.wrap(bytes).getInt(0) == SupplySent.MAGIC) {
++            SETT.ROOMS().LOGISTICS.supplySent().fromBytes(bytes);
++            return;
++        }
++        // the compat's first build kept the world data here (its format version 1): the world section has it now, and
++        // a save without that section starts Region rework's world state empty
++        LOG.ln("SOSGSGMP-RR: this save keeps Region rework's data in an older form; Region rework's state starts empty");
+     }
