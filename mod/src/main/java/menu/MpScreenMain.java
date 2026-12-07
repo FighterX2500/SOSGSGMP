@@ -1,7 +1,11 @@
 package menu;
 
+import java.util.List;
+
+import snake2d.util.color.COLOR;
 import snake2d.util.gui.GuiSection;
 import snake2d.util.gui.clickable.CLICKABLE;
+import snake2d.util.gui.renderable.RENDEROBJ;
 import view.menu.MenuScreen;
 
 /** SOSGSGMP: Multiplayer: create, load (a campaign save, SOS-64) or join a lobby (spec §5, lobby step 1). */
@@ -34,6 +38,18 @@ final class MpScreenMain extends GUI.Shadower implements SC {
 		col.addDown(8, b);
 
 		col.addDown(32, MpMenu.note("Load Saved Lobby resumes a campaign the host saved from the multiplayer panel."));
+		// spec §5, item 6: a mod known not to work in multiplayer keeps this PC out, and the screen says why
+		List<String> refused = mp.builds.files().refused();
+		if (!refused.isEmpty()) {
+			for (RENDEROBJ o : col.elements())
+				if (o instanceof CLICKABLE c)
+					c.activeSet(false);
+			for (String line : refused) {
+				RENDEROBJ.Sprite n = new RENDEROBJ.Sprite(GUI.getSmallText(line));
+				n.setColor(COLOR.RED200);
+				col.addDown(8, n);
+			}
+		}
 
 		col.body().centerIn(MenuScreen.inner);
 		add(col);

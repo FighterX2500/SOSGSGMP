@@ -1,0 +1,11 @@
+--- a/game/raiding/RaidingMap.java
++++ b/game/raiding/RaidingMap.java
+@@ -572,7 +572,7 @@
+             spoils = 0;
+ 
+             for (TRADABLE tr : TR.ALL()) {
+-                spoils += FACTIONS.PRICE().get(tr)*RD.OUTPUT().get(tr).getDelivery(r())/(RD.DIST().distancePenalty(r()));
++                spoils += Math.max(0.0, FACTIONS.PRICE().get(tr)*RD.OUTPUT().get(tr).getDelivery(r())/(RD.DIST().distancePenalty(r())));
+             }
+             spoils += RD.OUTPUT().MONEY.getDelivery(r())/(RD.DIST().distancePenalty(r()));
+ 

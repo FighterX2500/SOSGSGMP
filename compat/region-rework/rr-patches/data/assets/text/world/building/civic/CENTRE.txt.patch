@@ -1,0 +1,22 @@
+--- a/assets/text/world/building/civic/CENTRE.txt
++++ b/assets/text/world/building/civic/CENTRE.txt
+@@ -1,12 +1,10 @@
+-NAME: "City Hall",
+-DESC: "Enables basic reforms that will boost population capacity.",
++NAME: "Noble estate",
++DESC: "A private estate for a governor in your employ to manage your realm for you. Generates Gov points in exchange for resources. The more you have the higher the running cost for each of them will be.",
+ 
+ LEVELS: [
+-	"Small Village",
+-	"Large Village",
+-	"Small Town",
+-	"Large Town",
+-	"Small City",
+-	"Large City",
+-	"Metropolis",
++    "Minor estate",
++    "Decent estate",
++    "Large estate",
++    "Lavish estate",
++    "Fortress estate",
+ ],

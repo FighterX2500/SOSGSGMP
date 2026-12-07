@@ -432,6 +432,11 @@ public final class MpAutopilot {
 	void menu(MpMenu mp) {
 		if (lobbyOpened || !due())
 			return;
+		if (!mp.builds.files().refused().isEmpty()) { // spec §5, item 6: a mod known not to work in multiplayer
+			if (first("refusedmods"))
+				event("refused", "\"reason\":\"" + clean(String.join(" ", mp.builds.files().refused())) + "\"");
+			return;
+		}
 		if (resumeOldest) {
 			if (first("resumescreen")) { // as a player sets both on Create Lobby, then opens Load Saved Lobby
 				mp.prefs.name = name;

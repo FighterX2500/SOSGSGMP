@@ -1,0 +1,36 @@
+--- a/world/region/building/RDLevelsTmp.java
++++ b/world/region/building/RDLevelsTmp.java
+@@ -2,8 +2,8 @@
+ 
+ import java.util.Arrays;
+ 
++import game.boosting.BOOSTABLES;
+ import game.faction.FACTIONS;
+-import snake2d.util.file.Alloc;
+ import view.main.VIEW;
+ import world.map.regions.Region;
+ import world.region.RD;
+@@ -16,7 +16,7 @@
+     int active = 0;
+ 
+     RDLevelsTmp(int am){
+-        levels = Alloc.ii(am);
++        levels = new int[am];
+     }
+ 
+     void init(Region reg) {
+@@ -73,8 +73,12 @@
+         if (cost() > FACTIONS.player().credits().getD())
+             return false;
+         for (RDBuildPoint b : RD.BUILDINGS().costs.ALL) {
+-
+-            if (b.bo.get(reg) < 0) {
++            if (b.bo == BOOSTABLES.CIVICS().GOV && reg.faction() != null) {
++                if (b.bo.get(reg.faction()) < 0) {
++                    return false;
++                }
++            }
++            else if (b.bo.get(reg) < 0) {
+                 return false;
+             }
+         }

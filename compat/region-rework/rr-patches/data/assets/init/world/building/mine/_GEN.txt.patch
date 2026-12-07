@@ -1,0 +1,46 @@
+--- a/assets/init/world/building/mine/_GEN.txt
++++ b/assets/init/world/building/mine/_GEN.txt
+@@ -1,12 +1,25 @@
++__OVERWRITE: true,
+ GENS: [
+ 	{
+ 		INDUSTRIES: [
+-			MINE_CLAY,
+-			MINE_COAL,
+-			MINE_GEM,
+-			MINE_ORE,
+-			MINE_SITHILON,
+-			MINE_STONE,
++			MINE_*,
++		],
++		LEVELS: 10,
++		OUTPUT: 400,
++		CREDITS: 1000,
++		BOOST: {
++			WORLD_POINT_WORKFORCE>ADD: -50,
++			WORLD_VISUAL_MINE>ADD: 1,
++		},
++		EFFICIENCY: {
++			PROSPECT: [1.0,0.0,],
++		},
++		LEVEL_CAP: {
++			PROSPECT: [1.0,0.0,],
++		},
++	},
++	{
++		INDUSTRIES: [
+ 			_WOODCUTTER,
+ 		],
+ 		LEVELS: 10,
+@@ -17,7 +30,10 @@
+ 			WORLD_VISUAL_MINE>ADD: 1,
+ 		},
+ 		EFFICIENCY: {
+-			
++			PROSPECT: [1.0,0.0,],
++		},
++		LEVEL_CAP: {
++			PROSPECT: [1.0,0.0,],
+ 		},
+ 	},
+ ],

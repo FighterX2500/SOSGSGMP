@@ -1,0 +1,19 @@
+--- a/prplegoo/regions/api/region/rd/RDUpgrades.java
++++ b/prplegoo/regions/api/region/rd/RDUpgrades.java
+@@ -10,2 +10,3 @@
+ import snake2d.LOG;
++import sosgsgmp.rr.state.RrHash;
+ import world.WORLD;
+@@ -13,2 +14,4 @@
+ import world.region.RD;
++
++import java.util.function.LongBinaryOperator;
+ 
+@@ -66,2 +69,7 @@
+ 
++    /** SOSGSGMP-RR: the levels into the world hash. No allocation. */
++    public long hash(long h, LongBinaryOperator mix) {
++        return RrHash.ints2(h, levels, mix);
++    }
++
+     public void setLevel(Region region, int buildingIndex, int level) {

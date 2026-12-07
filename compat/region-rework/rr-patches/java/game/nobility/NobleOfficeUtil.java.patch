@@ -1,0 +1,71 @@
+--- a/game/nobility/NobleOfficeUtil.java
++++ b/game/nobility/NobleOfficeUtil.java
+@@ -56,37 +56,37 @@
+         CharSequence desc = "" + Str.TMP.clear().add(¤¤GoverningD).insert(0, gov).insert(1, NOBLES.RANK_INCREASE*gov);
+ 
+ 
+-        new NobleOffice(all, gov*1000, BOOSTABLES.CIVICS().GOV, ¤¤Governing, desc, UI.icons().l.admin) {
+-
+-            @Override
+-            public double value(int slots) {
+-                return slots/(1000.0);
+-            }
+-
+-
+-            @Override
+-            public boolean leavesMap() {
+-                return true;
+-            }
+-
+-
+-            @Override
+-            public void hoverValue(GBox b, int slots) {
+-                b.add(target.icon);
+-                b.textLL(target.name);
+-                b.tab(6);
+-                b.add(GFORMAT.iIncr(b.text(), slots*gov));
+-                b.NL();
+-
+-            }
+-
+-
+-            @Override
+-            public int popBoosted(int slots) {
+-                return -1;
+-            }
+-        };
+-        all.get(all.size()-1).special = true;
++//		new NobleOffice(all, gov*1000, BOOSTABLES.CIVICS().GOV, ¤¤Governing, desc, UI.icons().l.admin) {
++//
++//			@Override
++//			public double value(int slots) {
++//				return slots/(1000.0);
++//			}
++//
++//
++//			@Override
++//			public boolean leavesMap() {
++//				return true;
++//			}
++//
++//
++//			@Override
++//			public void hoverValue(GBox b, int slots) {
++//				b.add(target.icon);
++//				b.textLL(target.name);
++//				b.tab(6);
++//				b.add(GFORMAT.iIncr(b.text(), slots*gov));
++//				b.NL();
++//
++//			}
++//
++//
++//			@Override
++//			public int popBoosted(int slots) {
++//				return -1;
++//			}
++//		};
++//		all.get(all.size()-1).special = true;
+ 
+         make(all, SETT.ROOMS().EMBASSY, SETT.ROOMS().EMBASSY.bonus(), workers);
+         for (ROOM_LIBRARY l : SETT.ROOMS().LIBRARIES)

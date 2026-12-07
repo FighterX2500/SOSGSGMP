@@ -1,0 +1,91 @@
+--- a/settlement/room/industry/module/RoomProduction.java
++++ b/settlement/room/industry/module/RoomProduction.java
+@@ -32,6 +32,7 @@
+ import settlement.room.spirit.temple.ROOM_TEMPLE;
+ import settlement.stats.STATS;
+ import settlement.stats.equip.Equip;
++import settlement.stats.equip.EquipCivic;
+ import snake2d.util.misc.ACTION;
+ import snake2d.util.sets.ArrayList;
+ import snake2d.util.sets.ArrayListGrower;
+@@ -136,7 +137,8 @@
+         }
+ 
+         for (RESOURCE res : RESOURCES.ALL()) {
+-            producers.get(res.index()).all.add(new SourceReg(res));
++            producers.get(res.index()).all.add(new RegProduction(res));
++            consumers.get(res.index()).all.add(new RegConsumption(res));
+ 
+             consumers.get(res.index()).all.add(new Source(res) {
+ 
+@@ -366,7 +368,7 @@
+                         tot += in.am;
+                     }
+                     for (Source in : r.all) {
+-                        if (in instanceof SourceReg)
++                        if (in instanceof RegProduction)
+                             tot += in.am();
+                     }
+                     r.am = tot;
+@@ -523,9 +525,9 @@
+     }
+ 
+ 
+-    public class SourceReg extends Source{
+-
+-        SourceReg(RESOURCE res){
++    public class RegProduction extends Source{
++
++        RegProduction(RESOURCE res){
+             super(res);
+ 
+         }
+@@ -553,10 +555,44 @@
+ 
+         @Override
+         public CharSequence name() {
+-            return Dic.¤¤Taxes;
+-        }
+-
+-    }
++            return  Dic.¤¤Region.toString() + " " + Dic.¤¤Production.toString();
++        }
++
++    }
++
++    public class RegConsumption extends Source{
++
++        RegConsumption(RESOURCE res){
++            super(res);
++        }
++
++        @Override
++        public double am() {
++            int am = 0;
++            for (int i = 0; i < FACTIONS.player().realm().regions(); i++) {
++                int aa = (int) RD.INPUTS().get(res).get(FACTIONS.player().realm().region(i));
++                am += aa;
++
++            }
++            return am;
++        }
++
++        @Override
++        public Industry thereAreMultipleIns() {
++            return null;
++        }
++
++        @Override
++        public SPRITE icon() {
++            return UI.icons().s.money;
++        }
++
++        @Override
++        public CharSequence name() {
++            return  Dic.¤¤Region.toString() + " " + Dic.¤¤Consumed.toString();
++        }
++    }
++
+ 
+     public class SourceR extends Source{
+ 

@@ -1,0 +1,17 @@
+--- a/world/region/pop/RDEdicts.java
++++ b/world/region/pop/RDEdicts.java
+@@ -40,9 +40,3 @@
+ 
+-<<<<<<< ours
+     private final double dtime = 1.0/(TIME.secondsPerDay()*2*16); // SOSDET: per instance, made in the game: a shipped class's static would read TIME at the main menu
+-||||||| base
+-    private static double dtime = 1.0/(TIME.secondsPerDay()*2*16);
+-=======
+-    private static double dtime;
+->>>>>>> theirs
+ 
+@@ -58,4 +52,2 @@
+     RDEdicts(LIST<RDRace> races, RDInit init) {
+-        dtime = 1.0/(TIME.secondsPerDay()*2*16);
+-
+         sanction = new RDRaceEdictEncourage("SANCTION", init, new INFO("Encourage growth", "Encouraging growth of a species will cause members from your empire to move here."), UI.icons().m.descrimination, races);

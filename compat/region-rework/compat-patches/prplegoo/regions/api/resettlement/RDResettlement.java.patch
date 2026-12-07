@@ -1,0 +1,60 @@
+--- a/prplegoo/regions/api/resettlement/RDResettlement.java
++++ b/prplegoo/regions/api/resettlement/RDResettlement.java
+@@ -2,3 +2,3 @@
+ 
+-import game.faction.FACTIONS;
++import game.faction.Faction;
+ import snake2d.util.misc.CLAMP;
+@@ -15,6 +15,8 @@
+ 
+-    public static int GetEncouragedCount(RDRace race) {
++    // SOSGSGMP-RR: the counts are of the realm that holds the region (Region rework counted the player's for every region)
++
++    public static int GetEncouragedCount(Faction realm, RDRace race) {
+         int sum = 0;
+ 
+-        for (Region region : FACTIONS.player().realm().all()) {
++        for (Region region : realm.realm().all()) {
+             sum += IsEncouraged(region, race) ? 1 : 0;
+@@ -29,10 +31,10 @@
+ 
+-    private static int GetEncourageDeficit(RDRace race) {
+-        return GetDiscouragedCount(race) - GetEncouragedCount(race);
++    private static int GetEncourageDeficit(Faction realm, RDRace race) {
++        return GetDiscouragedCount(realm, race) - GetEncouragedCount(realm, race);
+     }
+ 
+-    public static int GetDiscouragedCount(RDRace race) {
++    public static int GetDiscouragedCount(Faction realm, RDRace race) {
+         int sum = 0;
+ 
+-        for (Region region : FACTIONS.player().realm().all()) {
++        for (Region region : realm.realm().all()) {
+             sum += IsDiscouraged(region, race) ? 1 : 0;
+@@ -47,4 +49,4 @@
+ 
+-    private static int GetDiscourageDeficit(RDRace race) {
+-        return GetEncouragedCount(race) - GetDiscouragedCount(race);
++    private static int GetDiscourageDeficit(Faction realm, RDRace race) {
++        return GetEncouragedCount(realm, race) - GetDiscouragedCount(realm, race);
+     }
+@@ -53,3 +55,3 @@
+     public static double GetEncouragedGrowthTargetMultiplier(Region region, RDRace race) {
+-        if (!IsEncouraged(region, race)) {
++        if (!IsEncouraged(region, race) || region.faction() == null) {
+             return 0.0;
+@@ -57,3 +59,3 @@
+ 
+-        double value = CLAMP.i(CAP - GetDiscourageDeficit(race), 0, CAP);
++        double value = CLAMP.i(CAP - GetDiscourageDeficit(region.faction(), race), 0, CAP);
+ 
+@@ -71,3 +73,3 @@
+     public static double GetDiscouragedLoyaltyMultiplier(Region region, RDRace race) {
+-        if (!IsDiscouraged(region, race)) {
++        if (!IsDiscouraged(region, race) || region.faction() == null) {
+             return 1.0;
+@@ -75,3 +77,3 @@
+ 
+-        double value = CLAMP.i(CAP - GetEncourageDeficit(race), 0, CAP);
++        double value = CLAMP.i(CAP - GetEncourageDeficit(region.faction(), race), 0, CAP);
+ 

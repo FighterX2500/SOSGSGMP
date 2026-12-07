@@ -1,0 +1,326 @@
+--- a/view/world/ui/region/PlayOutput.java
++++ b/view/world/ui/region/PlayOutput.java
+@@ -1,9 +1,11 @@
+ package view.world.ui.region;
+ 
+ import game.boosting.Boostable;
+-import game.boosting.Booster;
+-import game.time.TIME;
++import init.race.Race;
++import init.resources.RESOURCE;
+ import init.sprite.UI.UI;
++import init.trade.TR;
++import prplegoo.regions.api.region.rd.RDSlavery;
+ import snake2d.SPRITE_RENDERER;
+ import snake2d.util.datatypes.DIR;
+ import snake2d.util.gui.GUI_BOX;
+@@ -27,6 +29,7 @@
+ import world.region.RDOutputs;
+ import world.region.RDOutputs.RDOutput;
+ import world.region.RDOutputs.RDResource;
++import world.region.updating.Shipper;
+ 
+ final class PlayOutput extends GuiSection{
+ 
+@@ -34,7 +37,7 @@
+     static {
+         D.ts(PlayOutput.class);
+     }
+-    private final ArrayListGrower<ResButt> butts = new ArrayListGrower<ResButt>();
++    private final ArrayListGrower<PlayButt> butts = new ArrayListGrower<PlayButt>();
+     private final GETTER_IMP<Region> g;
+     private final ArrayList<RENDEROBJ> activeButts;
+     private final int width;
+@@ -42,9 +45,7 @@
+     private final int amX;
+ 
+     public PlayOutput(GETTER_IMP<Region> g, int width) {
+-
+         {
+-
+             GButt b = new GButt.ButtPanel(RDOutputs.¤¤Squeeze) {
+ 
+                 @Override
+@@ -55,8 +56,7 @@
+ 
+                 @Override
+                 protected void renAction() {
+-
+-                    activeSet(!RD.BUILDINGS().isTmp() && RD.DEVASTATION().current.getD(g.get()) < 0.25);
++                    activeSet(RD.RACES().loyaltyAll.getD(g.get()) > 0.40);
+                 }
+ 
+                 @Override
+@@ -72,25 +72,9 @@
+                     b.add(GFORMAT.iIncr(b.text(), (long) (RD.OUTPUT().MONEY.boost.get(g.get())*RD.OUTPUT().sqeezeAmountDays)));
+                     b.NL();
+ 
+-                    for (RDResource res : RD.OUTPUT().RES) {
+-                        int am = (int) (res.boostYearlyPart.get(g.get())*RD.OUTPUT().sqeezeAmountDays/TIME.years().bitConversion(TIME.days()));
+-                        am += res.boost.get(g.get())*RD.OUTPUT().sqeezeAmountDays;
+-                        if (am > 0) {
+-                            b.add(res.res.icon());
+-                            b.textLL(res.res.name);
+-                            b.tab(6);
+-                            b.add(GFORMAT.iIncr(b.text(), am));
+-                            b.NL();
+-                        }
+-
+-
+-
+-                    }
+-
+-                    b.textLL(RD.DEVASTATION().current.info().name);
+-                    b.tab(6);
+-                    b.add(GFORMAT.perc(b.text(), -0.5));
+-                    b.NL();
++                    Shipper shipper = RD.UPDATER().getShipper();
++                    extracted(shipper, b, g);
++
+                     b.textLL(RD.RACES().loyaltyAll.info().name);
+                     b.tab(6);
+                     b.add(GFORMAT.perc(b.text(), -0.4));
+@@ -105,6 +89,34 @@
+             add(b);
+         }
+ 
++        {
++            GButt.ButtPanel taxInfo = new GButt.ButtPanel(UI.icons().s.time) {
++                @Override
++                public void hoverInfoGet(GUI_BOX text) {
++                    GBox b = (GBox) text;
++
++                    Shipper shipper = RD.UPDATER().getShipper();
++
++                    int daysUntilTaxes = shipper.daysUntilTaxes(g.get());
++
++                    if (daysUntilTaxes < 0) {
++                        b.text("Taxes are shipped annually");
++
++                        return;
++                    }
++
++                    b.text("Taxes are shipped annually in " + daysUntilTaxes + " days.");
++                    b.sep();
++                    b.text(" Accumulated so far:");
++                    b.NL();
++
++                    extracted(shipper, b, g);
++                }
++            };
++
++            addRight(4, taxInfo);
++        }
++
+ 
+ 
+         this.width = (width-32)/5;
+@@ -112,6 +124,11 @@
+         for (int i = 0; i < RD.OUTPUT().ALL.size(); i++) {
+             butts.add(new ResButt(RD.OUTPUT().ALL.get(i)));
+         }
++
++        for (int i = 0; i < RD.RACES().all.size(); i++) {
++            butts.add(new RaceButt(RD.SLAVERY().get(i)));
++        }
++
+         activeButts = new ArrayList<>(butts.size());
+ 
+         {
+@@ -136,6 +153,52 @@
+         }
+ 
+         pad(6, 6);
++    }
++
++    private static void extracted(Shipper shipper, GBox b, GETTER_IMP<Region> g) {
++        for (RDResource res : RD.OUTPUT().RES) {
++            if (!TR.RES().contains(res.res.index())) {
++                continue;
++            }
++
++            int amount = shipper.getAccumulatedTaxes(g.get(), res);
++
++            if (amount <= 0)
++            {
++                continue;
++            }
++
++            RESOURCE rr = TR.RES().get(res.res.index()).t;
++
++            b.add(rr.icon());
++            b.text(rr.name);
++
++            b.tab(7);
++            b.add(GFORMAT.i(b.text(), amount));
++
++            b.NL();
++        }
++
++        for (int i = 0; i < RD.SLAVERY().all().size(); i++) {
++            RDSlavery.RDSlave rdSlave = RD.SLAVERY().all().get(i);
++            int amount = shipper.getAccumulatedTaxes(g.get(), rdSlave);
++
++            if (amount <= 0)
++            {
++                continue;
++            }
++
++            Race race = rdSlave.rdRace.race;
++
++            b.add(race.appearance().icon);
++            b.textL(race.info.name);
++            b.textL("(Prisoners)");
++
++            b.tab(7);
++            b.add(GFORMAT.i(b.text(), amount));
++
++            b.NL();
++        }
+     }
+ 
+     @Override
+@@ -143,20 +206,17 @@
+         GButt.ButtPanel.renderBG(r, true, false, false, body());
+         GButt.ButtPanel.renderFrame(r, body());
+         activeButts.clearSloppy();
+-        for (ResButt b : butts) {
+-
+-            if (hasValue(b.bu.boost, g.get()) || hasValue(b.bu.boostYearlyPart, g.get())) {
++        for (PlayButt b : butts) {
++            if (hasValue(b.getBoostables(), g.get())) {
+                 activeButts.add(b);
+             }
+         }
+         super.render(r, ds);
+     }
+ 
+-    private boolean hasValue(Boostable bo, Region reg) {
+-
+-        for (Booster b : bo.all()) {
+-            double v = b.get(reg);
+-            if ((!b.isMul && v > 0)) {
++    private boolean hasValue(Boostable[] bos, Region reg) {
++        for(Boostable bo : bos) {
++            if (bo.get(reg) != 0) {
+                 return true;
+             }
+         }
+@@ -188,7 +248,11 @@
+ 
+     }
+ 
+-    private class ResButt extends ClickableAbs{
++    private abstract class PlayButt extends ClickableAbs {
++        abstract Boostable[] getBoostables();
++    }
++
++    private class ResButt extends PlayButt{
+ 
+         private final RDOutput bu;
+         private final GText tt = new GText(UI.FONT().S, 8);
+@@ -206,8 +270,19 @@
+ 
+             bu.boost.icon.medium.renderC(r, body.x1()+16, body.cY());
+ 
++            double am = bu.boost.get(g.get()) + bu.boostYearlyPart.get(g.get());
++
++            if (bu instanceof RDResource && TR.RES().contains(((RDResource) bu).res.index())) {
++                RDResource res = (RDResource) bu;
++                am -= RD.INPUTS().get(TR.RES().get(res.res.index()).t).get(g.get());
++
++                if (am > 0) {
++                    am -= Math.min(am, RD.LOGISTICS().get(TR.RES().get(res.res.index()).t).getDelivery(g.get()));
++                }
++            }
++
+             tt.clear();
+-            GFORMAT.i(tt, (long) (bu.boost.get(g.get()) + bu.boostYearlyPart.get(g.get())));
++            GFORMAT.i(tt, (long) Math.floor(am));
+ 
+             tt.renderC(r, body.x1()+32, body.cY());
+ 
+@@ -217,14 +292,10 @@
+ 
+         @Override
+         public void hoverInfoGet(GUI_BOX text) {
+-
+-
+-
+-
++            GBox b = (GBox) text;
+ 
+             if (bu.boostYearlyPart.get(g.get()) > 0) {
+                 bu.boostYearlyPart.hover(text, g.get(), true);
+-                GBox b = (GBox) text;
+                 b.sep();
+                 GText t = b.text();
+                 t.add(¤¤ship);
+@@ -237,12 +308,64 @@
+                     bu.boost.hover(text, g.get(), true);
+                 }
+ 
++
+             }else {
+                 bu.boost.hover(text, g.get(), true);
+ 
+-            }
+-        }
+-
++                b.sep();
++
++                if (bu instanceof RDResource && TR.RES().contains(((RDResource) bu).res.index())) {
++                    RDResource res = (RDResource) bu;
++
++                    RD.INPUTS().get(TR.RES().get(res.res.index()).t).hover(text, g.get(), true);
++                    b.sep();
++                    RD.LOGISTICS().get(TR.RES().get(res.res.index()).t).boost.hover(text, g.get(), true);
++                }
++            }
++        }
++
++        @Override
++        Boostable[] getBoostables() {
++            if (bu instanceof RDResource && TR.RES().contains(((RDResource) bu).res.index())) {
++                RDResource res = (RDResource) bu;
++
++                return new Boostable[]{bu.boost, RD.INPUTS().get(TR.RES().get(res.res.index()).t)};
++            }
++            return new Boostable[] { bu.boost };
++        }
++    }
++    private class RaceButt extends PlayButt {
++        private final RDSlavery.RDSlave rdSlave;
++        private final GText tt = new GText(UI.FONT().S, 8);
++
++        RaceButt(RDSlavery.RDSlave rdSlave) {
++            body.setDim(width, height);
++            this.rdSlave = rdSlave;
++        }
++
++        @Override
++        protected void render(SPRITE_RENDERER r, float ds, boolean isActive, boolean isSelected, boolean isHovered) {
++
++            GCOLOR.UI().border().render(r, body);
++            GCOLOR.UI().bg(isActive, isSelected, isHovered).render(r, body, -1);
++
++            rdSlave.rdRace.race.appearance().icon.renderC(r, body.x1() + 16, body.cY());
++
++            tt.clear();
++            GFORMAT.f(tt, rdSlave.boost.get(g.get()));
++
++            tt.renderC(r, body.x1() + 32, body.cY());
++        }
++
++        @Override
++        public void hoverInfoGet(GUI_BOX text) {
++            rdSlave.boost.hover(text, g.get(), true);
++        }
++
++        @Override
++        Boostable[] getBoostables() {
++            return new Boostable[] { rdSlave.boost };
++        }
+     }
+ 
+ }

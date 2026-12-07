@@ -1,0 +1,303 @@
+--- a/prplegoo/regions/api/region/rd/RDDeficits.java
++++ b/prplegoo/regions/api/region/rd/RDDeficits.java
+@@ -5,2 +5,3 @@
+ import game.faction.Faction;
++import game.faction.player.Player;
+ import game.time.TIME;
+@@ -18,2 +19,4 @@
+ import snake2d.util.sets.LIST;
++import sosdet.ext.Humans;
++import sosgsgmp.rr.state.RrHash;
+ import world.WORLD;
+@@ -24,17 +27,22 @@
+ 
+-import java.util.Arrays;
+ import java.util.HashMap;
+-
++import java.util.function.LongBinaryOperator;
++
++// SOSGSGMP-RR: one set of deficits per human, the first index of every array the human's slice (sosdet.ext.Humans.index),
++// not one set for "the player". World code names the human (a region's owner, the human current in the world part);
++// the city and the interface read this PC's human (Humans.index() there).
+ public class RDDeficits implements IDataPersistence<RDDeficitData> {
+-    private static double timer;
++    private final double timer = TIME.secondsPerDay(); // SOSGSGMP-RR: a constant per instance, not a static each constructor set
+     // Deficits are always negative.
+     // Deficits added this tick
+-    private double[] newDeficits;
++    private double[][] newDeficits;
+     // Deficits added last tick
+-    private int[] deficits;
++    private int[][] deficits;
+     // Deficits added that will be unresolved next tick
+-    private int[] oldDeficits;
+-    private int[] supplies;
+-    private int[] unresolvedDeficits;
+-    private double since = 0;
++    private int[][] oldDeficits;
++    private int[][] supplies;
++    private int[][] unresolvedDeficits;
++    private double[] since;
++    // SOSGSGMP-RR: every supply the human's city delivered that the world took, in total (the city subtracts what is on its way)
++    private long[][] received;
+ 
+@@ -45,8 +53,10 @@
+     private void initialize() {
+-        timer = TIME.secondsPerDay();
+-        newDeficits = new double[RESOURCES.ALL().size()];
+-        deficits = new int[RESOURCES.ALL().size()];
+-        oldDeficits = new int[RESOURCES.ALL().size()];
+-        supplies = new int[RESOURCES.ALL().size()];
+-        unresolvedDeficits = new int[RESOURCES.ALL().size()];
++        int n = RESOURCES.ALL().size();
++        newDeficits = new double[Humans.MAX][n];
++        deficits = new int[Humans.MAX][n];
++        oldDeficits = new int[Humans.MAX][n];
++        supplies = new int[Humans.MAX][n];
++        unresolvedDeficits = new int[Humans.MAX][n];
++        since = new double[Humans.MAX];
++        received = new long[Humans.MAX][n];
+     }
+@@ -60,3 +70,3 @@
+     public RDDeficitData getData() {
+-        return new RDDeficitData(newDeficits, deficits, oldDeficits, supplies, unresolvedDeficits, since);
++        return new RDDeficitData(newDeficits, deficits, oldDeficits, supplies, unresolvedDeficits, since, received);
+     }
+@@ -72,11 +82,10 @@
+         LOG.ln("RDDeficits.onGameSaveLoaded: data found");
+-        if (data.newDeficits == null
+-                || newDeficits.length != data.newDeficits.length
+-                || data.deficits == null
+-                || deficits.length != data.deficits.length
+-                || data.oldDeficits == null
+-                || oldDeficits.length != data.oldDeficits.length
+-                || data.supplies == null
+-                || supplies.length != data.supplies.length
+-                || unresolvedDeficits.length != data.unresolvedDeficits.length)
++        if (!sameShape(data.newDeficits, newDeficits)
++                || !sameShape(data.deficits, deficits)
++                || !sameShape(data.oldDeficits, oldDeficits)
++                || !sameShape(data.supplies, supplies)
++                || !sameShape(data.unresolvedDeficits, unresolvedDeficits)
++                || !sameShape(data.received, received)
++                || data.since == null
++                || data.since.length != since.length)
+         {
+@@ -93,2 +102,37 @@
+         since = data.since;
++        received = data.received;
++    }
++
++    private static boolean sameShape(Object loaded, Object current) {
++        if (loaded instanceof double[][] && current instanceof double[][]) {
++            double[][] a = (double[][]) loaded;
++            double[][] b = (double[][]) current;
++            if (a.length != b.length)
++                return false;
++            for (int i = 0; i < a.length; i++)
++                if (a[i] == null || a[i].length != b[i].length)
++                    return false;
++            return true;
++        }
++        if (loaded instanceof int[][] && current instanceof int[][]) {
++            int[][] a = (int[][]) loaded;
++            int[][] b = (int[][]) current;
++            if (a.length != b.length)
++                return false;
++            for (int i = 0; i < a.length; i++)
++                if (a[i] == null || a[i].length != b[i].length)
++                    return false;
++            return true;
++        }
++        if (loaded instanceof long[][] && current instanceof long[][]) {
++            long[][] a = (long[][]) loaded;
++            long[][] b = (long[][]) current;
++            if (a.length != b.length)
++                return false;
++            for (int i = 0; i < a.length; i++)
++                if (a[i] == null || a[i].length != b[i].length)
++                    return false;
++            return true;
++        }
++        return false;
+     }
+@@ -100,13 +144,17 @@
+ 
++    /** SOSGSGMP-RR: the world part, once for each human with that human current (RD.update). */
+     public void update(double timeSinceLast) {
+-        since += timeSinceLast;
+-        if (since > timer) {
+-            since -= timer;
+-
+-            tryResolveDeficits();
+-        }
+-    }
+-
+-    private void tryResolveDeficits() {
++        int h = Humans.index();
++        since[h] += timeSinceLast;
++        if (since[h] > timer) {
++            since[h] -= timer;
++
++            tryResolveDeficits(h);
++        }
++    }
++
++    private void tryResolveDeficits(int h) {
+         Faction player = FACTIONS.player();
++        // SOSGSGMP-RR: a human with no regions or no capital sends no caravan (no region to draw, none to leave from)
++        boolean caravans = player.capitolRegion() != null && player.realm().regions() > 0;
+ 
+@@ -116,6 +164,6 @@
+ 
+-            int toResolve = Math.min(Math.abs(oldDeficits[i]), supplies[i]);
++            int toResolve = Math.min(Math.abs(oldDeficits[h][i]), supplies[h][i]);
+ 
+             if (toResolve > 0) {
+-                Region caravanDestination = findRandomRegionConsuming(resource);
++                Region caravanDestination = caravans ? findRandomRegionConsuming(player, resource) : null;
+                 if (caravanDestination != null) {
+@@ -126,3 +174,5 @@
+                     Shipment caravan = caravanByRegionIndex.get(caravanDestination.index());
+-                    caravan.load(resource.tr(), toResolve);
++                    if (caravan != null) { // SOSGSGMP-RR: no free caravan or no path: the supplies still resolve the deficit
++                        caravan.load(resource.tr(), toResolve);
++                    }
+                 }
+@@ -130,19 +180,19 @@
+                 player.res().dec(resource.tr(), FResources.RTYPE.TAX, toResolve);
+-                oldDeficits[i] += toResolve;
+-                supplies[i] -= toResolve;
+-            }
+-
+-            unresolvedDeficits[i] = oldDeficits[i];
+-
+-            oldDeficits[i] += deficits[i];
+-            deficits[i] = (int) newDeficits[i];
+-            newDeficits[i] -= deficits[i];
+-        }
+-    }
+-
+-    private Region findRandomRegionConsuming(RESOURCE resource) {
+-        int regionCount = FACTIONS.player().realm().regions();
++                oldDeficits[h][i] += toResolve;
++                supplies[h][i] -= toResolve;
++            }
++
++            unresolvedDeficits[h][i] = oldDeficits[h][i];
++
++            oldDeficits[h][i] += deficits[h][i];
++            deficits[h][i] = (int) newDeficits[h][i];
++            newDeficits[h][i] -= deficits[h][i];
++        }
++    }
++
++    private Region findRandomRegionConsuming(Faction player, RESOURCE resource) {
++        int regionCount = player.realm().regions();
+         int random = RND.rInt(regionCount);
+         for (int i = 0; i < regionCount; i++) {
+-            Region region = FACTIONS.player().realm().all().get((random + i) % regionCount);
++            Region region = player.realm().all().get((random + i) % regionCount);
+             if (region.capitol()) {
+@@ -159,6 +209,7 @@
+ 
+-    public double handleDeficit(RESOURCE resource, double amount) {
++    /** SOSGSGMP-RR: a deficit of the human {@code f}'s region (Shipper, world part). */
++    public double handleDeficit(Faction f, RESOURCE resource, double amount) {
+         if (amount < 0) {
+-            amount = RD.LOGISTICS().handleLogistics(resource, amount);
+-            newDeficits[resource.index()] += amount;
++            amount = RD.LOGISTICS().handleLogistics(f, resource, amount);
++            newDeficits[Humans.index(f)][resource.index()] += amount;
+ 
+@@ -170,8 +221,6 @@
+ 
+-    public double getDeficitModifier(RESOURCE resource) {
+-        return getDeficitModifier(resource.index());
+-    }
+-
+-    public double getDeficitModifier(int resourceIndex) {
+-        if (unresolvedDeficits[resourceIndex] >= -250) {
++    /** SOSGSGMP-RR: the deficit modifier of the region's owner: 1 (none) for a region no human holds. */
++    public double getDeficitModifier(Region region, int resourceIndex) {
++        Faction f = region.faction();
++        if (!(f instanceof Player)) {
+             return 1;
+@@ -179,3 +228,8 @@
+ 
+-        double shortage = (1000 + unresolvedDeficits[resourceIndex]);
++        int h = Humans.index(f);
++        if (unresolvedDeficits[h][resourceIndex] >= -250) {
++            return 1;
++        }
++
++        double shortage = (1000 + unresolvedDeficits[h][resourceIndex]);
+ 
+@@ -195,3 +249,3 @@
+         for (IndustryResource resource : selectedRecipe.ins()) {
+-            double deficit = RD.DEFICITS().getDeficitModifier(resource.resource);
++            double deficit = getDeficitModifier(region, resource.resource.index());
+             if (deficit < worst) {
+@@ -209,7 +263,9 @@
+ 
+-        return RD.DEFICITS().getDeficitModifier(resourceIndex);
+-    }
++        return getDeficitModifier(region, resourceIndex);
++    }
++
++    // SOSGSGMP-RR: the reads below are this PC's human's (the city's and the interface's; Humans.index())
+ 
+     public int getOutstandingDeficit(RESOURCE resource) {
+-        return -getDeficit(resource) - supplies[resource.index()];
++        return -getDeficit(resource) - supplies[Humans.index()][resource.index()];
+     }
+@@ -217,3 +273,4 @@
+     public int getDeficit(RESOURCE resource) {
+-        return (int) newDeficits[resource.index()] + deficits[resource.index()] + oldDeficits[resource.index()];
++        int h = Humans.index();
++        return (int) newDeficits[h][resource.index()] + deficits[h][resource.index()] + oldDeficits[h][resource.index()];
+     }
+@@ -221,7 +278,17 @@
+     public int getSupplies(RESOURCE resource) {
+-        return supplies[resource.index()];
+-    }
+-
+-    public void addSupplies(RESOURCE resource, int amount) {
+-        supplies[resource.index()] += amount;
++        return supplies[Humans.index()][resource.index()];
++    }
++
++    /** SOSGSGMP-RR: every supply this PC's human's city delivered that the world took, in total. */
++    public long getReceived(RESOURCE resource) {
++        return received[Humans.index()][resource.index()];
++    }
++
++    /**
++     * SOSGSGMP-RR: the world takes {@code amount} of a supply delivery from the city of the human in slice {@code h} (the
++     * crossing's applier, world part; at once in single player).
++     */
++    public void receiveSupplies(int h, int resourceIndex, long amount) {
++        supplies[h][resourceIndex] += (int) amount;
++        received[h][resourceIndex] += amount;
+     }
+@@ -229,4 +296,5 @@
+     public boolean anyDeficits() {
++        int h = Humans.index();
+         for (int i = 0; i < RESOURCES.ALL().size(); i++) {
+-            if (oldDeficits[i] < -100) {
++            if (oldDeficits[h][i] < -100) {
+                 return true;
+@@ -237,2 +305,13 @@
+     }
++
++    /** SOSGSGMP-RR: every human's deficits into the world hash, in slice order. No allocation. */
++    public long hash(long h, LongBinaryOperator mix) {
++        h = RrHash.doubles2(h, newDeficits, mix);
++        h = RrHash.ints2(h, deficits, mix);
++        h = RrHash.ints2(h, oldDeficits, mix);
++        h = RrHash.ints2(h, supplies, mix);
++        h = RrHash.ints2(h, unresolvedDeficits, mix);
++        h = RrHash.doubles(h, since, mix);
++        return RrHash.longs2(h, received, mix);
++    }
+ }

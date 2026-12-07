@@ -1,0 +1,360 @@
+--- a/world/region/building/RDBuilding.java
++++ b/world/region/building/RDBuilding.java
+@@ -3,17 +3,7 @@
+ import java.util.Arrays;
+ 
+ import game.battle.div.Div;
+-import game.boosting.BOOSTABLE_O;
+-import game.boosting.BOOSTING;
+-import game.boosting.BSourceInfo;
+-import game.boosting.BUtil;
+-import game.boosting.BValue;
+-import game.boosting.BoostSpec;
+-import game.boosting.BoostSpecs;
+-import game.boosting.Boostable;
+-import game.boosting.BoostableCat;
+-import game.boosting.Booster;
+-import game.boosting.BoosterImp;
++import game.boosting.*;
+ import game.faction.FACTIONS;
+ import game.faction.Faction;
+ import game.faction.npc.FactionNPC;
+@@ -22,6 +12,8 @@
+ import init.type.HCLASS_RACE;
+ import init.value.GVALUES;
+ import init.value.Lock;
++import prplegoo.regions.api.MagicStringChecker;
++import settlement.room.main.RoomBlueprintImp;
+ import settlement.stats.Induvidual;
+ import snake2d.util.sets.ArrayList;
+ import snake2d.util.sets.ArrayListGrower;
+@@ -48,7 +40,9 @@
+     public final ArrayListGrower<Booster> baseFactors = new ArrayListGrower<>();
+     private final BoostSpecs boosters;
+     private final ArrayListGrower<BBoost> bboosts = new ArrayListGrower<>();
++    public ArrayListGrower<BBoost> getBboosts() { return this.bboosts; }
+     public final Boostable efficiency;
++    public final Boostable levelCap;
+     public final INT_OE<Region> level;
+     public final LIST<RDBuildingLevel> levels;
+     public final INFO info;
+@@ -57,7 +51,12 @@
+     final String kk;
+     public final boolean AIBuild;
+     public final boolean notify;
++    private boolean levelCapped = false;
++    public boolean isLevelCapped() { return this.levelCapped; }
++    public void setLevelCapped(boolean levelCapped) { this.levelCapped = levelCapped; }
+     final String order;
++    private final RoomBlueprintImp blue;
++    public RoomBlueprintImp getBlue() { return this.blue; }
+     private final ArrayList<INT_OE<Faction>> levelAm;
+ 
+     private static CharSequence ¤¤NotEnough = "Not enough";
+@@ -66,17 +65,24 @@
+         D.ts(RDBuilding.class);
+     }
+ 
++
+     RDBuilding(LISTE<RDBuilding> all, RDInit init, RDBuildingCat cat, String key, INFO info, LIST<RDBuildingLevel> levels, boolean AIBuilds, boolean notify, String order) {
++        this(all, init, cat, key, info, levels, AIBuilds, notify, order, null);
++    }
++
++    RDBuilding(LISTE<RDBuilding> all, RDInit init, RDBuildingCat cat, String key, INFO info, LIST<RDBuildingLevel> levels, boolean AIBuilds, boolean notify, String order, RoomBlueprintImp blue) {
+         this.info = info;
+         this.cat = cat;
+         this.AIBuild = AIBuilds;
+         this.notify = notify;
+         this.order = order;
++        this.blue = blue;
+         cat.all.add(this);
+         index = all.add(this);
+         kk = cat.key + "_" + key;
+         key = "BUILDING_" + kk;
+         this.efficiency = BOOSTING.push(key, 1, info.name, info.desc, levels.get(0).icon,  BoostableCat.ALL().WORLD);
++        this.levelCap = BOOSTING.push(key + "_LEVEL_CAP", 10, info.name, info.desc, levels.get(0).icon, BoostableCat.ALL().WORLD);
+ 
+ 
+ 
+@@ -138,8 +144,8 @@
+     private void values(String kk) {
+         for (int l = 1; l < levels.size(); l++) {
+             final int k = l-1;
+-            GVALUES.FACTION.pushI(kk + "_LEVEL_" + l, this.levels.get(k+1).name, this.levels.get(k).icon, levelAm.get(k));
+-            GVALUES.REGION.pushI(kk + "_KINGDOM_LEVEL_" + l, this.levels.get(k+1).name, this.levels.get(k).icon, new INT_O<Region>() {
++            GVALUES.FACTION.pushI(kk + "_LEVEL_" + l, this.levels.get(k).name, this.levels.get(k).icon, levelAm.get(k));
++            GVALUES.REGION.pushI(kk + "_KINGDOM_LEVEL_" + l, this.levels.get(k).name, this.levels.get(k).icon, new INT_O<Region>() {
+ 
+                 @Override
+                 public int get(Region t) {
+@@ -221,8 +227,7 @@
+         GVALUES.REGION.push(kk + "_PROSPECT", Dic.¤¤Prospect, UI.icons().s.question, new DOUBLE_O<Region>() {
+             @Override
+             public double getD(Region r) {
+-                double add = BUtil.value(baseFactors, r);
+-                return add;
++                return levelCap.get(r);
+             }
+         });
+ 
+@@ -260,7 +265,7 @@
+                     new Creator.Bo(new BSourceInfo(c.info.name, c.bo.icon), 0, 1, true) {
+ 
+                         @Override
+-                        double get(Region reg) {
++                        public double get(Region reg) {
+                             return c.eff(reg);
+                         };
+ 
+@@ -359,15 +364,26 @@
+         if (level >= levels.size())
+             return Dic.¤¤Unavailable;
+ 
+-        if (reg.faction() != null) {
++        if (blue != null) {
++            int levelCap = (int) Math.round(this.levelCap.get(reg));
++//			LOG.ln(info.name + " levelcap: " + levelCap);
++            if(levelCap < level) {
++                return Str.TMP.clear().add(¤¤NotEnough).add(':').s().add(Creator.get¤¤prospect());
++            }
++        }
++
++        if (reg.faction() == FACTIONS.player()) {
+             int cr = this.levels.get(level).cost - this.levels.get(RD.BUILDINGS().tmp().level(this, reg)).cost;
+             if (cr > reg.faction().credits().credits())
+                 return Str.TMP.clear().add(¤¤NotEnough).add(':').s().add(Dic.¤¤Currs);
+         }
+ 
+-
+-        if (!levels.get(level).reqs.passes(reg))
++        if (this.blue == null) {
++            if (!levels.get(level).reqs.passes(reg))
++                return ¤¤Requirement;
++        } else if(!this.blue.reqs.passes(reg.faction())) {
+             return ¤¤Requirement;
++        }
+ 
+         for (BBoost b : bboosts)
+             if (!b.canAfford(reg, lc, level))
+@@ -393,26 +409,27 @@
+         return BUtil.value(baseFactors, reg);
+     }
+ 
+-    private static class BBoost extends Booster implements BValue {
+-
++    public static class BBoost extends Booster implements BValue {
+         final boolean global;
++        public boolean isGlobal() { return this.global; }
++        final boolean isMul;
+         final BoostSpec b;
+         final RDBuilding bu;
+-        public double min = Double.MAX_VALUE;
+-        public double max = Double.MIN_VALUE;
+-
+-        public final double[] froms;
+-        public final double[] tos;
++
++        public final ArrayListGrower<Booster>[] boosters;
++
++
+ 
+         public BBoost(RDBuilding bu, boolean global, BoostSpec b) {
+             super(new BSourceInfo(bu.info.name, global ? Dic.¤¤Realm : null, bu.levels.get(1).icon), b.booster.isMul);
+             this.global = global;
+-            froms = new double[bu.levels.size()];
+-            tos = new double[bu.levels.size()];
+-            if (b.booster.isMul) {
+-                Arrays.fill(froms, 1);
+-                Arrays.fill(tos, 1);
+-            }
++
++            boosters = new ArrayListGrower[bu.levels.size()];
++            for(int i = 0; i < boosters.length; i++){
++                boosters[i] = new ArrayListGrower<>();
++            }
++
++            this.isMul = b.booster.isMul;
+             this.bu = bu;
+             this.b = b;
+ 
+@@ -421,23 +438,48 @@
+                 BoostSpecs coll = global ? l.global : l.local;
+                 for (BoostSpec bb : coll.all()) {
+                     if (b.isSameAs(bb)) {
+-
+-                        froms[li] = bb.booster.from();
+-                        tos[li] = bb.booster.to();
+-                        double mi =  Math.min(tos[li], froms[li]);
+-                        double ma = Math.max(tos[li], froms[li]);
+-                        min = Math.min(min, mi);
+-                        max = Math.max(max, ma);
+-
+-
++                        boosters[li].add(bb.booster);
+                     }
+                 }
+             }
+ 
+             bu.boosters.push(this, b.boostable, global ? Dic.¤¤Realm : null);
+             bu.bboosts.add(this);
+-
+-
++        }
++
++        private double tos(int level) {
++            double base = isMul ? 1 : 0;
++            for(Booster b : boosters[level]){
++                if (isMul) {
++                    base *= b.to();
++                } else {
++                    base += b.to();
++                }
++            }
++
++            return base;
++        }
++
++        private double froms(int level) {
++            double base = isMul ? 1 : 0;
++            for(Booster b : boosters[level]) {
++                if (isMul) {
++                    base *= b.from();
++                } else {
++                    base += b.from();
++                }
++            }
++
++            return base;
++        }
++
++        private double gs(int level, Region reg) {
++            double base = isMul ? 1 : 0;
++            for(Booster b : boosters[level]) {
++                base += b.get(reg);
++            }
++
++            return base;
+         }
+ 
+         @Override
+@@ -450,9 +492,13 @@
+ 
+             if (global && t.realm() != null) {
+                 int ll = bu.level.get(t);
++                if (tos(ll) > 0 && b.boostable == BOOSTABLES.CIVICS().GOV) {
++                    return g(t);
++                }
++
+                 int l = RD.BUILDINGS().tmp().level(bu, t);
+                 if (ll != l) {
+-                    return vGet(t.faction()) - (tos[ll]-froms[ll]) + (tos[l]-froms[l]);
++                    return vGet(t.faction()) - (tos(ll)-froms(ll)) + (tos(l)-froms(l));
+                 }
+                 return vGet(t.faction());
+ 
+@@ -464,12 +510,32 @@
+         public double vGet(Faction f) {
+             if (f == null)
+                 return 0;
+-            if (!global)
+-                return 0;
++
++            if (!global) {
++                double res = b.booster.isMul ? 1 : 0;
++
++                for (int ri = 0; ri < f.realm().all().size(); ri++) {
++                    Region region = f.realm().all().get(ri);
++                    if (region.capitol()) {
++                        continue;
++                    }
++
++                    double value = vGet(region);
++
++                    if (b.booster.isMul) {
++                        res *= value;
++                    } else {
++                        res += value;
++                    }
++                }
++
++                return res;
++            }
++
+             double res = 0;
+-            for (int i = 1; i < froms.length; i++) {
++            for (int i = 1; i < boosters.length; i++) {
+                 double am = bu.levelAm.get(i-1).get(f);
+-                res += (tos[i]-froms[i])*am;
++                res += (tos(i)-froms(i))*am;
+             }
+             if (b.booster.isMul) {
+                 res += 1;
+@@ -517,33 +583,56 @@
+         }
+ 
+         private double g(Region t) {
+-            double ta = tos[RD.BUILDINGS().tmp().level(bu, t)];
+-            if (!b.booster.isMul && ta < 0)
+-                return ta;
+-            int i = RD.BUILDINGS().tmp().level(bu, t);
+-            double vv = tos[i];
+-            if (b.booster.isMul || vv > 0) {
+-                return froms[i] + bu.efficiency.get(t)*(tos[i]-froms[i]);
+-            }
+-            return vv;
++            int level = RD.BUILDINGS().tmp().level(bu, t);
++            double toAtLevel = tos(level);
++
++            if (toAtLevel < 0 && MagicStringChecker.isResourceProductionBooster(b.boostable.key)) {
++                return gs(level, t);
++            }
++
++            if (!b.booster.isMul && toAtLevel < 0)
++                return toAtLevel;
++
++            // Prevents negative multiplier from needing efficiency (Workforce *0 from estate)
++            if (b.booster.isMul && toAtLevel <= 1) {
++                return toAtLevel;
++            }
++
++            if(MagicStringChecker.isResourceProductionBooster(b.boostable.key)
++                    || MagicStringChecker.isResourceConsumptionBooster(b.boostable.key)
++                    || MagicStringChecker.isResourceLogisticsBooster(b.boostable.key)
++                || b.boostable == BOOSTABLES.CIVICS().DIPLOMACY
++                || (b.boostable == BOOSTABLES.CIVICS().GOV && toAtLevel > 0)
++                || MagicStringChecker.isTech(b.boostable.key)) {
++                return bu.efficiency.get(t) * gs(level, t);
++            }
++            if (b.booster.isMul || toAtLevel > 0) {
++                return froms(level) + bu.efficiency.get(t)*(tos(level)-froms(level));
++            }
++            return toAtLevel;
+ 
+         }
+ 
+         @Override
+         public double from() {
+-            return froms[0];
++            return froms(0);
+         }
+ 
+         @Override
+         public double to() {
+-            return tos[tos.length-1];
++            return tos(boosters.length-1);
+         }
+ 
+         public boolean canAfford(Region reg, int current, int level) {
+             if (RD.BUILDINGS().costs.get(b.boostable, b.booster) != null) {
+-                double am = tos[current] - tos[level];
++                double am = tos(current) - tos(level);
+                 if (am <= 0)
+                     return true;
++
++                if (b.boostable == BOOSTABLES.CIVICS().GOV && reg.faction() != null) {
++                    return am <= b.boostable.get(reg.faction());
++                }
++
+                 return am <= b.boostable.get(reg);
+             }
+             return true;

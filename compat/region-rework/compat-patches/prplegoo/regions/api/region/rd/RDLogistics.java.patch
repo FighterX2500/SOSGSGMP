@@ -1,0 +1,80 @@
+--- a/prplegoo/regions/api/region/rd/RDLogistics.java
++++ b/prplegoo/regions/api/region/rd/RDLogistics.java
+@@ -3,2 +3,4 @@
+ import game.boosting.*;
++import game.faction.FACTIONS;
++import game.faction.Faction;
+ import init.resources.RESOURCE;
+@@ -9,2 +11,4 @@
+ import snake2d.LOG;
++import sosdet.ext.Humans;
++import sosgsgmp.rr.state.RrHash;
+ import world.WORLD;
+@@ -15,2 +19,3 @@
+ import java.util.Arrays;
++import java.util.function.LongBinaryOperator;
+ 
+@@ -19,3 +24,4 @@
+     private double[][] logisticsCapacity;
+-    private int[] register;
++    // SOSGSGMP-RR: per human (register[human slice][resource]): each human's search over its own regions goes on where it stopped
++    private int[][] register;
+ 
+@@ -34,3 +40,3 @@
+         logisticsCapacity = new double[RESOURCES.ALL().size()][WORLD.REGIONS().all().size()];
+-        register = new int[RESOURCES.ALL().size()];
++        register = new int[Humans.MAX][RESOURCES.ALL().size()];
+ 
+@@ -70,3 +76,5 @@
+                 || data.register == null
+-                || register.length != data.register.length)
++                || register.length != data.register.length
++                || data.register[0] == null
++                || register[0].length != data.register[0].length)
+         {
+@@ -87,3 +95,7 @@
+ 
+-    public double handleLogistics(RESOURCE resource, double negativeAmount) {
++    /**
++     * SOSGSGMP-RR: a deficit of the human {@code f}'s region, covered from the logistics capacity of {@code f}'s own
++     * regions only (Region rework took any region's: only the player's had any).
++     */
++    public double handleLogistics(Faction f, RESOURCE resource, double negativeAmount) {
+         double positiveAmount = negativeAmount * -1;
+@@ -91,3 +103,4 @@
+         double[] logisticsCapacityForResource = logisticsCapacity[resource.index()];
+-        int currentRegister = register[resource.index()];
++        int[] humanRegister = register[Humans.index(f)];
++        int currentRegister = humanRegister[resource.index()];
+ 
+@@ -95,3 +108,8 @@
+             int actualIndex = (i + currentRegister) % logisticsCapacityForResource.length;
+-            register[resource.index()] = actualIndex;
++            humanRegister[resource.index()] = actualIndex;
++
++            Region region = WORLD.REGIONS().getByIndex(actualIndex);
++            if (region == null || region.faction() != f) {
++                continue;
++            }
+ 
+@@ -140,2 +158,3 @@
+ 
++    /** SOSGSGMP-RR: the logistics capacity of this PC's human's regions (the interface's). */
+     public long getValue(RESOURCE res) {
+@@ -143,2 +162,6 @@
+         for (int i = 0; i < logisticsCapacity[res.index()].length; i++) {
++            Region region = WORLD.REGIONS().getByIndex(i);
++            if (region == null || region.faction() != FACTIONS.player()) {
++                continue;
++            }
+             sum += logisticsCapacity[res.index()][i];
+@@ -147,2 +170,9 @@
+         return sum;
++    }
++
++    /** SOSGSGMP-RR: the choices, the capacity and every human's register into the world hash. No allocation. */
++    public long hash(long h, LongBinaryOperator mix) {
++        h = RrHash.ints2(h, electedResources, mix);
++        h = RrHash.doubles2(h, logisticsCapacity, mix);
++        return RrHash.ints2(h, register, mix);
+     }

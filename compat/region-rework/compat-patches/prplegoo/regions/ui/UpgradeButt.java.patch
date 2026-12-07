@@ -1,0 +1,7 @@
+--- a/prplegoo/regions/ui/UpgradeButt.java
++++ b/prplegoo/regions/ui/UpgradeButt.java
+@@ -63,3 +63,3 @@
+     protected void clickA() {
+-        RD.UPGRADES().setLevel(g.get(), buildingIndex, level);
++        sosgsgmp.rr.mp.RrCommands.setLevel(g.get(), buildingIndex, level); // SOSGSGMP-RR: a command in a session
+         VIEW.inters().popup.close();

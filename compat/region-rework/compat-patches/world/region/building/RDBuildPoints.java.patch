@@ -1,0 +1,72 @@
+--- a/world/region/building/RDBuildPoints.java
++++ b/world/region/building/RDBuildPoints.java
+@@ -15,2 +15,3 @@
+ import init.value.GVALUES;
++import snake2d.util.file.Alloc; // SOSGSGMP-RR: the engine's per-part arrays use it
+ import snake2d.util.file.Json;
+@@ -125,3 +126,3 @@
+                 {
+-                    v = co.bo.get(FACTIONS.player());
++                    v = co.bo.get(realm.faction()); // SOSGSGMP-RR: the realm's own human, not this PC's player
+                 }
+@@ -131,11 +132,2 @@
+ 
+-<<<<<<< ours
+-                    double v = co.bo.get(r);
+-                    if (v != co.lastValue()[r.index()]){
+-                        co.lastValue()[r.index()] = v;
+-||||||| base
+-                    double v = co.bo.get(r);
+-                    if (v != co.lastValue[r.index()]){
+-                        co.lastValue[r.index()] = v;
+-=======
+                     if (!co.bo.key.equals(GOV.bo.key)) {
+@@ -143,5 +135,4 @@
+                     }
+-                    if (v != co.lastValue[r.index()]){
+-                        co.lastValue[r.index()] = v;
+->>>>>>> theirs
++                    if (v != co.lastValue()[r.index()]){
++                        co.lastValue()[r.index()] = v;
+                         changed = true;
+@@ -151,12 +142,4 @@
+                             double bv = b.get(r);
+-<<<<<<< ours
+-                            if (!b.isMul && bv < 0)
++                            if (!b.isMul && (bv < 0 || (co.bo == BOOSTABLES.CIVICS().GOV && b instanceof RDBuilding.BBoost)))
+                                 co.consumed()[r.index()] += bv;
+-||||||| base
+-                            if (!b.isMul && bv < 0)
+-                                co.consumed[r.index()] += bv;
+-=======
+-                            if (!b.isMul && (bv < 0 || (co.bo == BOOSTABLES.CIVICS().GOV && b instanceof RDBuilding.BBoost)))
+-                                co.consumed[r.index()] += bv;
+->>>>>>> theirs
+                         }
+@@ -201,3 +184,2 @@
+         public final Boostable bo;
+-<<<<<<< ours
+         // SOSDET: one set per part: the world part's, and the city part's and the UI's; the city part fills its own
+@@ -210,11 +192,2 @@
+         private double[] eff() { return effs[sosdet.Hooks.reportRead() ? 0 : 1]; }
+-||||||| base
+-        private final double[] lastValue = new double[WREGIONS.MAX];
+-        private final int[] consumed = Alloc.ii(WREGIONS.MAX);
+-        private final double[] eff = new double[WREGIONS.MAX];
+-=======
+-        private final double[] lastValue = new double[WREGIONS.MAX];
+-        private final int[] consumed = new int[WREGIONS.MAX];
+-        private final double[] eff = new double[WREGIONS.MAX];
+->>>>>>> theirs
+         private final double BI = 1.0/1000000.0;
+@@ -248,9 +221,3 @@
+                     calc();
+-<<<<<<< ours
+-                    return ((int)lastValue()[reg.index()])*BI;
+-||||||| base
+-                    return ((int)lastValue[reg.index()])*BI;
+-=======
+-                    return lastValue[reg.index()]*BI;
+->>>>>>> theirs
++                    return lastValue()[reg.index()]*BI;
+                 }

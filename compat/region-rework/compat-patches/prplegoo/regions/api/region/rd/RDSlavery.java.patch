@@ -1,0 +1,77 @@
+--- a/prplegoo/regions/api/region/rd/RDSlavery.java
++++ b/prplegoo/regions/api/region/rd/RDSlavery.java
+@@ -9,2 +9,3 @@
+ import snake2d.util.sets.ArrayList;
++import sosgsgmp.rr.state.RrHash;
+ import util.text.Dic;
+@@ -17,3 +18,4 @@
+ 
+-import java.util.HashMap;
++import java.util.Arrays;
++import java.util.function.LongBinaryOperator;
+ 
+@@ -23,3 +25,4 @@
+     private final ArrayList<RDSlave> all;
+-    private HashMap<Integer, HashMap<Integer, Boolean>> selectedSlaves;
++    // SOSGSGMP-RR: selectedSlaves[region][race], not Region rework's map of maps: no map order, no boxed index in the step
++    private boolean[][] selectedSlaves;
+     private double[][] slaveDelivery;
+@@ -113,4 +116,7 @@
+         LOG.ln("RDSlavery.onGameSaveLoaded: data found");
+-        if (selectedSlaves.size() != data.data.size()
+-                || selectedSlaves.get(0).size() != data.data.get(0).size()
++        if (data.selected == null
++                || selectedSlaves.length != data.selected.length
++                || data.selected[0] == null
++                || selectedSlaves[0].length != data.selected[0].length
++                || data.slaveDelivery == null
+                 || slaveDelivery.length != data.slaveDelivery.length
+@@ -123,3 +129,3 @@
+         LOG.ln("RDSlavery.onGameSaveLoaded: data found, writing");
+-        selectedSlaves = data.data;
++        selectedSlaves = data.selected;
+         slaveDelivery = data.slaveDelivery;
+@@ -133,10 +139,5 @@
+     private void initialize() {
+-        selectedSlaves = new HashMap<>();
+-        for (Region region : WORLD.REGIONS().all()) {
+-            HashMap<Integer, Boolean> selectedSlave = new HashMap<>();
+-            for (RDRace race : RD.RACES().all) {
+-                selectedSlave.put(race.index(), true);
+-            }
+-
+-            selectedSlaves.put(region.index(), selectedSlave);
++        selectedSlaves = new boolean[WORLD.REGIONS().all().size()][RD.RACES().all.size()];
++        for (boolean[] selectedSlave : selectedSlaves) {
++            Arrays.fill(selectedSlave, true);
+         }
+@@ -147,7 +148,3 @@
+     public boolean has(Region t, RDRace e) {
+-        if (!selectedSlaves.get(t.index()).containsKey(e.index())) {
+-            return false;
+-        }
+-
+-        return selectedSlaves.get(t.index()).get(e.index());
++        return selectedSlaves[t.index()][e.index()];
+     }
+@@ -155,8 +152,14 @@
+     public void toggleSlave(Region region, RDRace race) {
+-        if (!selectedSlaves.get(region.index()).containsKey(race.index())) {
+-            return;
+-        }
+-
+-        HashMap<Integer, Boolean> selectedSlave = selectedSlaves.get(region.index());
+-        selectedSlave.replace(race.index(), !selectedSlave.get(race.index()));
++        setSlave(region, race, !has(region, race));
++    }
++
++    /** SOSGSGMP-RR: the slave choice set to a value, as a command applies it (a toggle sent twice would undo itself). */
++    public void setSlave(Region region, RDRace race, boolean selected) {
++        selectedSlaves[region.index()][race.index()] = selected;
++    }
++
++    /** SOSGSGMP-RR: the choices and the deliveries into the world hash. No allocation. */
++    public long hash(long h, LongBinaryOperator mix) {
++        h = RrHash.booleans2(h, selectedSlaves, mix);
++        return RrHash.doubles2(h, slaveDelivery, mix);
+     }

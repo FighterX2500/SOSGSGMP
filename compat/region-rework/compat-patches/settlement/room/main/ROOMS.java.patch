@@ -1,0 +1,14 @@
+--- a/settlement/room/main/ROOMS.java
++++ b/settlement/room/main/ROOMS.java
+@@ -146,3 +146,2 @@
+     public final ROOM_IMPORT IMPORT = new ROOM_IMPORT(init, CATS.LOGISTICS);
+-    public final ROOM_LOGISTICS LOGISTICS = new ROOM_LOGISTICS(init, CATS.LOGISTICS);
+     public final ROOM_SUPPLY SUPPLY = new ROOM_SUPPLY(init, CATS.MILITARY);
+@@ -551,2 +550,7 @@
+ 
++    // SOSGSGMP-RR: Region rework's supply building is made after every vanilla room, not among them: a room's place in
++    // this list is saved by index (a citizen's profession, for one), so a save made before Region rework keeps every
++    // room it names
++    public final ROOM_LOGISTICS LOGISTICS = new ROOM_LOGISTICS(init, CATS.LOGISTICS);
++
+     public final RoomEmployments employment;

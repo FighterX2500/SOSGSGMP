@@ -1,0 +1,38 @@
+--- a/prplegoo/regions/api/region/rd/RDEstates.java
++++ b/prplegoo/regions/api/region/rd/RDEstates.java
+@@ -3,3 +3,3 @@
+ import game.boosting.*;
+-import game.faction.FACTIONS;
++import game.faction.Faction;
+ import game.faction.player.Player;
+@@ -32,3 +32,4 @@
+ 
+-    public int getCurrentEstateCount() {
++    /** SOSGSGMP-RR: the estates of {@code f}, a human (Region rework counted the player's). */
++    public int getCurrentEstateCount(Faction f) {
+         ensureEstateBuildingIndex();
+@@ -39,3 +40,3 @@
+         int currentEstateCount = 0;
+-        for (Region region : FACTIONS.player().realm().all()) {
++        for (Region region : f.realm().all()) {
+             if (region.capitol()) {
+@@ -53,6 +54,5 @@
+ 
+-    public double getConsumptionMultiplier() {
+-        Player player = FACTIONS.player();
+-
+-        double estatesOverCap = getCurrentEstateCount() - maxEstates.get(player);
++    /** SOSGSGMP-RR: the multiplier of {@code f}, a human (Region rework used the player's for every region). */
++    public double getConsumptionMultiplier(Faction f) {
++        double estatesOverCap = getCurrentEstateCount(f) - maxEstates.get(f);
+ 
+@@ -83,3 +83,8 @@
+ 
+-            return to() * RD.ESTATES().getConsumptionMultiplier();
++            Faction f = ((Region) o).faction();
++            if (!(f instanceof Player)) { // SOSGSGMP-RR: the region's own human's estates; a region no human holds has no penalty
++                return to();
++            }
++
++            return to() * RD.ESTATES().getConsumptionMultiplier(f);
+         }

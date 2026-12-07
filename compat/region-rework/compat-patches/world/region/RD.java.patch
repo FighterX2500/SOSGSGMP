@@ -1,0 +1,17 @@
+--- a/world/region/RD.java
++++ b/world/region/RD.java
+@@ -301,3 +301,13 @@
+         updater.update(ds);
+-        deficits.update(ds);
++        for (int k = 0; k < sosdet.ext.Humans.count(); k++) { // SOSGSGMP-RR: each human's deficits, that human current, as the engine's per-human updates (single player: the player)
++            int slot = sosdet.ext.Humans.slot(k);
++            if (sosdet.ext.Humans.dormant(slot))
++                continue;
++            int before = sosdet.ext.Humans.swap(slot);
++            try {
++                deficits.update(ds);
++            } finally {
++                sosdet.ext.Humans.swap(before);
++            }
++        }
+         prof.logEnd(this);

@@ -1,0 +1,9 @@
+package demo;
+
+class Demo {
+    int timer = 1;
+
+    void tick() {
+        timer++;
+    }
+}

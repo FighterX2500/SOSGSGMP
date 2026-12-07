@@ -1,0 +1,17 @@
+--- a/world/region/pop/RDRace.java
++++ b/world/region/pop/RDRace.java
+@@ -105,3 +105,3 @@
+ 
+-        private static double DTime;
++        private final double DTime; // SOSGSGMP-RR: per instance, not a static each constructor set
+ 
+@@ -232,3 +232,3 @@
+         public final Boostable growth;
+-        private static double DTime;
++        private final double DTime; // SOSGSGMP-RR: per instance, not a static each constructor set
+         public final BoosterImp biome;
+@@ -281,3 +281,3 @@
+                 public double get(Region t) {
+-                    if (t.faction() != FACTIONS.player()) {
++                    if (!(t.faction() instanceof game.faction.player.Player)) { // SOSGSGMP-RR: every human's regions, as the player's
+                         return 0;

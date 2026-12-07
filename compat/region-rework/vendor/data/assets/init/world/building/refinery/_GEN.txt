@@ -1,0 +1,13 @@
+GENS: [
+	{
+		INDUSTRIES: [
+			REFINER_*,
+		],
+		LEVELS: 10,
+		OUTPUT: 400,
+		CREDITS: 2500,
+		BOOST: {
+			WORLD_POINT_WORKFORCE>ADD: -50,
+		},
+	},
+],

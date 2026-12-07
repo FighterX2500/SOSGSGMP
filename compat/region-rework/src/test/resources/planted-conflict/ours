@@ -1,0 +1,9 @@
+package demo;
+
+class Demo {
+    final int timer = 1; // engine: per instance
+
+    void tick() {
+        timer++;
+    }
+}

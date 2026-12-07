@@ -1,0 +1,19 @@
+--- a/init/race/Race.java
++++ b/init/race/Race.java
+@@ -29,7 +29,7 @@
+ 
+     public final BoostSpecs boosts;
+     private KeyMap<LinkedList<BoostSpec>> bmap = null;
+-//	private RaceBoosts bonuses;
++    //	private RaceBoosts bonuses;
+     private RacePreferrence pref;
+     public final RaceInfo info;
+     public final Physics physics;
+@@ -42,6 +42,7 @@
+     private RaceStats data;
+     private RaceServiceSorter service;
+     private RacePopulation population;
++    public RacePopulation getPopulation() { return this.population; }
+     private RaceHome home;
+     private Bio bio;
+     TourismRace tourism;
