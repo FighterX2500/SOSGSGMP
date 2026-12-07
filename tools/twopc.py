@@ -105,13 +105,16 @@ def data_folder(appdata, size):
     return data
 
 
-def add_mod(data, mod):
-    """One more mod in a data folder, enabled after ours (SOS-159)."""
+def add_mod(data, mod, first=False):
+    """One more mod in a data folder, enabled after ours, or before them with `first` (--first-mod)."""
     if not (mod / "_Info.txt").is_file():
         fail("%s has no _Info.txt: not a mod folder" % mod)
     shutil.copytree(mod, data / "mods" / mod.name)
     p = data / "settings" / "LauncherSettings.txt"
-    s, n = re.subn(r"(MODS: \[[^\]]*)\]", lambda m: m.group(1) + '\t"%s",\r\n]' % mod.name, p.read_bytes().decode("utf-8"))
+    if first:
+        s, n = re.subn(r"MODS: \[\r?\n", lambda m: m.group(0) + '\t"%s",\r\n' % mod.name, p.read_bytes().decode("utf-8"))
+    else:
+        s, n = re.subn(r"(MODS: \[[^\]]*)\]", lambda m: m.group(1) + '\t"%s",\r\n]' % mod.name, p.read_bytes().decode("utf-8"))
     if n != 1:
         fail("LauncherSettings.txt has no MODS list")
     p.write_bytes(s.encode("utf-8"))
@@ -315,6 +318,9 @@ def main():
                     help="a mod folder the joiner also enables, after ours (SOS-159): with --expect-refused, the lobby refuses it")
     ap.add_argument("--extra-mod", default="",
                     help="a mod folder every PC also enables, after ours (SOS-159): allowed, with the unsupported mods' warning")
+    ap.add_argument("--first-mod", default="",
+                    help="a mod folder every PC enables before ours, as the Region rework companion mod must be; a new"
+                         " game or --campaign, with --here")
     ap.add_argument("--expect-refused", default="",
                     help="the joiner must be refused with a reason containing this text; then the host is stopped (SOS-159)")
     ap.add_argument("--same-files", action="store_true",
@@ -357,6 +363,8 @@ def main():
         MOD_DIRS["SOSGSGMP"] = ROOT / "build" / "mod" / "SOSGSGMP"
     if (args.joiner_mod or args.extra_mod or args.expect_refused or args.same_files) and (not args.here or args.resume):
         fail("--joiner-mod, --extra-mod, --expect-refused and --same-files are for a new game with --here")
+    if args.first_mod and (not args.here or args.resume):
+        fail("--first-mod is for a new game or --campaign, with --here")
     width, _, height = args.window.partition("x")
     if args.window and not (width.isdigit() and height.isdigit()):
         fail("--window is WxH, such as 1280x720: '%s'" % args.window)
@@ -457,6 +465,9 @@ def main():
         if args.extra_mod:
             add_mod(local, pathlib.Path(args.extra_mod))
             add_mod(local2, pathlib.Path(args.extra_mod))
+        if args.first_mod:
+            for d in (local, local2) + ((local3,) if args.local_joiner else ()):
+                add_mod(d, pathlib.Path(args.first_mod), first=True)
         log("data folders ready; sending the joiner's to the second PC")
         rdir = None if args.here else send_remote(remote_data.parent)
     local4 = data_folder(INST / "4", window or (1024, 640)) if args.hot_join >= 0 else INST / "4" / "songsofsyx"
@@ -535,7 +546,7 @@ def main():
             evs = events(text)
             for e in evs[seen[who]:]:
                 log("%s %s" % (who, json.dumps(e)))
-                if e["event"] in ("done", "closed", "desyncexit", "quitexit", "crash", "mismatch", "frozeexit"):
+                if e["event"] in ("done", "closed", "desyncexit", "quitexit", "crash", "mismatch", "frozeexit", "refused"):
                     if not (who == "local" and rejoin_started and e["event"] == "frozeexit"):
                         done[who] = e
             seen[who] = len(evs)
@@ -915,10 +926,10 @@ def crash_rejoin_verdict(evs, done, gone_who):
 
 
 def files_verdict(args, done, host_pid, datas):
-    """SOS-159: the joiner refused with the reason expected; or, past the lobby, both PCs ended on the reports' other sizes."""
+    """The joiner refused with the reason expected (by the host, or by its own lobby for a mod known not to work); or, past the lobby, both PCs ended on the reports' other sizes."""
     if args.expect_refused:
         reason = done.get("join", {}).get("reason", "")
-        ok = done.get("join", {}).get("event") == "closed" and args.expect_refused in reason
+        ok = done.get("join", {}).get("event") in ("closed", "refused") and args.expect_refused in reason
         log("joiner refused: %s" % reason)
         if running(host_pid):
             subprocess.run(["taskkill", "/PID", str(host_pid), "/F"], capture_output=True)  # the host's lobby waits for a second player
