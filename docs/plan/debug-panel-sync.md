@@ -274,3 +274,18 @@ Commits on `debug-panels` (not pushed):
 - A placer's area may land on water, a building or the map's edge, where the tool places nothing. The tally then shows `sent` with no effect. Only the run shows how much is really placed.
 - The `devPlace` signature must stay as built; if the engine changes it, `MpDebugSweep.press` changes with it.
 - The top bar's look with the two buttons is unchecked (the owner checks GUI in the game).
+
+### Acceptance runs (stage 8)
+
+All on this PC, three games, a copy of campaign `6a3dfa272df0eaf1` record 94, `twopc.py --here --local-joiner --campaign 6a3dfa272df0eaf1:94 --devtools --battles auto --view-answer allow --manual-deals`, each player's `debugsweep` while another player views its city (local views the host's city, the host the joiner's, the joiner local's), `--window 1280x768`.
+
+| Run | Code | Result |
+|---|---|---|
+| DPACC1, 20,000 steps | before the review fixes | `RESULT: PASS`. Each sweep: 374 presses, sent 339, ran 35, refused 0, unknown 0, 19 off. Hashes equal on all three PCs at every step. Only about 3 minutes after the last sweep (the game runs 60 steps a second), so it was run again longer. |
+| DPLAND1, new game, 2 games, 2,400 steps | after the first review round | `RESULT: PASS: 4 common hash steps, 0 differ`. Both games landed through the game's own tool (`Engine.toolClickAt`); `debugpress general add credits+` and `debugpress world conscripts 1000` sent. |
+| DPACC2, 30,000 steps | after the first review round | `RESULT: FAIL` at step 4,890: the game-data check found 1,439 boosters on two PCs and 1,432 on the PC whose view had ended. Fixed in SOSDET (debug boosters left out of the city report's layout). |
+| DPACC3, 30,000 steps | final | `RESULT: PASS`. Each sweep: 374 presses, sent 339, ran 35, refused 0, unknown 0, failed 0, 19 off. The last sweep ended at step 9,446 and the session ran on to 30,000, about 5.7 minutes, with the hashes equal on all three PCs at every step, no desync, no view desync, no crash file. |
+
+- **The `UnhandledDump.txt` windows** at the end of DPACC3: every game's own log dump, which the game writes at exit when something logged at error level during the session. Here it is the world panel's `path test` entry, a vanilla performance test whose flood fill logs a stack trace from `snake2d` (`DebugTest.java:109`); the game carried on and every hash agreed. Vanilla single player does the same.
+- **The campaign save at step 28,500 (`--save`) did not happen** in DPACC3 (no save event; twopc doesn't check it). The save and load of the debug state is covered by SOSDET's codec round-trip tests and its rig runs with a world resync and a view (DBG8, DBGV5), not by a campaign save in this run.
+- **Open (owner, 2026-12-07: not investigated):** SOSDET's rig stalled in DBG9 and DBG10 when a view began during the world-panel sweep; the mod's runs, with views during whole sweeps, did not.
