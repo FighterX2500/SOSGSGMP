@@ -87,19 +87,18 @@ public record LobbySettings(String difficulty, int maxPlayers, Resume resume, bo
         return new LobbySettings(difficulty, maxPlayers, resume, livingWorld, titles, on);
     }
 
-    /** The host's {@value #DEVTOOLS_VARIABLE}, read once by the menu: whether the lobbies it hosts have developer tools. */
-    public static boolean devToolsFromEnvironment() {
-        return parseDevTools(System.getenv(DEVTOOLS_VARIABLE));
+    /** {@value #DEVTOOLS_VARIABLE}'s value: {@code 1} is on; anything else, unset included, is off. */
+    public static boolean parseDevTools(String value) {
+        return value != null && "1".equals(value.strip());
     }
 
-    /** {@value #DEVTOOLS_VARIABLE}'s value: {@code 1} on; null, blank or {@code 0} off; anything else fails, naming it. */
-    public static boolean parseDevTools(String value) {
-        if (value == null || value.isBlank())
-            return false;
-        return switch (value.strip()) {
-            case "1" -> true;
-            case "0" -> false;
-            default -> throw new IllegalArgumentException("SOSGSGMP: " + DEVTOOLS_VARIABLE + " is '" + value + "'; 1 turns the developer tools on, 0 or nothing leaves them off");
-        };
+    /**
+     * Why {@value #DEVTOOLS_VARIABLE}'s value is ignored, for the log and the host's lobby: null for {@code 1}, {@code 0},
+     * empty or unset; else a line naming the value. A wrong value leaves the developer tools off, never the menu broken.
+     */
+    public static String devToolsProblem(String value) {
+        if (value == null || value.isBlank() || "1".equals(value.strip()) || "0".equals(value.strip()))
+            return null;
+        return DEVTOOLS_VARIABLE + " is '" + value + "', not 1 or 0: developer tools are off";
     }
 }

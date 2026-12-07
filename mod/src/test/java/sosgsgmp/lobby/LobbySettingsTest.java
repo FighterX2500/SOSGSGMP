@@ -2,7 +2,7 @@ package sosgsgmp.lobby;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -40,8 +40,11 @@ class LobbySettingsTest {
     }
 
     @Test
-    void anyOtherValueFailsNamingIt() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> LobbySettings.parseDevTools("yes"));
-        assertTrue(e.getMessage().contains("SOSGSGMP_DEVTOOLS") && e.getMessage().contains("'yes'"), e.getMessage());
+    void anyOtherValueIsOffWithAReasonNamingIt() {
+        assertFalse(LobbySettings.parseDevTools("yes"), "a wrong value never breaks the menu: the tools are off");
+        String why = LobbySettings.devToolsProblem("yes");
+        assertTrue(why.contains("SOSGSGMP_DEVTOOLS") && why.contains("'yes'"), why);
+        for (String fine : new String[] {null, "", " ", "0", "1", " 1 "})
+            assertNull(LobbySettings.devToolsProblem(fine), String.valueOf(fine));
     }
 }
