@@ -15,7 +15,7 @@ Updated 2026-12-04: main at SOSGSGMP #152 and SOSDET #132 (both merged 2026-12-0
 - **Engine:** `C:\ClaudeFolder\SOSDET`, GitHub `FighterX2500/Songs-of-Syx-Deterministic-Engine` (public).
 - **The game:** `C:\ClaudeFolder\Songs of Syx`, V71 build 71.44.
 
-**Versions:** network protocol 38 (`Protocol.VERSION`), campaign record format 6 (`CampaignRecord.FORMAT`). The mod has 422 `@Test` methods (unit and loopback tests).
+**Versions:** network protocol 38 (`Protocol.VERSION`), campaign record format 6 (`CampaignRecord.FORMAT`). The mod has 423 `@Test` methods (unit and loopback tests).
 
 **What works:** every v1 feature in spec §2, played over Steam and direct IP with up to 3 players. The README's "What it does" lists them; section 8 below says when each came in and what each still lacks.
 
