@@ -30,6 +30,13 @@ final class MpBuilds {
 		return new Builds(VERSION.VERSION_STRING, jarHash(Sosdet.class), jarHash(MpBuilds.class), files());
 	}
 
+	/** The mod folder the game loads for this build, as {@code ModInfo.getModFolder()}: V71_94 if the mod has one, else V71. */
+	private static Path modFolder(ModInfo m) {
+		Path mod = Paths.get(m.absolutePath);
+		Path exact = mod.resolve("V" + VERSION.versionMajor(m.gameVersion) + "_" + VERSION.versionMinor(m.gameVersion));
+		return Files.isDirectory(exact) ? exact : mod.resolve("V" + VERSION.versionMajor(m.gameVersion));
+	}
+
 	/** The game's files and the enabled mods', as the game loaded them: the same folders, in its load order. */
 	private static GameFiles files() {
 		if (MpAutopilot.sameFiles()) {
@@ -39,7 +46,7 @@ final class MpBuilds {
 		long t = System.nanoTime();
 		List<GameFilesReader.ModFolder> mods = new ArrayList<>();
 		for (ModInfo m : PATHS.currentMods())
-			mods.add(new GameFilesReader.ModFolder(m.name, m.version, Paths.get(m.absolutePath).resolve("V" + m.majorVersion)));
+			mods.add(new GameFilesReader.ModFolder(m.name, m.version, modFolder(m)));
 		// the game's data: base\data.zip, or a zipdata folder instead; PATHS_BASE.DATA is its base\data
 		Path data = PATHS.BASE().DATA.get().getParent().getParent().resolve("data").resolve("assets").resolve("init");
 		if (!Files.isDirectory(data))

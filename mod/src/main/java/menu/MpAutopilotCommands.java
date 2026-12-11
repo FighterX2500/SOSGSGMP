@@ -33,7 +33,7 @@ import settlement.room.home.house.HomeInstance;
 import settlement.room.main.Room;
 import settlement.stats.STATS;
 import snake2d.CORE;
-import snake2d.PathTile;
+import snake2d.pathing.PathTile;
 import snake2d.util.datatypes.DIR;
 import snake2d.util.sets.LIST;
 import sosdet.Engine;

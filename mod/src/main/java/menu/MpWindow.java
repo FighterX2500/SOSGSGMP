@@ -22,7 +22,7 @@ abstract class MpWindow extends Interrupter {
 	private final String title;
 
 	MpWindow(String title) {
-		super(true, true, false);
+		super("GENERIC_POPUP", true, true, false);
 		this.title = title;
 	}
 

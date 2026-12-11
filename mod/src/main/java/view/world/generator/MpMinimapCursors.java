@@ -22,7 +22,7 @@ final class MpMinimapCursors extends Interrupter {
 	private final BooleanSupplier shown;
 
 	private MpMinimapCursors(MpCursors cursors, RECTANGLE map, BooleanSupplier shown) {
-		super(true, true, false);
+		super(null, true, true, false);
 		this.cursors = cursors;
 		this.map = map;
 		this.shown = shown;

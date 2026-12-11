@@ -189,7 +189,7 @@ public final class MpPanelButton {
 		private final GuiSection battleSection = new GuiSection();
 
 		NoTopBar() {
-			super(true, true, false);
+			super(null, true, true, false);
 			Field panel = field("multiplayerPanel");
 			Field chat = field("multiplayerChat");
 			RENDEROBJ size = new RENDEROBJ.RenderDummy(36, UIPanelTop.HEIGHT);

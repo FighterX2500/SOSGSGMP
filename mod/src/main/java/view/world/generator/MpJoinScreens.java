@@ -233,7 +233,7 @@ public final class MpJoinScreens implements MpFactionScreens {
 	private static final class NoSave extends Interrupter {
 
 		NoSave() {
-			super(true, true, false);
+			super(null, true, true, false);
 		}
 
 		void on(WorldViewGenerator g) {
