@@ -1,6 +1,6 @@
 # SoS GSG MP
 
-Multiplayer for Songs of Syx V71 (build 71.44). Each player runs their own city-state on one shared world map, which keeps changing as it does in the vanilla game. Players meet each other and the NPC factions through diplomacy, trade and war, with real-time battles between players. It is built for a small group of friends, usually 2 or 3, in long sessions that are saved and resumed.
+Multiplayer for Songs of Syx V71 (build 71.94). Each player runs their own city-state on one shared world map, which keeps changing as it does in the vanilla game. Players meet each other and the NPC factions through diplomacy, trade and war, with real-time battles between players. It is built for a small group of friends, usually 2 or 3, in long sessions that are saved and resumed.
 
 The simulation runs in lockstep on every PC through the deterministic engine [SOSDET](https://github.com/FighterX2500/Songs-of-Syx-Deterministic-Engine), a separate mod that this one needs. The mod's name in the game's launcher is SOS GSG MP.
 
@@ -22,7 +22,7 @@ The simulation runs in lockstep on every PC through the deterministic engine [SO
 - **Chat and spectators:** one chat for every player, with wars, sieges and battles announced in it. An eliminated player stays in the session and watches.
 - **Routes:** in a new world, players who start 6 to 15 tiles apart get a direct road or sea crossing.
 - **Global events:** eclipses, comets, storms and similar events reach every city at the same step, and world news applies once.
-- **Region rework:** PrPleGoo's [Region rework](https://github.com/PrPleGoo/PrPleGooQoL) plays in multiplayer through the companion mod SOS GSG MP: Region rework, which carries its own copy (0.71.44.18) and is listed first in the launcher. Each player's regions, recipes, upgrades, logistics, supply building and deficits are their own, on every PC alike. SyxSpeed, and Region rework without the companion, are refused at the Multiplayer screen with the reason.
+- **Region rework:** PrPleGoo's [Region rework](https://github.com/PrPleGoo/PrPleGooQoL) plays in multiplayer through the companion mod SOS GSG MP: Region rework, which carries its own copy (0.71.92.20) and is listed first in the launcher. Each player's regions, recipes, upgrades, logistics, supply building and deficits are their own, on every PC alike. SyxSpeed, and Region rework without the companion, are refused at the Multiplayer screen with the reason.
 - **Session log:** every PC logs its session in `sosgsgmp/logs` in the game's data folder (see [Playing](#playing)), including every transfer of goods and money, for bug reports. Each joining PC also sends the host its logs, crash files and campaign saves; a player can turn that off.
 
 The rules are in [docs/spec.md](docs/spec.md).
@@ -50,7 +50,7 @@ The rules are in [docs/spec.md](docs/spec.md).
 
 ## Playing
 
-You need Songs of Syx V71, **build 71.44**, through Steam on Windows, Linux (the Steam Deck too) or macOS, and both mods: SOSDET and SOS GSG MP. Every player must have the same build of both. The lobby refuses a different game, SOSDET or mod build and says which one differs. If SOSDET is off, the game says so at start-up.
+You need Songs of Syx V71, **build 71.94**, through Steam on Windows, Linux (the Steam Deck too) or macOS, and both mods: SOSDET and SOS GSG MP. Every player must have the same build of both. The lobby refuses a different game, SOSDET or mod build and says which one differs. If SOSDET is off, the game says so at start-up.
 
 1. Close the game.
 2. Copy the `SOSDET` and `SOSGSGMP` folders into the `mods` folder in the game's data folder (create `mods` if it isn't there):
@@ -73,7 +73,7 @@ You need:
 - Windows, Linux or macOS. Development happens on Windows, and the multi-game test tools (`tools/twopc.py`, `raid3.py`, `battles3.py` and the like) run only there;
 - a JDK 21 or newer (`JAVA_HOME` set);
 - `git` on the `PATH` (the build applies the mod's hooks with `git apply`);
-- Songs of Syx V71, build 71.44 (the build refuses any other);
+- Songs of Syx V71, build 71.94 (the build refuses any other);
 - SOSDET built first: by default the build reads `../SOSDET/build/mod/SOSDET/V71/script/SOSDET.jar` (set `SOSDET_DIR` to change it). Build it with `gradlew.bat assemble` there ([SOSDET's README](https://github.com/FighterX2500/Songs-of-Syx-Deterministic-Engine#building)).
 
 Set `SOS_GAME_DIR` to the game folder, the one that holds `SongsOfSyx.jar`, then build. On Windows:
