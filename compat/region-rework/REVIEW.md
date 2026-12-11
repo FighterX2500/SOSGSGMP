@@ -1,6 +1,6 @@
 # SOS GSG MP: Region rework: what the merge left for review
 
-The compat mod's merge (ADR [0013](../../docs/decisions/0013-region-rework-compat.md)) builds Region rework 0.71.44.18 with SOSDET's and SOS GSG MP's changes. A clean text merge is not a correct one: this file lists what the merge itself fixed, every line Region rework changed in the files we share with it, and what M4 to M7 reviewed and changed so that Region rework plays for several humans in lockstep. Line numbers in the shared-file list are in the merged files the build writes to `build/rr-merge/src/` (`gradlew.bat -p compat/region-rework mergeGameFiles`) before M4's compat patches, at SOSDET `main` as of 2026-12-07 and this repository's hooks.
+The compat mod's merge (ADR [0013](../../docs/decisions/0013-region-rework-compat.md)) builds Region rework 0.71.92.20 (commit `ac47b91`) on game 71.94 with SOSDET's and SOS GSG MP's changes. A clean text merge is not a correct one: this file lists what the merge itself fixed, every line Region rework changed in the files we share with it, and what M4 to M7 reviewed and changed so that Region rework plays for several humans in lockstep. Line numbers in the shared-file list are in the merged files the build writes to `build/rr-merge/src/` (`gradlew.bat -p compat/region-rework mergeGameFiles`), after every compat patch, at SOSDET's 71.94 port (2026-12-11) and this repository's hooks; the line numbers in M3 to M7 are those of the first build (Region rework 0.71.44.18, game 71.44).
 
 ## Writing a compat patch
 
@@ -9,6 +9,18 @@ When the build stops on a conflict, the merge with its markers is in `build/rr-m
 Region rework's own code (`vendor/java`) stays the pinned copy: the compat changes it with compat patches too, `compat-patches/<path under vendor/java>.patch`, which the merge applies to the vendored file and writes to `build/rr-merge/vendor/`. Copy the vendored file, change it, and run the same tool with its path (`prplegoo/...`). The compat's own code that uses Region rework's classes and the merged ones (commands, crossing, section, test driver) is in `src/rr/java`, compiled with them by ECJ; the compat's plain code (save format, hash helpers, supply totals, start-up check) is in `src/main/java`, unit-tested.
 
 ## Game 71.94 and Region rework 0.71.92.20
+
+### What changed
+
+- **Region rework 0.71.44.18 to 0.71.92.20** (`4f4451e` to `ac47b91`) changes four game-class copies and nothing of its own (`prplegoo`), its data or its persistence: `RD` (a hand-port of vanilla 71.92's: `RDInit.count`/`rCount` become the static nested `RD.DataRegion`/`RD.DataFaction`, which read `RD.self`, vanilla's own pattern; the debug entry "RD CHECK POP", read-only, is back), `GameSaver` (back to vanilla's `catch (IOException)` and its autosave rotation; only the five-times save buffer stays Region rework's), `RaidingMap` and `ROOMS` (imports). So the commands, the crossing, the world section, the hash and the per-human state of M4 to M7 carry over unchanged.
+- **The merge on 71.94:** every earlier compat patch applies (`RDEdicts`' still resolves its one known conflict), except on `RDBuildPoints` (7 conflicts) and `RDBuilding` (3), whose SOSDET patches were rewritten for vanilla 71.94's new building-point code; the other 14 shared files merge clean. 108 class files are pinned (101 on 71.44).
+
+### `RDBuildPoints` and `RDBuilding` (owner's choice: Region rework's rules)
+
+Vanilla 71.94 rewrote government-point efficiency (`RDBuildPoints.calc` in three passes with an `added` array; `RDBuilding.amountHack`, a counter the interface sets and the `_KINGDOM` value reads; cost-efficiency boosters and partial unlock progress). Region rework's copies keep its 71.44 design of both, as the Workshop jar does on 71.94. The compat patches take Region rework's side of every conflict and keep the engine's lockstep parts:
+
+- `RDBuildPoints`: Region rework's `calc` (the GOV point read once for the realm, from `realm.faction()`, the human `calc` works on; positive GOV boosts from region buildings counted as consumed; the value not cut to an int; no early return when not dirty, so `eff` still recomputes when a region's value changed) inside the engine's per-human loop (each human current in turn, dormant humans skipped) and its per-part arrays (`lastValue`, `consumed`, `eff`: one set for the world part, one for the city part and the interface). The engine's new per-part `added` array is left out: Region rework's `calc` doesn't use it. Region rework's `Json` reads (`get`, not vanilla's `gets`) and `hover(GUI_BOX, BOOSTABLE_O)` stay.
+- `RDBuilding`: Region rework's copy has no `amountHack` at all, so the engine's interface slot for it (`sosdetUiHack`) has nothing to guard: the `_KINGDOM` value only counts the faction's building levels, world state, and no value the interface sets reaches world code. Nothing outside `RDBuilding` and vanilla's `PlayBuildingsPop` (which Region rework replaces, without the calls) uses `amountHack`. The earlier patches (the level clamp for old saves; every human pays for its own buildings) apply as before.
 
 ### Vanilla 71.94 fixes put back
 
@@ -33,9 +45,9 @@ Left as Region rework's: `RDBuildPoints` and `RDBuilding` (its building-point ru
 - `world/region/updating/Shipper.java` (clean but wrong, plan section 4.1): Region rework's new "the player's regions only" check (`f != FACTIONS.player()`) became `!(f instanceof Player)`, as the engine's check a few lines above: every human's regions ship. The state they ship into is per human or per region since M4 (below).
 - `view/world/ui/panels/UIAdminPanel.java`: Region rework keeps its copy in `world/region/updating`, but its package is the game's `view.world.ui.panels`: it replaces the game's class. It is kept as a patch like the other copies, not vendored as source.
 
-The compat's copies of these 17 classes shadow SOSDET's and SOS GSG MP's own, so the build pins them (`pinMerged`): the SHA-256 of each one's class files, inner classes included, in the SOSDET or SOS GSG MP jar it was built with, written into the jar as `sosgsgmp/rr/merged.txt`. At start `RrStartup` reads the same entries from the enabled SOSDET and SOS GSG MP jars; a changed, missing or extra class file stops the game with a notice naming the first one: the compat must be rebuilt with them. ECJ builds the same bytes from the same source: SOSDET and SOS GSG MP rebuilt from the same commits in other folders gave the same 101 pins.
+The compat's copies of these 17 classes shadow SOSDET's and SOS GSG MP's own, so the build pins them (`pinMerged`): the SHA-256 of each one's class files, inner classes included, in the SOSDET or SOS GSG MP jar it was built with, written into the jar as `sosgsgmp/rr/merged.txt`. At start `RrStartup` reads the same entries from the enabled SOSDET and SOS GSG MP jars; a changed, missing or extra class file stops the game with a notice naming the first one: the compat must be rebuilt with them. ECJ builds the same bytes from the same source: SOSDET and SOS GSG MP rebuilt from the same commits in other folders gave the same 101 pins (108 on 71.94).
 
-The build also checks what the compiler can't (`keptMembers`): every method, field and named class that SOSDET's and SOS GSG MP's other classes use of a replaced class is still there. It passes. Region rework did drop two things the engine's copies have, which nothing of ours uses: `RDBuildPoints.RDBuildPoint.hover(GUI_BOX, Region)` (now takes a `BOOSTABLE_O`) and `RDBuilding.BBoost`'s `froms`, `tos`, `min`, `max`.
+The build also checks what the compiler can't (`keptMembers`): every method, field and named class that SOSDET's and SOS GSG MP's other classes use of a replaced class is still there. It passes. Region rework did drop things the engine's copies have, which nothing of ours uses: `RDBuildPoints.RDBuildPoint.hover(GUI_BOX, Region)` (now takes a `BOOSTABLE_O`) and `RDBuilding.BBoost`'s `froms`, `tos`, `min`, `max`; on 71.94 also `RDBuilding.amountHack(Region)` and vanilla's cost-efficiency members.
 
 ## Region rework's lines in the shared files (M4)
 
@@ -47,32 +59,36 @@ Every line Region rework added or changed in each shared file, and below each th
 
 ### `game/save/GameSaver.java` (ours: `39-save-safe.patch`)
 
-3 lines added or changed by Region rework, 4 removed; in the merged file, lines 74, 97, 243.
+1 lines added or changed by Region rework, 1 removed; in the merged file, lines 74.
 
 ### `settlement/room/industry/module/RoomProduction.java` (ours: `67-read-only-ui.patch`)
 
-45 lines added or changed by Region rework, 9 removed; in the merged file, lines 35, 140-141, 371, 528-530, 558-595.
+42 lines added or changed by Region rework, 13 removed; in the merged file, lines 35, 140-141, 371, 384, 528, 530, 558, 562-595.
 
 - 572: `for (int i = 0; i < FACTIONS.player().realm().regions(); i++) {`
 - 573: `int aa = (int) RD.INPUTS().get(res).get(FACTIONS.player().realm().region(i));`
 
 ### `view/ui/advice/UIAdvice.java` (ours: `M10-no-resettle.patch`)
 
-14 lines added or changed by Region rework, 1 removed; in the merged file, lines 58-59, 104-106, 193, 514-521.
+14 lines added or changed by Region rework, 1 removed; in the merged file, lines 58, 103-106, 193, 514-521.
 
+- 104: `private static CharSequence RegionSupplies = "Regions can require goods for their operations. When you have a supply deficit, all regions suffer. Regional Supply Depots in the capital work to solve these deficits. Build a depot or investigate your logistics if you are suffering from deficits.";`
+- 105: `private static CharSequence RegionSuppliesG = "All your regions have suffient supplies";`
+- 106: `private static CharSequence RegionSuppliesB = "Your regions are suffering from supply shortages.";`
 - 517: `return RD.DEFICITS().anyDeficits();`
 
 ### `view/world/ui/region/ListPlayer.java` (ours: `16-humans-world.patch`)
 
-30 lines added or changed by Region rework, 9 removed; in the merged file, lines 86-101, 103-106, 158-167.
+23 lines added or changed by Region rework, 2 removed; in the merged file, lines 86, 94-101, 154-167.
 
 - 158: `title = new HOVERABLE.Sprite(UI.icons().s.hammer).hoverTitleSet(RD.SLAVERY().getWorkforce().info.name);`
 - 166: `GFORMAT.i(text, (int) RD.SLAVERY().getWorkforce().bo.get(reg(ier)));`
 
 ### `view/world/ui/region/PlayBuildingsPop.java` (ours: `96-cmd-world.patch`)
 
-115 lines added or changed by Region rework, 12 removed; in the merged file, lines 6, 10-11, 15-18, 34-38, 114-116, 118-121, 125-126, 130-148, 377-381, 519-571, 621-627, 848-851, 853, 861-865.
+117 lines added or changed by Region rework, 16 removed; in the merged file, lines 6, 10-11, 15-18, 34-38, 72, 114-116, 118-121, 125-126, 130-148, 241, 377-381, 519-527, 529-571, 621-627, 690, 848-851, 860-865.
 
+- 72: `private static CharSequence ¤¤ConstructedUp = "This building can be upgrades.";`
 - 539: `if (RD.OPTIONAL_CONSUMPTION().hasRate(b)) {`
 - 542: `double rate = RD.OPTIONAL_CONSUMPTION().getRate(b.index(), resource.index());`
 - 622: `RESOURCE resource = RD.LOGISTICS().findElected(g.get().index(), RDLogistics.getIndex(bu));`
@@ -83,10 +99,9 @@ Every line Region rework added or changed in each shared file, and below each th
 
 ### `view/world/ui/region/PlayOutput.java` (ours: `96-cmd-world.patch`)
 
-167 lines added or changed by Region rework, 44 removed; in the merged file, lines 4-5, 7-8, 32, 40, 60, 76-78, 93-121, 129-132, 157-202, 210-211, 218-220, 252-256, 274-284, 286, 296-297, 300, 307, 318-369.
+163 lines added or changed by Region rework, 40 removed; in the merged file, lines 4-5, 7-8, 32, 40, 60, 76-77, 93-120, 128-132, 159-204, 210-211, 218-220, 252-256, 274-284, 286, 296, 312, 316-324, 328-369.
 
 - 130: `butts.add(new RaceButt(RD.SLAVERY().get(i)));`
-- 159: `private static void extracted(Shipper shipper, GBox b, GETTER_IMP<Region> g) {`
 - 183: `for (int i = 0; i < RD.SLAVERY().all().size(); i++) {`
 - 184: `RDSlavery.RDSlave rdSlave = RD.SLAVERY().all().get(i);`
 - 278: `am -= RD.INPUTS().get(TR.RES().get(res.res.index()).t).get(g.get());`
@@ -97,28 +112,15 @@ Every line Region rework added or changed in each shared file, and below each th
 
 ### `world/region/RD.java` (ours: `15-humans.patch`)
 
-63 lines added or changed by Region rework, 28 removed; in the merged file, lines 16, 60-68, 74-78, 96-97, 107-115, 302, 304-305, 408-441.
-
-- 408: `public static RDSlavery SLAVERY() {`
-- 412: `public static RDSchoolScience SCHOOL() {`
-- 416: `public static RDRecipe RECIPES() {`
-- 420: `public static RDDeficits DEFICITS() {`
-- 424: `public static RDOptionalConsumption OPTIONAL_CONSUMPTION() {`
-- 428: `public static RDInputs INPUTS() {`
-- 432: `public static RDUpgrades UPGRADES() {`
-- 436: `public static RDEstates ESTATES() {`
-- 440: `public static RDLogistics LOGISTICS() {`
+60 lines added or changed by Region rework, 4 removed; in the merged file, lines 16, 62-70, 80, 98-99, 109-117, 449-484, 565. 1 more were changed again by the merge or a compat patch.
 
 ### `world/region/building/RDBuildPoints.java` (ours: `98-world-fixes.patch`)
 
-15 lines added or changed by Region rework, 14 removed; in the merged file, lines 6, 48-49, 124-126, 128, 133-135, 143, 277. 3 more were changed again by the merge or a compat patch.
+28 lines added or changed by Region rework, 79 removed; in the merged file, lines 6, 48-49, 93, 106, 124-126, 128, 132-135, 140-143, 145-146, 277. 8 more were changed again by the merge or a compat patch.
 
 ### `world/region/building/RDBuilding.java` (ours: `15-humans.patch`)
 
-149 lines added or changed by Region rework, 60 removed; in the merged file, lines 6, 15-16, 43, 45, 54-56, 58-59, 61, 70-73, 79, 85, 147-148, 230, 268, 367-375, 381-384, 386, 412, 414-415, 418-422, 427-432, 441, 448-482, 495-498, 501, 504, 515-535, 537, 539, 587-613, 619, 624, 629, 632-636.
-
-- 375: `if (reg.faction() == FACTIONS.player()) {`
-- 412: `public static class BBoost extends Booster implements BValue {`
+149 lines added or changed by Region rework, 96 removed; in the merged file, lines 6, 15-16, 43, 45, 54-56, 58-59, 68, 70-73, 79, 85, 149-150, 190, 232, 270, 343-344, 369-376, 383-386, 391, 414, 416-417, 421-423, 428-431, 433-434, 443, 450, 452-460, 462-484, 497-500, 503, 516-532, 534-535, 538-542, 544, 548, 589-593, 595-615, 621, 626, 631, 634-638. 1 more were changed again by the merge or a compat patch.
 
 ### `world/region/building/RDLevelsTmp.java` (ours: `98-world-fixes.patch`)
 
@@ -126,17 +128,11 @@ Every line Region rework added or changed in each shared file, and below each th
 
 ### `world/region/pop/RDEdicts.java` (ours: `14-report-reads.patch`)
 
-30 lines added or changed by Region rework, 66 removed; in the merged file, lines 10-12, 17, 29-30, 53-55, 99-103, 105-108, 138, 140-141, 146, 149-150, 157-158, 170, 174. 2 more were changed again by the merge or a compat patch.
-
-- 138: `public static abstract class RDRaceEdict {`
+30 lines added or changed by Region rework, 66 removed; in the merged file, lines 10-12, 17, 29, 53-55, 99-103, 105-108, 138, 140-141, 146, 149-150, 157-158, 170, 174. 3 more were changed again by the merge or a compat patch.
 
 ### `world/region/pop/RDRace.java` (ours: `14-report-reads.patch`)
 
-50 lines added or changed by Region rework, 25 removed; in the merged file, lines 20, 81, 106-107, 111-112, 130, 134, 231, 233, 235, 239, 248-256, 279-307.
-
-- 106: `private static double DTime;`
-- 233: `private static double DTime;`
-- 282: `if (t.faction() != FACTIONS.player()) {`
+48 lines added or changed by Region rework, 23 removed; in the merged file, lines 20, 81, 107, 111-112, 130, 134, 231, 238-239, 248-256, 279-281, 283-284, 286-291, 293-307. 3 more were changed again by the merge or a compat patch.
 
 ### `world/region/updating/Builder.java` (ours: `15-humans.patch`)
 
@@ -148,16 +144,15 @@ Every line Region rework added or changed in each shared file, and below each th
 
 ### `world/region/updating/Shipper.java` (ours: `15-humans.patch`)
 
-217 lines added or changed by Region rework, 58 removed; in the merged file, lines 6-9, 11-15, 17-21, 27-32, 35-44, 51, 64-65, 73-133, 138-210, 216-219, 222-266. 1 more were changed again by the merge or a compat patch.
+194 lines added or changed by Region rework, 35 removed; in the merged file, lines 6-9, 11-15, 18-22, 30-33, 35, 38, 40, 43-47, 72, 75-83, 85-134, 136, 141-142, 144-187, 191-197, 200-201, 204-205, 208-210, 212, 219-222, 225, 232-270. 2 more were changed again by the merge or a compat patch.
 
-- 81: `a = RD.DEFICITS().handleDeficit(resource, a);`
-- 85: `double logi = RD.LOGISTICS().get(resource).getDelivery(r)*seconds*TIME.secondsPerDayI();`
-- 89: `RD.LOGISTICS().addLogistics(r, resource, logi);`
-- 93: `int logiForArmy = (int)Math.min((RD.LOGISTICS().get(resource).boost.get(r) - logiForResource), a);`
-- 124: `for (RDSlavery.RDSlave rdSlave : RD.SLAVERY().all()) {`
-- 149: `for (RDSlavery.RDSlave rdSlave : RD.SLAVERY().all()) {`
-- 188: `for (RDSlavery.RDSlave rdSlave : RD.SLAVERY().all()) {`
-- 207: `double consumption = RD.INPUTS().get(TR.RES().get(res.res.index()).t).get(r)*seconds*TIME.secondsPerDayI();`
+- 88: `double logi = RD.LOGISTICS().get(resource).getDelivery(r)*seconds*TIME.secondsPerDayI();`
+- 92: `RD.LOGISTICS().addLogistics(r, resource, logi);`
+- 96: `int logiForArmy = (int)Math.min((RD.LOGISTICS().get(resource).boost.get(r) - logiForResource), a);`
+- 127: `for (RDSlavery.RDSlave rdSlave : RD.SLAVERY().all()) {`
+- 152: `for (RDSlavery.RDSlave rdSlave : RD.SLAVERY().all()) {`
+- 191: `for (RDSlavery.RDSlave rdSlave : RD.SLAVERY().all()) {`
+- 210: `double consumption = RD.INPUTS().get(TR.RES().get(res.res.index()).t).get(r)*seconds*TIME.secondsPerDayI();`
 
 ## M4: Region rework for several humans
 
@@ -197,7 +192,7 @@ Every `FACTIONS.player()` Region rework adds, and its lines in the shared files:
 - `RDBuildPoints`' GOV read: fixed by M3 (`realm.faction()`).
 - Interface and city code, kept as this PC's human: `UIAdminPanel` (now passes `FACTIONS.player()` to the estates' count and multiplier), `UpgradeButt` (54), `UIAdvice` (517), `ListPlayer`, `PlayBuildingsPop`, `PlayOutput`, `RoomProduction` (572), the supply building (`Crate` 125, 333: the city's own statistics of goods leaving; `Gui`).
 - Region rework's copy of `RD` has no world debug entry "RD CHECK POP" (vanilla's `RD`, line 131); the engine doesn't patch it. Left out, as Region rework has it.
-- Vanilla drift in the shared files, checked: `RDUpdater`'s `secondsPerDay() >> 2` is 71.44's `/4`; `RDLevelsTmp`'s `new int[]` for `Alloc.ii` makes the same array; `RaidingMap`'s `Math.max(0, ...)` is Region rework's own fix. `GameSaver`: Region rework's save buffer is five times vanilla's (its JSON needed it; the section is small, the buffer only costs memory while saving), its autosave rotation deletes one old save per save instead of all over the limit, and it catches any exception from a save (prints it, shows the failure) where vanilla caught only `IOException`. Kept as Region rework's.
+- Vanilla drift in the shared files, checked: `RDUpdater`'s `secondsPerDay() >> 2` is 71.44's `/4`; `RDLevelsTmp`'s `new int[]` for `Alloc.ii` makes the same array; `RaidingMap`'s `Math.max(0, ...)` is Region rework's own fix. `GameSaver`: Region rework's save buffer is five times vanilla's (its JSON needed it; the section is small, the buffer only costs memory while saving). Kept. (0.71.44.18's own autosave rotation and its catch of any exception are gone in 0.71.92.20: vanilla's again.)
 
 ## M5: commands
 
