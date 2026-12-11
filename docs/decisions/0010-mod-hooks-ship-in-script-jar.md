@@ -14,7 +14,7 @@ The developer's conditions (owner, via the developers' Discord): the project sta
 
 **Each hook is a patch, and players get the compiled classes in the mod's jar.**
 
-- **Patches.** Each hook is a unified diff in `mod/patches/`, named `M<n>-topic.patch`, against the game source shipped with V71 build 71.44 (`<game>/info/SongsOfSyx-sources`). The repository holds only the diffs, never game files.
+- **Patches.** Each hook is a unified diff in `mod/patches/`, named `M<n>-topic.patch`, against the game source of the pinned build (spec section 3; V71 build 71.94 since 2026-12-11, 71.44 before), unpacked in `<game>/info/SongsOfSyx-sources`. The repository holds only the diffs, never game files.
 - **Build** (`build.gradle.kts`, `applyPatches`): the build copies the game files the patches touch into `build/patched-src`, applies the patches with `git apply`, and compiles the changed files with ECJ 3.40.0 at `--release 16` with SOSDET's flags (`-g -preserveAllLocals -proc:none`). It fails when a patch no longer applies, leaves its file unchanged, or changes a file another of the mod's patches changes.
 - **Shipping.** The classes compiled from the patched files go into the mod's script jar, `SOSGSGMP/V71/script/SOSGSGMP.jar`. The launcher puts an enabled mod's script jar on the class path ahead of `SongsOfSyx.jar`, so these classes replace the game's own (SOS-25). Players get them with the mod folder (README, "Playing"), and need no JDK, no game source and no build step.
 - **One owner per game file.** The mod never patches a game file that SOSDET patches. Two copies of one class would leave the launcher's mod order to decide which runs, and one patch would be silently lost. Where the mod needs a change in a file the engine owns, the hook goes into a caller the mod may patch (M8, M9 and M13 do this), or into the engine. No build check enforces this yet: the mod's build doesn't read SOSDET's patch set. On 2026-11-16 none of the 20 files M1 to M14 touch is in SOSDET's patches.
@@ -31,7 +31,7 @@ The developer's conditions (owner, via the developers' Discord): the project sta
 
 ## Consequences
 
-- **Pinned game build.** A patch is written against build 71.44. The build refuses another game jar, and the lobby refuses a PC whose game files differ (SOS-159). A game update means every patch has to be checked again.
+- **Pinned game build.** A patch is written against the pinned build. The build refuses another game jar, and the lobby refuses a PC whose game files differ (SOS-159). A game update means every patch has to be checked again, as the move to 71.94 did (plan `game-71-94.md`).
 - **Other mods.** A mod that ships its own copy of a class the mod patches clashes with it, and the launcher's order decides which runs. Spec §2 allows other mods only untested.
 - **Menu safety.** The game's script scan loads every class in a script jar while it builds the main menu. A patched class whose static initializer touches game state crashes the menu, as in SOSDET.
 - **The rule's wording.** AGENTS.md and `docs/hooks.md` point here instead of to a future ADR.
