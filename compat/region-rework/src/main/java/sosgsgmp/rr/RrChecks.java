@@ -6,12 +6,12 @@ import java.util.List;
 
 /**
  * SOS GSG MP: Region rework's start-up rules, as plain Java: from what {@link RrStartup} found, the notice to stop the
- * game with, or null when all is well. The compat must run on game 0.71.44 with SOSDET and SOS GSG MP enabled, listed
+ * game with, or null when all is well. The compat must run on game 0.71.94 with SOSDET and SOS GSG MP enabled, listed
  * first, so that every class of its jar is the one the game loads (ADR region-rework-compat).
  */
 final class RrChecks {
 
-	static final String GAME_VERSION = "0.71.44";
+	static final String GAME_VERSION = "0.71.94";
 	static final String ORDER = "1. SOS GSG MP: Region rework\n2. SOSDET\n3. SOS GSG MP";
 
 	private RrChecks() {
