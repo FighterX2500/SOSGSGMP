@@ -1,14 +1,84 @@
 --- a/settlement/room/main/ROOMS.java
 +++ b/settlement/room/main/ROOMS.java
-@@ -146,3 +146,2 @@
+@@ -6,2 +6,3 @@
+ 
++import game.GameDisposable;
+ import game.boosting.BOOSTING;
+@@ -75,4 +76,3 @@
+ import settlement.room.military.supply.ROOM_SUPPLY;
+-import settlement.room.military.training.archery.ROOM_ARCHERY;
+-import settlement.room.military.training.barracks.ROOM_BARRACKS;
++import settlement.room.military.training.ROOM_M_TRAINER;
+ import settlement.room.service.arena.grand.ROOM_ARENA;
+@@ -122,2 +122,13 @@
+ 
++    private static final LinkedList<RoomInitAction> tmpRooms = new LinkedList<ROOMS.RoomInitAction>();
++    static {
++        new GameDisposable() {
++
++            @Override
++            protected void dispose() {
++                tmpRooms.clear();
++            }
++        };
++    }
++
+     public final static String KEY = "ROOM";
+@@ -146,3 +157,2 @@
      public final ROOM_IMPORT IMPORT = new ROOM_IMPORT(init, CATS.LOGISTICS);
 -    public final ROOM_LOGISTICS LOGISTICS = new ROOM_LOGISTICS(init, CATS.LOGISTICS);
      public final ROOM_SUPPLY SUPPLY = new ROOM_SUPPLY(init, CATS.MILITARY);
-@@ -551,2 +550,7 @@
+@@ -192,22 +202,5 @@
  
+-    public final LIST<ROOM_BARRACKS> BARRACKS = new RoomsCreator<ROOM_BARRACKS>(init, "BARRACKS",
+-            CATS.MILITARY) {
+-
+-        @Override
+-        public ROOM_BARRACKS create(String key, RoomInitData data, RoomCategorySub cat, int index)
+-                throws IOException {
+-            return new ROOM_BARRACKS(index, data, key);
+-        }
+-    }.all();
+-
+-    public final LIST<ROOM_ARCHERY> ARCHERIES = new RoomsCreator<ROOM_ARCHERY>(init, "ARCHERY",
+-            CATS.MILITARY) {
+-
+-        @Override
+-        public ROOM_ARCHERY create(String key, RoomInitData data, RoomCategorySub cat, int index)
+-                throws IOException {
+-            return new ROOM_ARCHERY(index, data, key);
+-        }
+-    }.all();
+-
++    { // SOSGSGMP-RR: vanilla 71.94's training rooms, in the same place and order as Region rework's 71.44 copy made them
++        ROOM_M_TRAINER.create(init, CATS);
++    }
+ 
+@@ -550,2 +543,7 @@
+     }.all();
++
 +    // SOSGSGMP-RR: Region rework's supply building is made after every vanilla room, not among them: a room's place in
 +    // this list is saved by index (a citizen's profession, for one), so a save made before Region rework keeps every
 +    // room it names
 +    public final ROOM_LOGISTICS LOGISTICS = new ROOM_LOGISTICS(init, CATS.LOGISTICS);
+ 
+@@ -600,2 +598,6 @@
+         new RoomTests(this);
 +
-     public final RoomEmployments employment;
++        for (RoomInitAction a : tmpRooms) {
++            a.init(this, init, CATS);
++        }
+ 
+@@ -868,2 +870,12 @@
+ 
++    public static abstract class RoomInitAction { // SOSGSGMP-RR: vanilla 71.94's hook for other mods' rooms, which Region rework's 71.44 copy lacks
++
++        public RoomInitAction() {
++            ROOMS.tmpRooms.add(this);
++        }
++
++        protected abstract void init(ROOMS rooms, RoomInitData data, RoomCategories cats);
++
++    }
++
+ }

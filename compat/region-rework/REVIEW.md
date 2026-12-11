@@ -8,6 +8,22 @@ When the build stops on a conflict, the merge with its markers is in `build/rr-m
 
 Region rework's own code (`vendor/java`) stays the pinned copy: the compat changes it with compat patches too, `compat-patches/<path under vendor/java>.patch`, which the merge applies to the vendored file and writes to `build/rr-merge/vendor/`. Copy the vendored file, change it, and run the same tool with its path (`prplegoo/...`). The compat's own code that uses Region rework's classes and the merged ones (commands, crossing, section, test driver) is in `src/rr/java`, compiled with them by ECJ; the compat's plain code (save format, hash helpers, supply totals, start-up check) is in `src/main/java`, unit-tested.
 
+## Game 71.94 and Region rework 0.71.92.20
+
+### Vanilla 71.94 fixes put back
+
+Region rework's copies of eight game classes are still its 71.44 ones, so on 71.94 they quietly undo some of vanilla's changes. The compat keeps Region rework's copies as shipped (what Workshop players get) and puts back, with compat patches, the vanilla fixes that aren't part of Region rework's design:
+
+| File | Put back | Why |
+|---|---|---|
+| `world/region/RD.java` | `PROSPECT().tt()` at the end of a load | Rebuilds the prospect averages and the mine mask from the map after a load (mine decorations, the city's recipe AI). Region rework's port left it out; its own code doesn't read prospects. Plain arithmetic on the map's fixed data: the same on every PC. |
+| `world/region/RD.java` | the `;` after `if (false)` in the owner-change message | Without it the `if` swallowed `Str.TMP.clear().add(¤¤regChange)`: the world log's "changes master" line was built on whatever `Str.TMP` last held on that PC (the interface writes it too), so it read as garbage and could differ between PCs. |
+| `init/race/RaceBoosts.java` | the three defaults `isMul ? 1.0 : 0` (a player's value; a class or region with no population) | Vanilla's fix: 71.44 gave an additive race boost +1 on the player and 0 for a multiplier with no population. Region rework's own changes in the file (its skill weights, `pushIfDoesntExist`) stay. |
+| `settlement/entity/humanoid/ai/work/AIModule_Work.java` | `MAX_FETCH_DISTANCE` 200 (was 250); recruits count as law enforcement only while they work (`HPoll.Handler.works`) | Vanilla's fixes; Region rework's logistics worker (`PrPleGooWorkTransporterLogistics`) stays. City code: in a viewed city both PCs run the same jar. |
+| `settlement/room/main/ROOMS.java` | `ROOM_M_TRAINER.create` for the training rooms, and the `RoomInitAction` hook other mods use to add rooms | The same rooms in the same place and order as Region rework's `BARRACKS` and `ARCHERIES` fields (nothing of Region rework's, SOSDET's or ours reads those fields), so room indexes and saves are unchanged. Other mods' rooms come after every vanilla room and Region rework's supply building. `tmpRooms` is vanilla's static, cleared by its `GameDisposable`. |
+
+Left as Region rework's: `RDBuildPoints` and `RDBuilding` (its building-point rules, one design with its buildings; below), `PlayBuildingsPop` (vanilla's `amountHack` calls and a typo fix; the interface of the same design), `RoomProduction` (vanilla's production-statistics exclusions, interface only), `UIAdminPanel` (hover text), `Race` (an empty `if (false) {}`), and `world/overlay/OverlayMineral`, which vanilla deleted in 71.85 and Region rework still ships: vendored as Region rework's own class, compiled, used by nothing.
+
 ## What the merge fixes (M3)
 
 17 game files are changed both by Region rework and by us: 16 by SOSDET's patches and `view/ui/advice/UIAdvice.java` by hook M10. The build works the list out from the patches every time (`build/rr-merge/shared.txt`).
