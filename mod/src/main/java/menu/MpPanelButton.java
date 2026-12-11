@@ -188,6 +188,11 @@ public final class MpPanelButton {
 		/** In the battle view: the same size as the Tome and Menu buttons, directly left of the Tome. */
 		private final GuiSection battleSection = new GuiSection();
 
+		/** Silent: the game would play its popup sound for a null key too (game 71.94's Interrupter). */
+		@Override
+		protected void playSound() {
+		}
+
 		NoTopBar() {
 			super(null, true, true, false);
 			Field panel = field("multiplayerPanel");

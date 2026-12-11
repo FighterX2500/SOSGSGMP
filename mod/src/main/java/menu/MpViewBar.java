@@ -33,6 +33,11 @@ final class MpViewBar extends Interrupter {
 	private final GuiSection section = new GuiSection();
 	private boolean closing;
 
+	/** Silent: the game would play its popup sound for a null key too (game 71.94's Interrupter). */
+	@Override
+	protected void playSound() {
+	}
+
 	/** {@code retreat}: an assault's attacker, whose Retreat button takes every attacker's soldiers out. */
 	MpViewBar(MpViews views, String title, String commanding, boolean retreat) {
 		super(null, true, true, false);

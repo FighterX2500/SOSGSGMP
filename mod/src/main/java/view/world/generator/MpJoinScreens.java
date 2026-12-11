@@ -232,6 +232,11 @@ public final class MpJoinScreens implements MpFactionScreens {
 	 */
 	private static final class NoSave extends Interrupter {
 
+		/** Silent: the game would play its popup sound for a null key too (game 71.94's Interrupter). */
+		@Override
+		protected void playSound() {
+		}
+
 		NoSave() {
 			super(null, true, true, false);
 		}

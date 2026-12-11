@@ -21,6 +21,11 @@ final class MpMinimapCursors extends Interrupter {
 	private final RECTANGLE map;
 	private final BooleanSupplier shown;
 
+	/** Silent: the game would play its popup sound for a null key too (game 71.94's Interrupter). */
+	@Override
+	protected void playSound() {
+	}
+
 	private MpMinimapCursors(MpCursors cursors, RECTANGLE map, BooleanSupplier shown) {
 		super(null, true, true, false);
 		this.cursors = cursors;
