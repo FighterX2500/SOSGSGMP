@@ -5,8 +5,56 @@
 +                if (s > max(t)) // SOSGSGMP-RR: a save from before Region rework can hold a level past its fewer levels: its top level
 +                    s = max(t);
                  if (get(t) != 0 && t.faction() != null)
-@@ -374,3 +376,3 @@
+@@ -143,11 +145,2 @@
+ 
+-<<<<<<< ours
+-    int amountHack = 0;
+-    private int sosdetUiHack = 0; // SOSDET: the UI's between steps; the step never reads it
+-
+-||||||| base
+-    int amountHack = 0;
+-
+-=======
+->>>>>>> theirs
+     private void values(String kk) {
+@@ -194,16 +187,2 @@
+             public int get(Region t) {
+-<<<<<<< ours
+-                int am;
+-                if (sosdet.Hooks.outsideStep()) { // SOSDET: the UI sets and reads its own; the step its own, the same on every PC
+-                    am = sosdetUiHack;
+-                    sosdetUiHack = 0;
+-                }else {
+-                    am = amountHack;
+-                    amountHack = 0;
+-                }
+-||||||| base
+-                int am = amountHack;
+-                amountHack = 0;
+-=======
+->>>>>>> theirs
+                 if (t.faction() == null)
+@@ -397,3 +376,3 @@
  
 -        if (reg.faction() == FACTIONS.player()) {
 +        if (reg.faction() instanceof game.faction.player.Player) { // SOSGSGMP-RR: every human pays for its own regions' buildings
              int cr = this.levels.get(level).cost - this.levels.get(RD.BUILDINGS().tmp().level(this, reg)).cost;
+@@ -416,18 +395,2 @@
+ 
+-<<<<<<< ours
+-    public void amountHack(Region reg) {
+-        if (level.get(reg) == 0) {
+-            if (sosdet.Hooks.outsideStep()) // SOSDET: a panel or notification drawing on this PC only
+-                sosdetUiHack = 1;
+-            else
+-                amountHack = 1;
+-        }
+-    }
+-||||||| base
+-    public void amountHack(Region reg) {
+-        if (level.get(reg) == 0)
+-            amountHack = 1;
+-    }
+-=======
+->>>>>>> theirs
+ 

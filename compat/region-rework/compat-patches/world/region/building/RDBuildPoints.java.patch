@@ -4,24 +4,145 @@
  import init.value.GVALUES;
 +import snake2d.util.file.Alloc; // SOSGSGMP-RR: the engine's per-part arrays use it
  import snake2d.util.file.Json;
-@@ -125,3 +126,3 @@
-                 {
--                    v = co.bo.get(FACTIONS.player());
-+                    v = co.bo.get(realm.faction()); // SOSGSGMP-RR: the realm's own human, not this PC's player
-                 }
-@@ -131,11 +132,2 @@
+@@ -107,111 +108,8 @@
  
 -<<<<<<< ours
+         for (int i = 0; i < realm.regions(); i++) {
+             Region reg = realm.region(i);
+-||||||| base
+-        for (int i = 0; i < FACTIONS.player().realm().regions(); i++) {
+-            Region reg = FACTIONS.player().realm().region(i);
+-=======
+-
+-        for (int i = 0; i < FACTIONS.player().realm().regions(); i++) {
+-            Region reg = FACTIONS.player().realm().region(i);
+->>>>>>> theirs
+             for (RDBuildPoint co : all) {
+-<<<<<<< ours
+                 co.eff()[reg.index()] = 1;
+-                co.lastValue()[reg.index()] = 0;
+-                co.consumed()[reg.index()] = 0;
+-                co.added()[reg.index()] = 0;
+-            }
+-        }
+-
+-        /**
+-         * first we will see how much is added and consumed now that our efficiency is 100%, reset above. we borrow lastValue for the mul
+-         */
+-        for (int ci = 0; ci < all.size(); ci++) {
+-            RDBuildPoint co = all.get(ci);
+-            for (int ri = 0; ri < realm.regions(); ri++) {
+-                Region r = realm.region(ri);
+-
+-                for (int bi = 0; bi < co.bo.all().size(); bi++) {
+-                    Booster b = co.bo.all().get(bi);
+-                    double bv = b.get(r);
+-
+-                    if (!b.isMul) {
+-                        if (bv < 0) {
+-                            co.consumed()[r.index()] += bv;
+-                        }
+-                        else
+-                            co.added()[r.index()] += bv;
+-                    }else {
+-                        co.lastValue()[r.index()] *= bv;
+-                    }
+-
+-                }
+-
+-
+-            }
+-        }
+-
+-        /**
+-         * Now, we set the efficiency based on consumed vs added.
+-         */
+-        for (int i = 0; i < realm.regions(); i++) {
+-
+-
+-            Region r = realm.region(i);
+-            for (RDBuildPoint co : all) {
+-                co.eff()[r.index()] = CLAMP.d(co.lastValue()[r.index()]*co.added()[r.index()]/-co.consumed()[r.index()], 0, 1);
+-                co.lastValue()[r.index()] = -1;
+-||||||| base
+-                co.eff[reg.index()] = 1;
+-                co.lastValue[reg.index()] = 0;
+-                co.consumed[reg.index()] = 0;
+-                co.added[reg.index()] = 0;
+-            }
+-        }
+-
+-        /**
+-         * first we will see how much is added and consumed now that our efficiency is 100%, reset above. we borrow lastValue for the mul
+-         */
+-        for (int ci = 0; ci < all.size(); ci++) {
+-            RDBuildPoint co = all.get(ci);
+-            for (int ri = 0; ri < FACTIONS.player().realm().regions(); ri++) {
+-                Region r = FACTIONS.player().realm().region(ri);
+-
+-                for (int bi = 0; bi < co.bo.all().size(); bi++) {
+-                    Booster b = co.bo.all().get(bi);
+-                    double bv = b.get(r);
+-
+-                    if (!b.isMul) {
+-                        if (bv < 0) {
+-                            co.consumed[r.index()] += bv;
+-                        }
+-                        else
+-                            co.added[r.index()] += bv;
+-                    }else {
+-                        co.lastValue[r.index()] *= bv;
+-                    }
+-
+-                }
+-
+-
+-            }
+-        }
+-
+-        /**
+-         * Now, we set the efficiency based on consumed vs added.
+-         */
+-        for (int i = 0; i < FACTIONS.player().realm().regions(); i++) {
+-
+-
+-            Region r = FACTIONS.player().realm().region(i);
+-            for (RDBuildPoint co : all) {
+-                co.eff[r.index()] = CLAMP.d(co.lastValue[r.index()]*co.added[r.index()]/-co.consumed[r.index()], 0, 1);
+-                co.lastValue[r.index()] = -1;
+-=======
+-                co.eff[reg.index()] = 1;
+-                co.lastValue[reg.index()] = -1;
+-                co.consumed[reg.index()] = -1;
+->>>>>>> theirs
++                co.lastValue()[reg.index()] = -1;
++                co.consumed()[reg.index()] = -1;
+             }
+@@ -228,20 +126,7 @@
+                 {
+-                    v = co.bo.get(FACTIONS.player());
+-                }
+-
+-<<<<<<< ours
++                    v = co.bo.get(realm.faction()); // SOSGSGMP-RR: the realm's own human, not this PC's player
++                }
++
+                 for (int ri = 0; ri < realm.regions(); ri++) {
+                     Region r = realm.region(ri);
 -                    double v = co.bo.get(r);
 -                    if (v != co.lastValue()[r.index()]){
 -                        co.lastValue()[r.index()] = v;
 -||||||| base
+-                for (int ri = 0; ri < FACTIONS.player().realm().regions(); ri++) {
+-                    Region r = FACTIONS.player().realm().region(ri);
 -                    double v = co.bo.get(r);
 -                    if (v != co.lastValue[r.index()]){
 -                        co.lastValue[r.index()] = v;
 -=======
-                     if (!co.bo.key.equals(GOV.bo.key)) {
-@@ -143,5 +135,4 @@
+-                for (int ri = 0; ri < FACTIONS.player().realm().regions(); ri++) {
+-                    Region r = FACTIONS.player().realm().region(ri);
+ 
+@@ -250,7 +135,6 @@
                      }
 -                    if (v != co.lastValue[r.index()]){
 -                        co.lastValue[r.index()] = v;
@@ -29,29 +150,47 @@
 +                    if (v != co.lastValue()[r.index()]){
 +                        co.lastValue()[r.index()] = v;
                          changed = true;
-@@ -151,12 +142,4 @@
-                             double bv = b.get(r);
--<<<<<<< ours
--                            if (!b.isMul && bv < 0)
-+                            if (!b.isMul && (bv < 0 || (co.bo == BOOSTABLES.CIVICS().GOV && b instanceof RDBuilding.BBoost)))
-                                 co.consumed()[r.index()] += bv;
--||||||| base
--                            if (!b.isMul && bv < 0)
+-                        co.consumed[r.index()] = 0;
++                        co.consumed()[r.index()] = 0;
+                         for (int bi = 0; bi < co.bo.all().size(); bi++) {
+@@ -259,3 +143,3 @@
+                             if (!b.isMul && (bv < 0 || (co.bo == BOOSTABLES.CIVICS().GOV && b instanceof RDBuilding.BBoost)))
 -                                co.consumed[r.index()] += bv;
--=======
--                            if (!b.isMul && (bv < 0 || (co.bo == BOOSTABLES.CIVICS().GOV && b instanceof RDBuilding.BBoost)))
--                                co.consumed[r.index()] += bv;
-->>>>>>> theirs
++                                co.consumed()[r.index()] += bv;
                          }
-@@ -201,3 +184,2 @@
+@@ -288,14 +172,4 @@
+         }
+-<<<<<<< ours
+-
+-||||||| base
+-
+-        calcing = false;
+-
+-
+-=======
+-        calcing = false;
+-
+-
+->>>>>>> theirs
++
++
+     }
+@@ -310,3 +184,2 @@
          public final Boostable bo;
 -<<<<<<< ours
          // SOSDET: one set per part: the world part's, and the city part's and the UI's; the city part fills its own
-@@ -210,11 +192,2 @@
+@@ -315,3 +188,2 @@
+         private final int[][] consumeds = { Alloc.ii(WREGIONS.MAX), Alloc.ii(WREGIONS.MAX) };
+-        private final int[][] addeds = { Alloc.ii(WREGIONS.MAX), Alloc.ii(WREGIONS.MAX) };
+         private final double[][] effs = { new double[WREGIONS.MAX], new double[WREGIONS.MAX] };
+@@ -319,14 +191,3 @@
+         private int[] consumed() { return consumeds[sosdet.Hooks.reportRead() ? 0 : 1]; }
+-        private int[] added() { return addeds[sosdet.Hooks.reportRead() ? 0 : 1]; }
          private double[] eff() { return effs[sosdet.Hooks.reportRead() ? 0 : 1]; }
 -||||||| base
 -        private final double[] lastValue = new double[WREGIONS.MAX];
 -        private final int[] consumed = Alloc.ii(WREGIONS.MAX);
+-        private final int[] added = Alloc.ii(WREGIONS.MAX);
 -        private final double[] eff = new double[WREGIONS.MAX];
 -=======
 -        private final double[] lastValue = new double[WREGIONS.MAX];
@@ -59,7 +198,7 @@
 -        private final double[] eff = new double[WREGIONS.MAX];
 ->>>>>>> theirs
          private final double BI = 1.0/1000000.0;
-@@ -248,9 +221,3 @@
+@@ -360,9 +221,3 @@
                      calc();
 -<<<<<<< ours
 -                    return ((int)lastValue()[reg.index()])*BI;
@@ -70,3 +209,20 @@
 ->>>>>>> theirs
 +                    return lastValue()[reg.index()]*BI;
                  }
+@@ -399,3 +254,3 @@
+ 
+-            if (dirty() || lastValue[reg.index()] != bo.get(reg)) {
++            if (dirty() || lastValue()[reg.index()] != bo.get(reg)) {
+                 calc();
+@@ -416,11 +271,3 @@
+                 Region r = f.realm().region(ri);
+-<<<<<<< ours
+-
+                 am += consumed()[r.index()];
+-||||||| base
+-
+-                am += consumed[r.index()];
+-=======
+-                am += consumed[r.index()];
+->>>>>>> theirs
+             }
