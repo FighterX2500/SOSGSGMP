@@ -1,6 +1,14 @@
 --- a/settlement/entity/humanoid/ai/work/AIModule_Work.java
 +++ b/settlement/entity/humanoid/ai/work/AIModule_Work.java
-@@ -29,7 +29,6 @@
+@@ -7,7 +7,6 @@
+ import init.type.BUILDING_PREFS;
+ import init.type.HTYPES;
+ import init.type.WGROUP;
+-import settlement.entity.humanoid.HPoll;
+ import settlement.entity.humanoid.Humanoid;
+ import settlement.entity.humanoid.ai.main.AIManager;
+ import settlement.entity.humanoid.ai.main.AIModule;
+@@ -30,13 +29,12 @@
  import settlement.room.spirit.grave.GraveData;
  import settlement.room.spirit.temple.ROOM_TEMPLE;
  import settlement.stats.STATS;
@@ -8,7 +16,14 @@
  import snake2d.util.rnd.RND;
  import util.text.D;
  
-@@ -85,6 +84,7 @@
+ public final class AIModule_Work extends AIModule{
+ 
+-    public static int MAX_FETCH_DISTANCE = 200;
++    public static int MAX_FETCH_DISTANCE = 250;
+     public static int MAX_FETCH_AMOUNT = ROOM_STOCKPILE.MIN_CARRY-1;
+ 
+     private final PlanBlueprint[] map = new PlanBlueprint[ROOMS().all().size()];
+@@ -86,6 +84,7 @@
          new WorkPolice(this, map, w);
          new WorkTransporter(this, map, w);
          new WorkTransporterSupply(this, map, w);
@@ -16,7 +31,16 @@
          new WorkAbs(this, SETT.ROOMS().STATION, map, w);
          new WorkEmissary(this, map, w);
          new WorkAbs(this, SETT.ROOMS().CHAMBER, map, w);
-@@ -409,8 +409,8 @@
+@@ -266,7 +265,7 @@
+     }
+ 
+     public boolean isLawEnforcement(Humanoid a, AIManager d) {
+-        return (a.indu().hType() == HTYPES.RECRUIT() && (HPoll.Handler.works(a)) || (a.indu().hType() == HTYPES.GUARD()));
++        return a.indu().hType() == HTYPES.RECRUIT() || (a.indu().hType() == HTYPES.GUARD());
+     }
+ 
+     public static double getTransportAmount(Humanoid a) {
+@@ -410,8 +409,8 @@
  
              public final RoomEmploymentSimple emp;
              private Humanoid[] as = new Humanoid[WGROUP.all().size()];

@@ -1,0 +1,17 @@
+--- a/init/race/RaceBoosts.java
++++ b/init/race/RaceBoosts.java
+@@ -237,3 +237,3 @@
+                 public double vGet(Player f) {
+-                    return isMul ? 1.0 : 1;
++                    return isMul ? 1.0 : 0; // SOSGSGMP-RR: vanilla 71.94's default, which Region rework's 71.44 copy undoes
+                 }
+@@ -253,3 +253,3 @@
+                         if (tot == 0)
+-                            return 0;
++                            return isMul ? 1.0 : 0; // SOSGSGMP-RR: vanilla 71.94's default, which Region rework's 71.44 copy undoes
+                         return acc/tot;
+@@ -282,3 +282,3 @@
+                     if (tot == 0)
+-                        return 0;
++                        return isMul ? 1.0 : 0; // SOSGSGMP-RR: vanilla 71.94's default, which Region rework's 71.44 copy undoes
+                     return acc/tot;

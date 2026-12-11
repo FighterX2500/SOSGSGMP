@@ -1,6 +1,6 @@
 --- a/view/world/ui/faction/UIFactionList.java
 +++ b/view/world/ui/faction/UIFactionList.java
-@@ -43,19 +43,21 @@
+@@ -44,19 +44,21 @@
  
  final class UIFactionList extends ISidePanel{
  
@@ -12,7 +12,7 @@
 +	private static final int LONG_NAME_WIDTH = 100 + 8 + Icon.S*2;
  	private final int width = C.SG*264;
  	
- 	private final StringInputSprite filter = new StringInputSprite(20, UI.FONT().S);
+ 	private final StringInputSprite filter = new StringInputSprite(16, UI.FONT().S);
  	private final GTableBuilder builder;
  	private Faction hovered;
  
@@ -25,16 +25,16 @@
  			return value(current) > value(cmp);
  		}
  		
-@@ -65,7 +67,7 @@
+@@ -66,7 +68,7 @@
  				return 0+d;
  			if (DIP.get(FACTIONS.player(), f).trades)
  				return FACTIONS.MAX()+d;
 -			if (RD.DIST().reachable(f))
-+			if (menu.MpPlayers.reachable(f)) // SOSGSGMP hook M4 (docs/hooks.md): a player by the trade rule (SOS-134)
++			if (menu.MpPlayers.reachable(f)) // SOSGSGMP hook M4 (docs/hooks.md): a player by the trade rule
  				return FACTIONS.MAX()*2+d;
  			if (RD.DIST().factionHasRegionBorderingPlayer(f))
  				return FACTIONS.MAX()*3+d;
-@@ -83,8 +85,9 @@
+@@ -84,8 +86,9 @@
  				sorted.clear();
  				for (FactionNPC f : FACTIONS.NPCs())
  					sorter.add(f);
@@ -45,7 +45,7 @@
  					if (filter.text().length() > 0) {
  						if (f.name.containsText(filter.text()))
  							sorted.add(f);
-@@ -142,11 +145,13 @@
+@@ -168,11 +171,13 @@
  				
  				@Override
  				public void render(SPRITE_RENDERER r, float ds) {
@@ -61,29 +61,31 @@
  					int x1 = body().x1()+Icon.L+Icon.L/2;
  					int y1 = body().y1()+8;
  					STATS.APPEARANCE().portraitRender(r, ro.induvidual, x1, y1, 1);
-@@ -156,15 +161,15 @@
+@@ -182,15 +187,15 @@
  
  			add(o);
  			
 -			o = new GStat() {
 -				
-+			o = new RENDEROBJ.RenderImp(LONG_NAME_WIDTH, menu.MpLongNames.listHeight()) { // SOSGSGMP hook M4: a player's long name on two lines (owner, 2026-11-19)
-+
- 				@Override
+-				@Override
 -				public void update(GText text) {
 -					FactionNPC f = g();
++			o = new RENDEROBJ.RenderImp(LONG_NAME_WIDTH, menu.MpLongNames.listHeight()) { // SOSGSGMP hook M4: a player's long name on two lines (owner, 2026-11-19)
++
++				@Override
 +				public void render(SPRITE_RENDERER r, float ds) {
 +					Faction f = g();
  					if (f != null)
 -						text.lablifySub().add(f.name);
-+						menu.MpLongNames.listName(r, f.name, body().x1(), body().y1(), body().width());
- 				}
+-				}
 -			}.r(DIR.NW);
++						menu.MpLongNames.listName(r, f.name, body().x1(), body().y1(), body().width());
++				}
 +			};
  			add(o, getLastX2()+12, 4);
  			
  			GuiSection pp = new GuiSection();
-@@ -172,7 +177,7 @@
+@@ -198,7 +203,7 @@
  
  				@Override
  				public double getD() {
@@ -92,7 +94,7 @@
  					if (f == null)
  						return 0;
  					return RD.RACES().population.faction().get(f)/(10*RD.RACES().maxPopReg());
-@@ -185,7 +190,7 @@
+@@ -211,7 +216,7 @@
  				@Override
  				public void update(GText text) {
  					text.darkBG();
@@ -101,7 +103,7 @@
  					if (f == null)
  						return;
  					
-@@ -198,16 +203,16 @@
+@@ -224,16 +229,16 @@
  				
  				@Override
  				public void render(SPRITE_RENDERER r, int X1, int X2, int Y1, int Y2) {
@@ -123,7 +125,7 @@
  					GCOLOR.UI().border().render(r, x1-2, x1+2, Y1, Y2);
  					
  					
-@@ -218,9 +223,9 @@
+@@ -244,9 +249,9 @@
  				
  				@Override
  				public void render(SPRITE_RENDERER r, int X1, int X2, int Y1, int Y2) {
@@ -136,7 +138,7 @@
  				}
  			});
  			
-@@ -241,7 +246,7 @@
+@@ -267,7 +272,7 @@
  		public void render(SPRITE_RENDERER r, float ds) {
  			
  			boolean hovered = hoveredIs();
@@ -145,28 +147,29 @@
  			boolean selected = VIEW.world().UI.factions.openIs(f);
  			boolean active = f.capitolRegion() != null;
  			
-@@ -265,7 +270,7 @@
+@@ -291,7 +296,7 @@
  			super.render(r, ds);
  			
  			
 -			if (!RD.DIST().reachable(f)) {
-+			if (!menu.MpPlayers.reachable(f)) { // SOSGSGMP hook M4 (docs/hooks.md): a player by the trade rule (SOS-134)
++			if (!menu.MpPlayers.reachable(f)) { // SOSGSGMP hook M4 (docs/hooks.md): a player by the trade rule
  				OPACITY.O50.bind();
  				COLOR.BLACK.render(r, body(),-4);
  				OPACITY.unbind();
-@@ -282,9 +287,9 @@
+@@ -308,9 +313,9 @@
  		private COLOR cGood = COLOR.NYAN100.makeSaturated(0.75).shade(0.75);
  		
  		private void bg(SPRITE_RENDERER r) {
 -			FactionNPC f = g();
-+			Faction f = g(); // SOSGSGMP hook M4 (docs/hooks.md)
- 			
+-			
 -			double v = ROPINION.trust().get(f);
++			Faction f = g(); // SOSGSGMP hook M4 (docs/hooks.md)
++			
 +			double v = f instanceof FactionNPC ? ROPINION.trust().get((FactionNPC) f) : 1; // SOSGSGMP hook M4 (docs/hooks.md): no trust between players
  			
  			COLOR c = cbad;
  			if (v < 1)
-@@ -309,7 +314,7 @@
+@@ -335,7 +340,7 @@
  			return super.click();
  		}
  		
@@ -175,7 +178,7 @@
  			return sorted.get(ier.get());
  		}
  		
-@@ -323,12 +328,15 @@
+@@ -349,12 +354,15 @@
  		
  	}
  	

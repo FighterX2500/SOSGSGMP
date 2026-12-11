@@ -1,15 +1,14 @@
 --- a/world/region/RD.java
 +++ b/world/region/RD.java
-@@ -13,7 +13,7 @@
- import game.faction.npc.FactionNPC;
+@@ -13,6 +13,7 @@
+ import game.profile.Profiler;
  import init.race.Race;
  import init.sprite.UI.UI;
--import snake2d.util.file.Alloc;
 +import prplegoo.regions.api.region.rd.*;
+ import snake2d.LOG;
+ import snake2d.util.file.Alloc;
  import snake2d.util.file.FileGetter;
- import snake2d.util.file.FilePutter;
- import snake2d.util.file.SAVABLE;
-@@ -57,16 +57,25 @@
+@@ -58,6 +59,15 @@
      private final RDDevastation deva;
      private final RDEvent event;
      private final RDProspects prospects;
@@ -25,22 +24,16 @@
      private final RDProblem problem;
      private RDUpdater updater;
  
-     private final long[][] regionData;
-     private final long[][] factionData;
--    private final int[] factionI = Alloc.ii(WREGIONS.MAX);
--
--
--
+@@ -67,7 +77,7 @@
+ 
+ 
+ 
 -//	final RegData[] dreg = new RegData[WREGIONS.MAX];
-+    private final int[] factionI = new int[WREGIONS.MAX];
-+
-+
-+
 +    //	final RegData[] dreg = new RegData[WREGIONS.MAX];
      final Realm[] drea = new Realm[FACTIONS.MAX()];
      private final RDInit init = new RDInit();
  
-@@ -84,6 +93,8 @@
+@@ -85,6 +95,8 @@
          random = new RDRandom(init);
          health = new RDHealth(init);
          resources = new RDOutputs(init);
@@ -49,7 +42,7 @@
          military = new RDMilitary(init);
          races = new RDRaces(init);
          religion = new RDReligions(init);
-@@ -93,6 +104,15 @@
+@@ -94,6 +106,15 @@
          event = new RDEvent(init);
          prospects = new RDProspects(init);
          problem = new RDProblem();
@@ -65,36 +58,15 @@
          Arrays.fill(factionI, -1);
  
          regionData = new long[WREGIONS.MAX][init.count.longCount()];
-@@ -126,28 +146,6 @@
+@@ -189,7 +210,6 @@
  
-                 }
-             }
--        });
--
--        IDebugPanelWorld.add("RD CHECK POP", new ACTION() {
--
--            @Override
--            public void exe() {
--                double[] cas = new double[RD.RACES().all.size()];
--
--                for (Region r : REGIONS().active()) {
--
--                    for (RDRace ra : RD.RACES().all) {
--                        cas[ra.index()] += ra.pop.biome.get(r)*ra.pop.maxPopulation;
--                    }
--
--                }
--
--                for (RDRace ra : RD.RACES().all) {
--                    System.out.println(ra.race.key + " " + cas[ra.index()]);
--                }
--            }
--
--
-         });
+             updater.saver.load(file);
+             RD.BUILDINGS().costs.setDirty();
+-            PROSPECT().tt();
+         }
  
-     }
-@@ -301,6 +299,7 @@
+         @Override
+@@ -303,6 +323,7 @@
          prof.logStart(this);
  
          updater.update(ds);
@@ -102,8 +74,11 @@
          prof.logEnd(this);
      }
  
-@@ -404,6 +403,42 @@
+@@ -412,9 +433,44 @@
+         return self.problem;
+     }
  
+-
      public static RDEvent event(){
          return self.event;
 +    }
@@ -145,3 +120,12 @@
      }
  
      public static Realm REALM(Region reg) {
+@@ -494,7 +550,7 @@
+         }
+ 
+         if (false)
+-            ;//if new owner is rebels, change to The region of X has delacred independence
++            //if new owner is rebels, change to The region of X has delacred independence
+ 
+         Str.TMP.clear().add(¤¤regChange);
+         Str.TMP.insert(0, region.info.name());

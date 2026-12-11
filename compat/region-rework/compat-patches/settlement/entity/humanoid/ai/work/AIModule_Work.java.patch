@@ -1,0 +1,16 @@
+--- a/settlement/entity/humanoid/ai/work/AIModule_Work.java
++++ b/settlement/entity/humanoid/ai/work/AIModule_Work.java
+@@ -9,2 +9,3 @@
+ import init.type.WGROUP;
++import settlement.entity.humanoid.HPoll; // SOSGSGMP-RR: vanilla 71.94's recruit condition uses it
+ import settlement.entity.humanoid.Humanoid;
+@@ -36,3 +37,3 @@
+ 
+-    public static int MAX_FETCH_DISTANCE = 250;
++    public static int MAX_FETCH_DISTANCE = 200; // SOSGSGMP-RR: vanilla 71.94's, which Region rework's 71.44 copy undoes
+     public static int MAX_FETCH_AMOUNT = ROOM_STOCKPILE.MIN_CARRY-1;
+@@ -267,3 +268,3 @@
+     public boolean isLawEnforcement(Humanoid a, AIManager d) {
+-        return a.indu().hType() == HTYPES.RECRUIT() || (a.indu().hType() == HTYPES.GUARD());
++        return (a.indu().hType() == HTYPES.RECRUIT() && (HPoll.Handler.works(a)) || (a.indu().hType() == HTYPES.GUARD())); // SOSGSGMP-RR: vanilla 71.94's, recruits only while at work
+     }

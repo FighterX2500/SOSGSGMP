@@ -76,7 +76,12 @@
  
  
  
-@@ -138,8 +144,8 @@
+@@ -135,13 +141,11 @@
+ 
+     }
+ 
+-    int amountHack = 0;
+-
      private void values(String kk) {
          for (int l = 1; l < levels.size(); l++) {
              final int k = l-1;
@@ -87,7 +92,19 @@
  
                  @Override
                  public int get(Region t) {
-@@ -221,8 +227,7 @@
+@@ -179,10 +183,9 @@
+ 
+             @Override
+             public int get(Region t) {
+-                int am = amountHack;
+-                amountHack = 0;
+                 if (t.faction() == null)
+                     return level.get(t) > 0 ? 1 : 0;
++                int am = 0;
+                 for (INT_OE<Faction> l : levelAm)
+                     am += l.get(t.faction());
+                 return am;
+@@ -224,8 +227,7 @@
          GVALUES.REGION.push(kk + "_PROSPECT", Dic.¤¤Prospect, UI.icons().s.question, new DOUBLE_O<Region>() {
              @Override
              public double getD(Region r) {
@@ -97,7 +114,7 @@
              }
          });
  
-@@ -260,7 +265,7 @@
+@@ -263,7 +265,7 @@
                      new Creator.Bo(new BSourceInfo(c.info.name, c.bo.icon), 0, 1, true) {
  
                          @Override
@@ -106,7 +123,41 @@
                              return c.eff(reg);
                          };
  
-@@ -359,15 +364,26 @@
+@@ -281,21 +283,6 @@
+ 
+                     BBoost b = new BBoost(this, true, lb);
+                     map.put(k, b);
+-                }
+-                RDBuildPoint c = RD.BUILDINGS().costs.get(lb.boostable, lb.booster);
+-
+-                if (c != null && !costs[c.index]) {
+-
+-                    new Creator.Bo(new BSourceInfo(c.info.name, c.bo.icon), 0, 1, true) {
+-
+-                        @Override
+-                        double get(Region reg) {
+-                            return c.eff(reg);
+-                        };
+-
+-
+-                    }.add(efficiency);
+-                    costs[c.index] = true;
+                 }
+             }
+         }
+@@ -351,9 +338,8 @@
+                                 if (re == null)
+                                     return 1;
+ 
+-                                if (re.unlocker.inUnlocked(t))
+-                                    return 1;
+-                                return re.unlocker.progress(t);
++                                return re.unlocker.inUnlocked(t) ? 1 : 0;
++
+ 
+                             }
+                             return 1;
+@@ -378,30 +364,33 @@
          if (level >= levels.size())
              return Dic.¤¤Unavailable;
  
@@ -125,18 +176,33 @@
                  return Str.TMP.clear().add(¤¤NotEnough).add(':').s().add(Dic.¤¤Currs);
          }
  
+-        amountHack(reg);
 -
--        if (!levels.get(level).reqs.passes(reg))
+-        if (!levels.get(level).reqs.passes(reg)) {
 +        if (this.blue == null) {
 +            if (!levels.get(level).reqs.passes(reg))
 +                return ¤¤Requirement;
 +        } else if(!this.blue.reqs.passes(reg.faction())) {
              return ¤¤Requirement;
-+        }
+         }
  
          for (BBoost b : bboosts)
-             if (!b.canAfford(reg, lc, level))
-@@ -393,26 +409,27 @@
+-            if (!b.canAfford(reg, lc, level)) {
++            if (!b.canAfford(reg, lc, level))
+                 return Str.TMP.clear().add(¤¤NotEnough).add(':').s().add(b.b.boostable.name);
+-            }
+-
+         return null;
+     }
+ 
+-    public void amountHack(Region reg) {
+-        if (level.get(reg) == 0)
+-            amountHack = 1;
+-    }
+ 
+     public LIST<RDBuildingLevel> levels(){
+         return levels;
+@@ -420,26 +409,27 @@
          return BUtil.value(baseFactors, reg);
      }
  
@@ -177,7 +243,7 @@
              this.bu = bu;
              this.b = b;
  
-@@ -421,23 +438,48 @@
+@@ -448,23 +438,48 @@
                  BoostSpecs coll = global ? l.global : l.local;
                  for (BoostSpec bb : coll.all()) {
                      if (b.isSameAs(bb)) {
@@ -237,7 +303,7 @@
          }
  
          @Override
-@@ -450,9 +492,13 @@
+@@ -477,42 +492,57 @@
  
              if (global && t.realm() != null) {
                  int ll = bu.level.get(t);
@@ -252,12 +318,30 @@
                  }
                  return vGet(t.faction());
  
-@@ -464,12 +510,32 @@
+             }
+             return g(t);
+         }
+-
+ 
+         @Override
          public double vGet(Faction f) {
              if (f == null)
                  return 0;
 -            if (!global)
 -                return 0;
+-            double globalValue = 0;
+-            for (int ri = 0; ri < f.realm().regions(); ri++) {
+-                Region r = f.realm().region(ri);
+-                int i = bu.level.get(r);
+-                if (i > 0) {
+-                    double v = tos[i]-froms[i];
+-                    if (v > 0)
+-                        v*= bu.efficiency.get(r);
+-                    globalValue += v;
+-                }
+-            }
+-
+-
 +
 +            if (!global) {
 +                double res = b.booster.isMul ? 1 : 0;
@@ -280,16 +364,26 @@
 +                return res;
 +            }
 +
-             double res = 0;
--            for (int i = 1; i < froms.length; i++) {
++            double res = 0;
 +            for (int i = 1; i < boosters.length; i++) {
-                 double am = bu.levelAm.get(i-1).get(f);
--                res += (tos[i]-froms[i])*am;
++                double am = bu.levelAm.get(i-1).get(f);
 +                res += (tos(i)-froms(i))*am;
-             }
++            }
              if (b.booster.isMul) {
-                 res += 1;
-@@ -517,33 +583,56 @@
+-                return globalValue + 1;
+-
+-            }
+-
+-            return globalValue;
++                res += 1;
++
++            }
++
++            return res;
+         }
+ 
+         @Override
+@@ -553,33 +583,56 @@
          }
  
          private double g(Region t) {

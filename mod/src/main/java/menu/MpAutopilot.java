@@ -1305,7 +1305,7 @@ public final class MpAutopilot {
 				f.setAccessible(true);
 				return f;
 			} catch (NoSuchFieldException e) {
-				throw new IllegalStateException("SOSGSGMP autopilot: no snake2d.CORE.newState (V71, build 71.44)", e);
+				throw new IllegalStateException("SOSGSGMP autopilot: no snake2d.CORE.newState (V71, build 71.94)", e);
 			}
 		}
 
@@ -1313,7 +1313,7 @@ public final class MpAutopilot {
 			try {
 				return NEW_STATE.get(null) != null;
 			} catch (IllegalAccessException e) {
-				throw new IllegalStateException("SOSGSGMP autopilot: snake2d.CORE.newState unreadable (V71, build 71.44)", e);
+				throw new IllegalStateException("SOSGSGMP autopilot: snake2d.CORE.newState unreadable (V71, build 71.94)", e);
 			}
 		}
 	}

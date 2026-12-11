@@ -23,7 +23,7 @@ plugins {
     java
 }
 
-version = "0.71.44.18-1"
+version = "0.71.92.20-1"
 
 repositories {
     mavenCentral()
@@ -49,8 +49,8 @@ tool.runtimeClasspath += sourceSets.main.get().output
 
 // ---------------------------------------------------------------- inputs: the game, SOSDET, SOS GSG MP
 
-/** SHA-256 of SongsOfSyx.jar, V71 build 71.44 (the root build pins the same). */
-val pinnedGameJarSha256 = "fe0137c05408e5ee9e31f06fc44fe37a5d4372d9c985b280f0852d1347c0224b"
+/** SHA-256 of SongsOfSyx.jar, V71 build 71.94 (the root build pins the same). */
+val pinnedGameJarSha256 = "6305987d9819fd8b9578193786ec124d910770a1c6d434252ab6f7a440b55cdd"
 
 fun gameDir(): File = file(providers.environmentVariable("SOS_GAME_DIR").orNull
     ?: throw GradleException("SOSGSGMP-RR: set SOS_GAME_DIR to the Songs of Syx folder (the one that holds SongsOfSyx.jar)"))
@@ -74,7 +74,7 @@ val verifyInputs by tasks.registering {
         val jar = gameJar()
         if (!jar.isFile) throw GradleException("SOSGSGMP-RR: no SongsOfSyx.jar in $jar")
         val sha = MessageDigest.getInstance("SHA-256").digest(jar.readBytes()).joinToString("") { "%02x".format(it) }
-        if (sha != pinnedGameJarSha256) throw GradleException("SOSGSGMP-RR: $jar is not Songs of Syx V71 build 71.44 (SHA-256 $sha)")
+        if (sha != pinnedGameJarSha256) throw GradleException("SOSGSGMP-RR: $jar is not Songs of Syx V71 build 71.94 (SHA-256 $sha)")
         if (!engineJar().isFile) throw GradleException("SOSGSGMP-RR: no SOSDET jar at ${engineJar()}; build SOSDET (gradlew.bat assemble there), or set SOSDET_DIR")
         if (!enginePatches().isDirectory) throw GradleException("SOSGSGMP-RR: no SOSDET patches at ${enginePatches()}")
         if (!modJar().isFile) throw GradleException("SOSGSGMP-RR: no SOS GSG MP jar at ${modJar()}; run gradlew.bat assemble at the repository root first")
@@ -287,9 +287,9 @@ val modInfo by tasks.registering {
             """
             VERSION: "$version",
             GAME_VERSION_MAJOR: 71,
-            GAME_VERSION_MINOR: 44,
+            GAME_VERSION_MINOR: 94,
             NAME: "SOS GSG MP: Region rework",
-            DESC: "Region rework 0.71.44.18 by PrPleGoo (MIT licence), made to run with SOSDET and SOS GSG MP on game 71.44. List it first: SOS GSG MP: Region rework, then SOSDET, then SOS GSG MP. You don't need the Workshop Region rework.",
+            DESC: "Region rework 0.71.92.20 by PrPleGoo (MIT licence), made to run with SOSDET and SOS GSG MP on game 71.94. List it first: SOS GSG MP: Region rework, then SOSDET, then SOS GSG MP. You don't need the Workshop Region rework.",
             AUTHOR: "FighterX2500, PrPleGoo",
             INFO: "https://github.com/FighterX2500/SOSGSGMP",
             """.trimIndent() + "\n")

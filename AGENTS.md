@@ -5,7 +5,7 @@ Guidance for coding agents working on this Songs of Syx mod. These are the gener
 ## Project Facts
 Fill these in and keep them current. Agents must not guess them.
 
-*   **Target game version:** `V71` (build 71.44, from `game/VERSION.java`), the version in the working folder, pinned (spec section 3). Mod content lives under `<mod>/V71/`.
+*   **Target game version:** `V71` (build 71.94, from `game/VERSION.java`), pinned (spec section 3); the game folder below holds it. Mod content lives under `<mod>/V71/`.
 *   **Platform:** players run the mod on Windows, Linux (the Steam Deck too, SOS-157) and macOS (PR #118); spec section 3. Development is on Windows: use `gradlew.bat` and Windows paths. Code that calls the operating system (native libraries, paths, environment variables) handles all three, as `SteamMessages` does (`kernel32` on Windows, `/proc/self/maps` on Linux, dyld on macOS). The game's data folder is `%APPDATA%\songsofsyx` on Windows, `~/.local/share/songsofsyx` on Linux and `~/Library/Application Support/songsofsyx` on macOS; the mod finds it through the game (`PATHS.local()`), never through `APPDATA`. The `%APPDATA%` paths below are the Windows ones. The game's macOS Java is x86_64, so on Apple Silicon it runs under Rosetta; there (`sysctl.proc_translated` is 1) the mod turns Steam's ICE off and Steam P2P goes through Valve's relays only. An Intel Mac keeps ICE.
 *   **Game folder (`<game>`):** outside the repository, located through the `SOS_GAME_DIR` environment variable. On the main dev PC: `C:\ClaudeFolder\Songs of Syx`. Nothing under it is ever committed.
 *   **JDK / bytecode level:** compile with `--release 21`, matching the JRE bundled with the game (`<game>/jre/release`: Temurin 21.0.11). Do not raise it. Building needs JDK 21 or newer. Note: the shipped `SongsOfSyx.jar` itself is compiled at class version 60 (Java 16); rebuilds of the game's own source use `--release 16` so they match it.
@@ -14,7 +14,7 @@ Fill these in and keep them current. Agents must not guess them.
 *   **Game source:** `<game>/info/SongsOfSyx-sources/`, shipped with the game. Read it freely; never copy or commit it. Changes to it go through hooks only (see "Hooks into Game Code").
 *   **Script API reference:** `<game>/info/scriptGuide.odt`; example scripts in `<game>/base/script/`.
 *   **Game source index:** codegraph (`npm i -g @colbymchenry/codegraph`, telemetry off). Build it once per PC with `codegraph init -y "%SOS_GAME_DIR%\info\SongsOfSyx-sources"`; the index (`.codegraph/`, ~260 MB) stays in the game folder and is never committed. Claude Code reaches it through `.mcp.json` (tool `codegraph_explore`; CLI: `codegraph callers|callees|impact|node <symbol>` run in the source folder). Use it first to find definitions and callers; confirm with grep when a complete list matters (for example, counting every call site).
-*   **Build:** `gradlew.bat build` (needs `SOS_GAME_DIR`; checks the game jar is V71 build 71.44).
+*   **Build:** `gradlew.bat build` (needs `SOS_GAME_DIR`; checks the game jar is V71 build 71.94).
 *   **Fast check:** `gradlew.bat compileJava compileTestJava`.
 *   **Tests:** `gradlew.bat test`.
 *   **Install for manual testing:** `gradlew.bat installMod` → copies the mod folder to `%APPDATA%\songsofsyx\mods\SOSGSGMP\`; enable it in the launcher after SOSDET. `uninstallMod` removes it.
