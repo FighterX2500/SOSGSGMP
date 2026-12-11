@@ -35,8 +35,8 @@ import sys
 import tempfile
 import zipfile
 
-PINNED = "4f4451ec622e4feaa622fdd6d59c263ca54a7d7c"
-VERSION = "0.71.44.18"
+PINNED = "ac47b91514f3d5f8526889e495a67b9af33f4e39"
+VERSION = "0.71.92.20"
 REPO = "https://github.com/PrPleGoo/PrPleGooQoL"
 JAVA_ROOT = "regions/src/main/java/"
 DATA_ROOT = "regions/src/main/resources/mod-files/"

@@ -17,3 +17,15 @@
      private RaceHome home;
      private Bio bio;
      TourismRace tourism;
+@@ -72,11 +73,6 @@
+             }
+         }, false);
+ 
+-
+-        if (false) {
+-            //cretonian childs adult at 2.5 years
+-
+-        }
+         boosts.read(data, null);
+     }
+ 

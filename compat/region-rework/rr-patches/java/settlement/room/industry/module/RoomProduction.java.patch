@@ -18,16 +18,32 @@
  
              consumers.get(res.index()).all.add(new Source(res) {
  
-@@ -366,7 +368,7 @@
+@@ -366,9 +368,7 @@
                          tot += in.am;
                      }
                      for (Source in : r.all) {
--                        if (in instanceof SourceReg)
+-                        if (in instanceof SourceR)
+-                            ;
+-                        else
 +                        if (in instanceof RegProduction)
                              tot += in.am();
                      }
                      r.am = tot;
-@@ -523,9 +525,9 @@
+@@ -381,12 +381,7 @@
+                         in.old = 0;
+                         tot += in.am;
+                     }
+-                    for (Source in : r.all) {
+-                        if (in instanceof SourceRC)
+-                            ;
+-                        else
+-                            tot += in.am();
+-                    }
++
+                     r.am = tot;
+                 }
+ 
+@@ -530,9 +525,9 @@
      }
  
  
@@ -40,7 +56,7 @@
              super(res);
  
          }
-@@ -553,10 +555,44 @@
+@@ -560,10 +555,44 @@
  
          @Override
          public CharSequence name() {

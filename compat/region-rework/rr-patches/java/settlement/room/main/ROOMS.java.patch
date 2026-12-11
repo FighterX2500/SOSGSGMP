@@ -1,14 +1,46 @@
 --- a/settlement/room/main/ROOMS.java
 +++ b/settlement/room/main/ROOMS.java
-@@ -7,6 +7,7 @@
+@@ -4,10 +4,10 @@
+ 
+ import java.io.IOException;
+ 
+-import game.GameDisposable;
  import game.boosting.BOOSTING;
  import game.boosting.Boostable;
- import game.debug.Profiler;
+ import game.profile.Profiler;
 +import prplegoo.regions.buildings.supply.ROOM_LOGISTICS;
  import settlement.main.SETT;
  import settlement.misc.util.FSERVICE;
  import settlement.path.AVAILABILITY;
-@@ -143,6 +144,7 @@
+@@ -73,7 +73,8 @@
+ import settlement.room.main.util.RoomsCreator;
+ import settlement.room.military.artillery.ROOM_ARTILLERY;
+ import settlement.room.military.supply.ROOM_SUPPLY;
+-import settlement.room.military.training.ROOM_M_TRAINER;
++import settlement.room.military.training.archery.ROOM_ARCHERY;
++import settlement.room.military.training.barracks.ROOM_BARRACKS;
+ import settlement.room.service.arena.grand.ROOM_ARENA;
+ import settlement.room.service.arena.pit.ROOM_FIGHTPIT;
+ import settlement.room.service.barber.ROOM_BARBER;
+@@ -119,17 +120,6 @@
+ 
+ public final class ROOMS extends TileMap.Resource {
+ 
+-    private static final LinkedList<RoomInitAction> tmpRooms = new LinkedList<ROOMS.RoomInitAction>();
+-    static {
+-        new GameDisposable() {
+-
+-            @Override
+-            protected void dispose() {
+-                tmpRooms.clear();
+-            }
+-        };
+-    }
+-
+     public final static String KEY = "ROOM";
+     public final RoomsMap map = new RoomsMap();
+     final MapRoomData.Data pData = new MapRoomData.Data();
+@@ -154,6 +144,7 @@
      public final ROOM_STOCKPILE STOCKPILE = new ROOM_STOCKPILE(init, CATS.LOGISTICS);
      public final ROOM_EXPORT EXPORT = new ROOM_EXPORT(init, CATS.LOGISTICS);
      public final ROOM_IMPORT IMPORT = new ROOM_IMPORT(init, CATS.LOGISTICS);
@@ -16,3 +48,59 @@
      public final ROOM_SUPPLY SUPPLY = new ROOM_SUPPLY(init, CATS.MILITARY);
      public final ROOM_HAULER HAULER = new ROOM_HAULER(init, CATS.LOGISTICS);
      public final ROOM_TRANSPORT TRANSPORT = new ROOM_TRANSPORT(init, CATS.LOGISTICS);
+@@ -199,9 +190,26 @@
+         }
+     }.all();
+ 
+-    {
+-        ROOM_M_TRAINER.create(init, CATS);
+-    }
++    public final LIST<ROOM_BARRACKS> BARRACKS = new RoomsCreator<ROOM_BARRACKS>(init, "BARRACKS",
++            CATS.MILITARY) {
++
++        @Override
++        public ROOM_BARRACKS create(String key, RoomInitData data, RoomCategorySub cat, int index)
++                throws IOException {
++            return new ROOM_BARRACKS(index, data, key);
++        }
++    }.all();
++
++    public final LIST<ROOM_ARCHERY> ARCHERIES = new RoomsCreator<ROOM_ARCHERY>(init, "ARCHERY",
++            CATS.MILITARY) {
++
++        @Override
++        public ROOM_ARCHERY create(String key, RoomInitData data, RoomCategorySub cat, int index)
++                throws IOException {
++            return new ROOM_ARCHERY(index, data, key);
++        }
++    }.all();
++
+ 
+     public final LIST<ROOM_GATE> GATES = new RoomsCreator<ROOM_GATE>(init, ROOM_GATE.type,
+             CATS.MILITARY) {
+@@ -590,10 +598,6 @@
+         PROD = new RoomProduction(this);
+         updater = new Updater(RoomBlueprintIns.INS);
+         new RoomTests(this);
+-
+-        for (RoomInitAction a : tmpRooms) {
+-            a.init(this, init, CATS);
+-        }
+ 
+     }
+ 
+@@ -862,14 +866,4 @@
+ 
+     }
+ 
+-    public static abstract class RoomInitAction {
+-
+-        public RoomInitAction() {
+-            ROOMS.tmpRooms.add(this);
+-        }
+-
+-        protected abstract void init(ROOMS rooms, RoomInitData data, RoomCategories cats);
+-
+-    }
+-
+ }

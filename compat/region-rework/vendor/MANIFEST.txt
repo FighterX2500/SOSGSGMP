@@ -1,9 +1,9 @@
-# Written by tools/vendor.py: what happened to each file of Region rework 0.71.44.18 (4f4451ec622e4feaa622fdd6d59c263ca54a7d7c).
+# Written by tools/vendor.py: what happened to each file of Region rework 0.71.92.20 (ac47b91514f3d5f8526889e495a67b9af33f4e39).
 # java: vendor/java; java-patch: rr-patches/java; replaced: by the compat's own code (no Jackson);
 # data: vendor/data; data-add: vendor/data (a _JSON_ADD fragment); data-patch: rr-patches/data;
 # data-same: equal to vanilla's, left out; not-used: not part of the mod's files.
-commit 4f4451ec622e4feaa622fdd6d59c263ca54a7d7c
-version 0.71.44.18
+commit ac47b91514f3d5f8526889e495a67b9af33f4e39
+version 0.71.92.20
 java-patch game/nobility/NobleOfficeUtil.java
 java-patch game/raiding/RaidingMap.java
 java-patch game/save/GameSaver.java
@@ -73,7 +73,7 @@ java-patch view/world/ui/region/PlayBuildingsPop.java
 java-patch view/world/ui/region/PlayInfo.java
 java-patch view/world/ui/region/PlayOutput.java
 java-patch world/entity/caravan/Shipments.java
-java-patch world/overlay/OverlayMineral.java
+java world/overlay/OverlayMineral.java
 java-patch world/region/RD.java
 java-patch world/region/RDOutputs.java
 java-patch world/region/building/Creator.java

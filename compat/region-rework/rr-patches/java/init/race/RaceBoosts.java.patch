@@ -53,3 +53,30 @@
                      skill[r.index()][e.eindex()] = 1;
                  }
              }
+@@ -228,7 +235,7 @@
+ 
+                 @Override
+                 public double vGet(Player f) {
+-                    return isMul ? 1.0 : 0;
++                    return isMul ? 1.0 : 1;
+                 }
+ 
+                 @Override
+@@ -244,7 +251,7 @@
+                             tot += pop;
+                         }
+                         if (tot == 0)
+-                            return isMul ? 1.0 : 0;
++                            return 0;
+                         return acc/tot;
+ 
+                     }else {
+@@ -273,7 +280,7 @@
+                         tot += pop;
+                     }
+                     if (tot == 0)
+-                        return isMul ? 1.0 : 0;
++                        return 0;
+                     return acc/tot;
+                 }
+             };
