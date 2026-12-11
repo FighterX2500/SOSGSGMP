@@ -31,7 +31,7 @@ The developer's conditions (owner, via the developers' Discord): the project sta
 
 ## Consequences
 
-- **Pinned game build.** A patch is written against the pinned build. The build refuses another game jar, and the lobby refuses a PC whose game files differ. A game update means every patch has to be checked again, as the move to 71.94 did (plan `game-71-94.md`).
+- **Pinned game build.** A patch is written against the pinned build. The build refuses another game jar, and the lobby refuses a PC whose game files differ. A game update means every patch has to be checked again, as the move to 71.94 did ([plan](../archive/game-71-94.md)).
 - **Other mods.** A mod that ships its own copy of a class the mod patches clashes with it, and the launcher's order decides which runs. Spec §2 allows other mods only untested.
 - **Menu safety.** The game's script scan loads every class in a script jar while it builds the main menu. A patched class whose static initializer touches game state crashes the menu, as in SOSDET.
 - **The rule's wording.** AGENTS.md and `docs/hooks.md` point here instead of to a future ADR.
