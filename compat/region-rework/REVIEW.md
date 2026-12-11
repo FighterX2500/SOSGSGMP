@@ -36,6 +36,18 @@ Region rework's copies of eight game classes are still its 71.44 ones, so on 71.
 
 Left as Region rework's: `RDBuildPoints` and `RDBuilding` (its building-point rules, one design with its buildings; below), `PlayBuildingsPop` (vanilla's `amountHack` calls and a typo fix; the interface of the same design), `RoomProduction` (vanilla's production-statistics exclusions, interface only), `UIAdminPanel` (hover text), `Race` (an empty `if (false) {}`), and `world/overlay/OverlayMineral`, which vanilla deleted in 71.85 and Region rework still ships: vendored as Region rework's own class, compiled, used by nothing.
 
+### What could make two PCs differ (audit, 2026-12-11)
+
+Region rework's change from 0.71.44.18 to 0.71.92.20, and the merged `RD`, `RDBuildPoints` and `RDBuilding`, read for this PC's player in world code, interface values reaching world code, and random draws outside the step. Found:
+
+- **Fixed by the compat (R4):** `RD`'s lost `;` built the owner-change log line on this PC's leftover `Str.TMP`. And without `PROSPECT().tt()` after a load, the prospect averages and the mine mask (world region data, `MINE_MASK`, saved with `RD`) were filled lazily on first use, from the city's recipe AI on some PCs and not others; a 71.44 save has no mask at all. Now every PC fills them as it loads, from the map alone.
+- **`FACTIONS.player()` left in the merged files:** `RD.validateInit` (world generation, vanilla's); `RDBuilding.BBoost.vGet(HCLASS_RACE)` (vanilla's: the current human in the world part, the same on every PC); `RDLevelsTmp.canAfford` (the upgrade draft, interface only). The world code that meant "the player" names its human as before: `RDBuildPoints.calc` the realm's (`realm.faction()`), `RDBuilding.canAfford` the region's owner, `RD.update` each human's deficits with that human current, the owner change every human's new region.
+- **Interface values:** none reaches world code. `RDBuilding` has no `amountHack`; `RDLevelsTmp.level` gives the step the real levels, never this PC's draft (the engine's `localDraft`); `RDBuildPoints` keeps one set of arrays for the world part and one for the city part and the interface, and its part key (`~updateI` in the world part, `updateI` elsewhere) never matches across them, so the world part recomputes on its first read of each step on every PC alike. Region rework's `calc` resets every value it fills, so it depends only on the state it reads.
+- **Random draws:** only vanilla's `RDRandom.randomize` in `RD.prime` (world generation). Region rework's change adds none; its deficit caravan draws with the game's `RND` in the world part (M4).
+- **Statics:** `RD.self` (vanilla's; 0.71.92.20's `DataRegion`/`DataFaction` read it as vanilla 71.94 does), `RDOwnerChanger.changeI` (vanilla's counter), `ROOMS.tmpRooms` (vanilla's, put back by R4, cleared per game; other mods' rooms land in it, so every PC must run the same mods).
+- **Per PC by design, not state:** `GameSaver` (file writes; 0.71.92.20 catches only `IOException` again, so any other exception in a save now ends the game where 0.71.44.18 showed "save failed"); the "RD CHECK POP" debug entry (logs only).
+- **To keep in mind:** the compat's version stays 0.71.92.20-1 through R3 to R5. No build of it has shipped; a pack must be built from this branch, since an earlier 0.71.92.20-1 build without R4 would play differently under the same version.
+
 ## What the merge fixes (M3)
 
 17 game files are changed both by Region rework and by us: 16 by SOSDET's patches and `view/ui/advice/UIAdvice.java` by hook M10. The build works the list out from the patches every time (`build/rr-merge/shared.txt`).
