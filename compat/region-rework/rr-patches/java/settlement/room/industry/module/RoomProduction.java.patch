@@ -8,6 +8,15 @@
  import snake2d.util.misc.ACTION;
  import snake2d.util.sets.ArrayList;
  import snake2d.util.sets.ArrayListGrower;
+@@ -76,7 +77,7 @@
+             else if (h instanceof ROOM_CONSUMPTION_HASER) {
+                 RoomConsumptionAbs c = ((ROOM_CONSUMPTION_HASER) h).consumption();
+                 for (IndustryResource oo : c.ins()) {
+-                    SourceR i = new SourceR(oo.resource, (RoomBlueprintImp)h, null);
++                    SourceRC i = new SourceRC(oo.resource, (RoomBlueprintImp)h);
+                     consumers.get(i.res.index()).ins.add(i);
+                     consumers.get(i.res.index()).all.add(i);
+                 }
 @@ -136,7 +137,8 @@
          }
  
@@ -34,7 +43,7 @@
                          tot += in.am;
                      }
 -                    for (Source in : r.all) {
--                        if (in instanceof SourceRC)
+-                        if (in instanceof SourceR)
 -                            ;
 -                        else
 -                            tot += in.am();
@@ -56,7 +65,7 @@
              super(res);
  
          }
-@@ -560,10 +555,44 @@
+@@ -560,12 +555,46 @@
  
          @Override
          public CharSequence name() {
@@ -64,6 +73,8 @@
 -        }
 -
 -    }
+-
+-    private class SourceR extends Source{
 +            return  Dic.¤¤Region.toString() + " " + Dic.¤¤Production.toString();
 +        }
 +
@@ -102,6 +113,24 @@
 +        }
 +    }
 +
++
++    public class SourceR extends Source{
  
-     public class SourceR extends Source{
+         private final RoomBlueprintImp blue;
+         private final Industry ins;
+@@ -605,7 +634,14 @@
  
+     }
+ 
+-
++    public class SourceRC extends SourceR{
++
++
++        SourceRC(RESOURCE res, RoomBlueprintImp blue){
++            super(res, blue, null);
++        }
++
++    }
+ 
+ 
+ }
