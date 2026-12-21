@@ -30,8 +30,8 @@ sourceSets {
 
 // ---------------------------------------------------------------- the game
 
-/** SHA-256 of SongsOfSyx.jar, V71 build 71.95: the one game build the mod supports (AGENTS.md Project Facts). */
-val pinnedGameJarSha256 = "3747561aa3daf4b35f5cf128452a61accd4282d7729a2e81b723ac01f660e06d"
+/** SHA-256 of SongsOfSyx.jar, V71 build 71.96: the one game build the mod supports (AGENTS.md Project Facts). */
+val pinnedGameJarSha256 = "153a70e3ee93903c5876acdca97c43aa8a46af511316643b3ee42de5198b0be6"
 
 fun gameDir(): File {
     val path = providers.environmentVariable("SOS_GAME_DIR").orNull
@@ -49,7 +49,7 @@ val verifyGameJar by tasks.registering {
         if (!jar.isFile) throw GradleException("SOSGSGMP: no SongsOfSyx.jar in $jar")
         val sha = MessageDigest.getInstance("SHA-256").digest(jar.readBytes()).joinToString("") { "%02x".format(it) }
         if (sha != pinnedGameJarSha256) {
-            throw GradleException("SOSGSGMP: $jar is not Songs of Syx V71 build 71.95 (SHA-256 $sha, expected $pinnedGameJarSha256)")
+            throw GradleException("SOSGSGMP: $jar is not Songs of Syx V71 build 71.96 (SHA-256 $sha, expected $pinnedGameJarSha256)")
         }
     }
 }

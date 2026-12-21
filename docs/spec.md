@@ -1,6 +1,6 @@
 # SoS GSG MP Specification
 
-Version 0.81 · 2026-12-14 (section 3: the mod follows the game's current build, now 71.95)
+Version 0.82 · 2026-12-21 (section 3: the mod follows the game's current build, now 71.96)
 
 This file is the source of truth for **what** the mod does. It does not say how to build it; that belongs in `docs/plan/` and `docs/decisions/`. When a rule here changes, update this file in the same PR.
 
@@ -49,7 +49,7 @@ Version 1 includes six features:
 | Store | Steam only |
 | Hosting | Listen server: the host plays and hosts |
 | Networking | Two modes: direct IP (an open port, or a VPN such as Radmin VPN), or Steam P2P under Songs of Syx's own App ID (1162750) |
-| Game version | One game build at a time, pinned: V71 build 71.95 (owner, 2026-12-14; 71.94 from 2026-12-11). When Steam updates the game, the mods move to the new build; every player runs the same build. |
+| Game version | One game build at a time, pinned: V71 build 71.96 (owner, 2026-12-21; 71.95 from 2026-12-14, 71.94 from 2026-12-11). When Steam updates the game, the mods move to the new build; every player runs the same build. |
 | Game files and mods | Every player needs the same game files and the same mods, in the same load order. The lobby checks this (section 5). SOS GSG MP: Region rework, when used, is listed first, before SOSDET and SOS GSG MP; the game says so at start when it isn't. |
 
 ## 4. Session and time
