@@ -1,12 +1,16 @@
 # SOS GSG MP: Region rework: what the merge left for review
 
-The compat mod's merge (ADR [0013](../../docs/decisions/0013-region-rework-compat.md)) builds Region rework 0.71.92.20 (commit `ac47b91`) on game 71.95 with SOSDET's and SOS GSG MP's changes. A clean text merge is not a correct one: this file lists what the merge itself fixed, every line Region rework changed in the files we share with it, and what M4 to M7 reviewed and changed so that Region rework plays for several humans in lockstep. Line numbers in the shared-file list are in the merged files the build writes to `build/rr-merge/src/` (`gradlew.bat -p compat/region-rework mergeGameFiles`), after every compat patch, at SOSDET's 71.94 port (2026-12-11) and this repository's hooks; the line numbers in M3 to M7 are those of the first build (Region rework 0.71.44.18, game 71.44).
+The compat mod's merge (ADR [0013](../../docs/decisions/0013-region-rework-compat.md)) builds Region rework 0.71.92.20 (commit `ac47b91`) on game 71.96 with SOSDET's and SOS GSG MP's changes. A clean text merge is not a correct one: this file lists what the merge itself fixed, every line Region rework changed in the files we share with it, and what M4 to M7 reviewed and changed so that Region rework plays for several humans in lockstep. Line numbers in the shared-file list are in the merged files the build writes to `build/rr-merge/src/` (`gradlew.bat -p compat/region-rework mergeGameFiles`), after every compat patch, at SOSDET's 71.94 port (2026-12-11) and this repository's hooks; the line numbers in M3 to M7 are those of the first build (Region rework 0.71.44.18, game 71.44).
 
 ## Writing a compat patch
 
 When the build stops on a conflict, the merge with its markers is in `build/rr-merge/premerge/<game path>`. Copy it, resolve it keeping both sides' intent, and run `python compat/region-rework/tools/compat_patch.py <game path> <resolved copy>`: it writes `compat-patches/<game path>.patch`, which the build applies after the merge. A compat patch may also change lines the text merge got wrong without a conflict (Shipper below). The build fails when a compat patch stops applying, when markers are left, and when a compat patch names a file Region rework neither changes nor brings.
 
 Region rework's own code (`vendor/java`) stays the pinned copy: the compat changes it with compat patches too, `compat-patches/<path under vendor/java>.patch`, which the merge applies to the vendored file and writes to `build/rr-merge/vendor/`. Copy the vendored file, change it, and run the same tool with its path (`prplegoo/...`). The compat's own code that uses Region rework's classes and the merged ones (commands, crossing, section, test driver) is in `src/rr/java`, compiled with them by ECJ; the compat's plain code (save format, hash helpers, supply totals, start-up check) is in `src/main/java`, unit-tested.
+
+## Game 71.96
+
+Game 71.96 changes no file Region rework replaces or the merge shares (`VERSION`, the launcher's window height, the screen blitter's filter, the in-game difficulty settings in `PBonusSetting`). `tools/vendor.py` needs no re-run, every compat patch applies unchanged, and the merge is the same as on 71.95.
 
 ## Game 71.95
 
