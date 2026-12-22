@@ -18,7 +18,7 @@ From the two reviews of 2026-12-21 (the lockstep, network and save code read for
 
 ## State on 2026-12-22
 
-**Built:** all nine. Engine: the host's own PC number, slot 0 removed or frozen, a freeze only with a city report, and two gaps found by the game runs: the army strength scale read a removed slot 0's bonuses and stopped the game about a minute into such a resume, and one player traded twice a round once slot 0 was out. Mod: protocol 39, campaign record 7.
+**Built:** all nine. Engine: the host's own PC number, slot 0 removed or frozen, a freeze only with a city report, and three gaps found by the game runs and the review: the army strength scale read a removed slot 0's bonuses and stopped the game about a minute into such a resume; one player traded twice a round once slot 0 was out; a frozen slot 0's capital took the next player's population. Mod: protocol 39, campaign record 7.
 
 **Tests**
 - Engine: 548 `@Test`, all pass (`gradlew test assemble`); new `HostChangeTest`.
@@ -28,12 +28,12 @@ From the two reviews of 2026-12-21 (the lockstep, network and save code read for
   - that campaign resumed with the other player as host (`--swap-host`), both present: 4 common hash steps, 0 differ, saved on both;
   - without the first host, frozen: played on, saved;
   - without the first host, removed: failed first (the strength scale above), passes since; saved, and that save resumed again;
-  - without the first host, frozen, who then comes back into the running game: 9,000 steps, no desync.
+  - without the first host, frozen, who then comes back into the running game: 9,000 steps, no desync; run again, after a new game, on the review's fixes.
 
 **Decided**
 - The host's copies of players' saves (`reports`) aren't used for a return (ADR 0014).
 - A record of an older version doesn't say which save a frozen player froze in: their PC takes its newest, as before.
-- Three failed saves end a join; an ordinary campaign save that fails still names the players who couldn't, as before.
+- Three failed saves end a join, a new player's too; an ordinary campaign save that fails still names the players who couldn't, as before.
 
 **Not seen in a game:** a resume by another host over Steam; the join that ends after three failed saves (loopback tests only).
 
