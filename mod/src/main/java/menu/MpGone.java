@@ -155,7 +155,7 @@ final class MpGone {
 	private void tellFrozen() {
 		if (!engine.active())
 			return;
-		for (int slot = 1; slot < toldFrozen.length; slot++) {
+		for (int slot = 0; slot < toldFrozen.length; slot++) {
 			boolean frozen = engine.frozen(slot);
 			if (frozen && !toldFrozen[slot])
 				setup.chat().notice(nameOf(slot) + (frozenSeen && !toldLostSlot[slot] ? " left and is frozen." : " is frozen."));
@@ -311,7 +311,7 @@ final class MpGone {
 	/** Every PC: whether the chat's last word on the player {@code id} was that they lost the connection. */
 	private void markLost(int id, boolean lost) {
 		int slot = setup.factions().slotOf(id);
-		if (slot > 0 && slot < toldLostSlot.length)
+		if (slot >= 0 && slot < toldLostSlot.length)
 			toldLostSlot[slot] = lost;
 	}
 

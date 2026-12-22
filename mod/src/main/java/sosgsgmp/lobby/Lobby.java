@@ -83,19 +83,12 @@ public final class Lobby {
 
     /**
      * Start Lobby is active with 2 or more players until started. A resume can start without players of the campaign:
-     * those still {@link #missing} are removed at the start (spec §11 Resuming). Only the player in slot 0 has to be in,
-     * since the engine never removes slot 0's human.
+     * those still {@link #missing} are removed or frozen at the start, whichever slot they have (spec §11 Resuming).
      */
     public boolean canStart() {
         if (started)
             return false;
-        if (settings.resume() != null) {
-            for (Campaign.Player p : missing())
-                if (p.slot() == 0)
-                    return false;
-            return true;
-        }
-        return players.size() >= LobbySettings.MIN_PLAYERS;
+        return settings.resume() != null || players.size() >= LobbySettings.MIN_PLAYERS;
     }
 
     /** A resume's players not in the lobby, the removed ones left out; empty for a new game. */

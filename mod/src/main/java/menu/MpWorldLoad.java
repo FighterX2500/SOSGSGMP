@@ -103,16 +103,14 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 			view = addMissedJoins(restart, view, log);
 		game.humans(slots(), seed);
 		if (resumed != null) // a restart's campaign is the host's now: a rejoining PC's own record is older
-			for (int slot : Campaign.missingSlots(restart != null ? restart.campaign() : resumed.campaign(), slotList())) {
+			for (int slot : Campaign.missingSlots(restart != null ? restart.campaign() : resumed.campaign(), slotList()))
 				// a player missing at a resume (spec §11 Resuming), frozen or removed as the host's Start said
-				if (setup.freezesMissing()) {
-					game.freezeAtStart(slot);
-					log.line("the missing player in slot " + slot + " is frozen at the start");
-				} else {
-					game.removeAtStart(slot);
-					log.line("the missing player in slot " + slot + " is removed at the start");
-				}
-			}
+				leaveOut(slot, setup.freezesMissing(), "the missing player", log);
+		if (resumed != null && !rejoin) // a rejoin's host brings its own world, everyone who left it as they are
+			for (Campaign.Player p : (restart != null ? restart.campaign() : resumed.campaign()).players())
+				// the host froze or removed them just before the save's step, so the save's world still has them playing
+				if (p.frozen() && !engine.frozen(p.slot()) || p.refused() && !engine.retired(p.slot()))
+					leaveOut(p.slot(), p.frozen(), "a player who had left", log);
 		if (resumed == null && !setup.isHost() && f.living()) {
 			int[] capital = game.capitalOf(f.slotOf(setup.localPlayerId())); // a carve may have moved it from the spot (SOS-187)
 			game.ownCity(capital[0], capital[1]);
@@ -205,6 +203,15 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 		} finally {
 			game.deleteTemp(again);
 		}
+	}
+
+	/** Before step 0, on every PC alike: the human in {@code slot} is frozen or removed at the start. */
+	private void leaveOut(int slot, boolean freeze, String who, MpLog log) {
+		if (freeze)
+			game.freezeAtStart(slot);
+		else
+			game.removeAtStart(slot);
+		log.line(who + " in slot " + slot + " is " + (freeze ? "frozen" : "removed") + " at the start");
 	}
 
 	private List<Integer> slotList() {

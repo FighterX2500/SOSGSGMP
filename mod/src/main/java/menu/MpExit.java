@@ -1,6 +1,7 @@
 package menu;
 
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 
 import game.GAME;
@@ -111,16 +112,20 @@ final class MpExit implements MpEscapeMenu.Actions {
 		}
 		if (pendingFreezers.isEmpty() || pendingQuitter != SaveOrder.NO_QUITTER || saves.saving() || saves.exiting())
 			return;
-		int id = pendingFreezers.get(0);
-		if (!present(id)) {
-			pendingFreezers.remove(0);
-			log.line(name(id) + " left before their Leave and freeze save");
+		for (Iterator<Integer> i = pendingFreezers.iterator(); i.hasNext();) {
+			int id = i.next();
+			if (!present(id)) {
+				i.remove();
+				log.line(name(id) + " left before their Leave and freeze save");
+				continue;
+			}
+			if (engine.freezeRefusal(setup.factions().slotOf(id)) != null)
+				continue; // not now: whoever asked after them doesn't wait for it
+			if (saves.canSaveToExit()) {
+				i.remove();
+				saves.saveAndFreeze(id);
+			}
 			return;
-		}
-		int slot = setup.factions().slotOf(id);
-		if (engine.freezeRefusal(slot) == null && saves.canSaveToExit()) {
-			pendingFreezers.remove(0);
-			saves.saveAndFreeze(id);
 		}
 	}
 

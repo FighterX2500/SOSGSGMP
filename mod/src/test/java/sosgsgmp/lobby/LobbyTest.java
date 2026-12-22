@@ -31,7 +31,7 @@ class LobbyTest {
     }
 
     @Test
-    void aResumeStartsWithoutMissingPlayersButNeverWithoutSlot0() {
+    void aResumeStartsWithoutMissingPlayersWhicheverSlotTheyHave() {
         Lobby lobby = new Lobby(LobbySettings.resuming(new LobbySettings.Resume(THREE_PLAYED, 4)), "Ann", 1);
         assertEquals(List.of(THREE_PLAYED.players().get(1)), lobby.missing(), "Cid is removed: nobody waits for them");
         assertTrue(lobby.canStart(), "Bob is removed at the start");
@@ -41,7 +41,8 @@ class LobbyTest {
         assertEquals(List.of(), lobby.missing());
 
         Lobby bobs = new Lobby(LobbySettings.resuming(new LobbySettings.Resume(THREE_PLAYED, 4)), "Bob", 2);
-        assertFalse(bobs.canStart(), "Ann's slot 0 can't be removed");
+        assertEquals(List.of(THREE_PLAYED.players().get(0)), bobs.missing());
+        assertTrue(bobs.canStart(), "Bob hosts without Ann, the first host");
         bobs.join("Ann", 1);
         assertTrue(bobs.canStart());
         assertThrows(IllegalArgumentException.class,

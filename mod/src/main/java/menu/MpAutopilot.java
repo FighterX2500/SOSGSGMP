@@ -621,7 +621,7 @@ public final class MpAutopilot {
 	private void chatShots(SetupSession setup, EnginePlay engine, long now) {
 		if (guiPreview < 0)
 			return;
-		for (int slot = 1; slot < LobbySettings.MAX_SLOTS; slot++)
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++)
 			if (engine.frozen(slot) && first("frozenchat" + slot))
 				chatShotAt = now + 4_000_000_000L;
 		if (setup.restartInfo() != null && setup.restartInfo().rejoins() && first("backchat"))
@@ -1057,9 +1057,9 @@ public final class MpAutopilot {
 		// every removed player of the campaign, by Continue or missing at a resume
 		if (setup.campaign() != null)
 			for (Campaign.Player p : setup.campaign().players())
-				if (p.slot() != 0 && engine.retired(p.slot()) && first("retired" + p.slot()))
+				if (engine.retired(p.slot()) && first("retired" + p.slot()))
 					event("retired", "\"slot\":" + p.slot() + ",\"step\":" + step);
-		for (int slot = 1; slot < LobbySettings.MAX_SLOTS; slot++) // every frozen player, on every PC (SOS-194)
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) // every frozen player, on every PC
 			if (engine.frozen(slot) && first("frozen" + slot))
 				event("frozen", "\"slot\":" + slot + ",\"step\":" + step);
 		for (Departures.Gone g : d.removed()) // a joining PC learns the campaign only from the first save order
