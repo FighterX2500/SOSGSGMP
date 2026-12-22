@@ -35,6 +35,16 @@ public final class PlayerDeals {
                 && (f != FACTIONS.player() || Engine.spectating());
     }
 
+    /** The slot the player windows speak for as "you": the game's player's, and a spectator's own, whose game's player is a living human. */
+    public static int own() {
+        return Engine.spectating() ? Engine.local() : FACTIONS.player().index();
+    }
+
+    /** The denari this PC's player can offer; none for a spectator, whose game shows a living player's treasury. */
+    public static int offer() {
+        return Engine.spectating() ? 0 : Math.clamp((long) FACTIONS.player().credits().credits(), 0, Integer.MAX_VALUE);
+    }
+
     /**
      * Why this PC's player can't propose {@code terms} to the player in {@code slot} now, as a sentence, or null. Only
      * this PC's own money and goods are checked here; the other side's are checked when the deal applies.

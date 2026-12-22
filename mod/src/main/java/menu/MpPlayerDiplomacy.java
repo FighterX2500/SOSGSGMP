@@ -202,7 +202,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 
 	@Override
 	public void render(SPRITE_RENDERER r, float ds) {
-		give.max = (int) Math.min(Integer.MAX_VALUE, Math.max(0, FACTIONS.player().credits().credits()));
+		give.max = PlayerDeals.offer();
 		if (give.get() > give.max)
 			give.set(give.max);
 		terms.credits(true, give.get());
@@ -218,7 +218,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 		Term[] all = Term.values();
 		for (int i = 0; i < all.length; i++)
 			termWhy[i] = why(all[i]);
-		tariffWhy = PlayerDeals.tariffRefusal(slot, PlayerDeals.tariff(FACTIONS.player().index(), slot));
+		tariffWhy = PlayerDeals.tariffRefusal(slot, PlayerDeals.tariff(PlayerDeals.own(), slot));
 		String own = terms.refusal();
 		if (own != null)
 			dealWhy = own;
@@ -228,7 +228,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 			dealWhy = PlayerDeals.cancelRefusal(slot);
 		else
 			dealWhy = PlayerDeals.refusal(slot, terms.terms());
-		int me = FACTIONS.player().index();
+		int me = PlayerDeals.own();
 		int first = -1;
 		waiting = false;
 		for (DealBook.Proposal p : PlayerDeals.open()) {
@@ -493,7 +493,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 		end.addRightC(16, new GStat() {
 			@Override
 			public void update(GText text) {
-				text.add("Theirs on you: ").add(PlayerDeals.tariff(slot, FACTIONS.player().index())).add('%');
+				text.add("Theirs on you: ").add(PlayerDeals.tariff(slot, PlayerDeals.own())).add('%');
 			}
 		});
 		pop.addDown(8, end);
@@ -503,7 +503,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 			@Override
 			protected void render(SPRITE_RENDERER r, float ds, boolean isActive, boolean isSelected, boolean isHovered) {
 				super.render(r, ds, tariffWhy == null, false, isHovered);
-				rate.clear().add(PlayerDeals.tariff(FACTIONS.player().index(), slot)).add('%');
+				rate.clear().add(PlayerDeals.tariff(PlayerDeals.own(), slot)).add('%');
 				rate.renderCY(r, body().x2() - 48, body().cY());
 			}
 
@@ -511,7 +511,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 			protected void clickA() {
 				if (tariffWhy != null)
 					return;
-				step.set(TariffSteps.step(PlayerDeals.tariff(FACTIONS.player().index(), slot)));
+				step.set(TariffSteps.step(PlayerDeals.tariff(PlayerDeals.own(), slot)));
 				VIEW.inters().popup.show(pop, this);
 			}
 
@@ -523,7 +523,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 				b.NL(4);
 				b.textLL("Theirs on you");
 				b.tab(6);
-				b.add(b.text().add(PlayerDeals.tariff(slot, FACTIONS.player().index())).add('%'));
+				b.add(b.text().add(PlayerDeals.tariff(slot, PlayerDeals.own())).add('%'));
 				if (tariffWhy != null)
 					b.error(tariffWhy);
 			}
@@ -554,7 +554,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 	private GuiSection regionPicker(boolean mine) {
 		Faction giver = mine ? FACTIONS.player() : f;
 		int giverSlot = giver.index();
-		int receiverSlot = mine ? slot : FACTIONS.player().index();
+		int receiverSlot = mine ? slot : PlayerDeals.own();
 		LinkedList<RENDEROBJ> rows = new LinkedList<>();
 		for (int i = 0; i < giver.realm().regions(); i++) {
 			Region reg = giver.realm().region(i);

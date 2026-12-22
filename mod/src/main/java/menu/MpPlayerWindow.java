@@ -366,7 +366,7 @@ final class MpPlayerWindow extends ISidePanel {
 					UI.FONT().M.render(r, t.name, body().x1() + 40, body().y1() + 4);
 					GFORMAT.i(amount.clear(), PlayerDeals.stock(slot, t.index()));
 					amount.render(r, body().x1() + stored, body().y1() + 4);
-					int me = FACTIONS.player().index();
+					int me = PlayerDeals.own();
 					GFORMAT.i(exported.clear(), PlayerDeals.traded(me, slot, t.index(), TradeTally.ALL_TIME, false));
 					exported.render(r, body().x1() + exp, body().y1() + 4);
 					GFORMAT.i(imported.clear(), PlayerDeals.traded(slot, me, t.index(), TradeTally.ALL_TIME, false));
@@ -379,7 +379,7 @@ final class MpPlayerWindow extends ISidePanel {
 				protected void hoverInfoSelf(GUI_BOX text) {
 					GBox b = (GBox) text;
 					b.title(t.name);
-					int me = FACTIONS.player().index();
+					int me = PlayerDeals.own();
 					b.tab(5);
 					b.textLL(EXPORTED);
 					b.tab(9);
