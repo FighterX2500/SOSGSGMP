@@ -38,6 +38,10 @@ final class MpSaves {
 	/** This PC's open order: held at its step, saved, then waiting for every PC; null otherwise. */
 	private SaveOrder order;
 	private boolean savedHere;
+	/** With {@link #savedHere}: why this PC couldn't save, or null when it did. */
+	private String problemHere;
+	/** After this PC's Leave and freeze save failed here: why; null otherwise. */
+	private String freezeFailed;
 	/** Host: the save that waits for the city views to end; null otherwise. */
 	private CampaignRecord.Kind waiting;
 	private boolean loggedWaiting;
@@ -234,6 +238,7 @@ final class MpSaves {
 		Campaign c = setup.campaign();
 		int keep = kind == CampaignRecord.Kind.AUTO ? Math.max(1, S.get().autoSaveFiles.get()) : 0;
 		setup.orderSave(new SaveOrder(store.nextNumber(c.id()), step, kind, keep, c, exit, quitter));
+		begin(setup.takeSaveOrder()); // open from here on: another save asked for in this frame waits its turn
 		autoClock.restart();
 	}
 
@@ -313,6 +318,7 @@ final class MpSaves {
 				problem = e.toString();
 			}
 		}
+		problemHere = problem;
 		if (problem != null)
 			log.line("save " + order.number() + " not made here: " + problem);
 		setup.saved(order.number(), hash, problem);
@@ -347,8 +353,10 @@ final class MpSaves {
 	private void finish(String outcome) {
 		lastDone = new Done(order.number(), outcome, savedFile);
 		savedFile = null;
-		boolean leaving = order.freezes() && order.quitter() == setup.localPlayerId();
-		if (leaving)
+		boolean mine = order.freezes() && order.quitter() == setup.localPlayerId();
+		if (mine && problemHere != null)
+			freezeFailed = problemHere; // the host keeps this player in the game: their city has no save to come back from
+		if (mine && problemHere == null)
 			frozeHere = outcome; // held at the save's step, as its city saved, this PC leaves from there (SOS-194)
 		else
 			engine.release(EnginePlay.Hold.SAVE);
@@ -403,6 +411,13 @@ final class MpSaves {
 	/** After this PC's Leave and freeze save: its outcome, empty when every PC saved; null before (SOS-194). */
 	String frozeHere() {
 		return frozeHere;
+	}
+
+	/** After this PC's Leave and freeze save that it couldn't make: why, once; null otherwise. This player stays. */
+	String takeFreezeFailed() {
+		String f = freezeFailed;
+		freezeFailed = null;
+		return f;
 	}
 
 	/** Whether a save that ends the session is under way: ordered, not yet done. */

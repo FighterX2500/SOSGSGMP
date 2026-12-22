@@ -1155,7 +1155,8 @@ public final class HostedSetup implements SetupSession {
             throw new IllegalStateException("SOSGSGMP: save " + order.number() + " while save " + saveRound.order.number() + " is open");
         List<Integer> ids = new ArrayList<>();
         for (LobbyPlayer p : players)
-            ids.add(p.id());
+            if (!leavingFrozen.contains(p.id())) // their PC made its last save and is on its way out: it reports no more
+                ids.add(p.id());
         saveRound = new SaveRound(order, localPlayerId(), ids);
         saveOrder = order;
         sendAll(new Message.SaveAt(order));
@@ -1217,11 +1218,17 @@ public final class HostedSetup implements SetupSession {
         doneOutcome = outcome;
         int leaver = saveRound.order.quitter();
         // Leave and freeze (SOS-194): a leaver still here is frozen now and leaves without a hold; one who dropped
-        // during the save is in the hold for them already, where the host chooses
+        // during the save is in the hold for them already, where the host chooses. One whose PC couldn't save stays in
+        // the game, as their PC does too: their city would have no save to come back from
         if (saveRound.order.freezes() && joined.containsValue(leaver)) {
-            leavingFrozen.add(leaver);
-            toFreeze.add(leaver);
-            campaign = campaign.freezing(List.of(factions.slotOf(leaver)));
+            if (saveRound.saved(leaver)) {
+                leavingFrozen.add(leaver);
+                toFreeze.add(leaver);
+                campaign = campaign.freezing(List.of(factions.slotOf(leaver)));
+            } else {
+                freezeTaken.remove((Integer) leaver); // they may ask again
+                notes.add(name(leaver) + " couldn't save, so they stay instead of leaving frozen");
+            }
         }
         sendAll(new Message.SaveDone(doneNumber, outcome));
         saveRound = null;

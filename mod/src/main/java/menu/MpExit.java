@@ -71,6 +71,13 @@ final class MpExit implements MpEscapeMenu.Actions {
 			leaveFrozen(saves.frozeHere());
 			return;
 		}
+		String failed = saves.takeFreezeFailed();
+		if (failed != null) {
+			freezeAsked = false;
+			quitFrozen = null;
+			log.line("this player stays: the Leave and freeze save failed here: " + failed);
+			MpPrompt.show("You haven't left: your game couldn't save your city, so there would be nothing to come back to.\n" + failed);
+		}
 		if (setup.closed())
 			return;
 		if (setup.isHost()) {

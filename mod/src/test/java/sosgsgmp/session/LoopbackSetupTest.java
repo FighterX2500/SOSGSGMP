@@ -1342,7 +1342,8 @@ class LoopbackSetupTest {
 
         SaveOrder order = new SaveOrder(1, 660, CampaignRecord.Kind.SAVE, 0, host.campaign(), false, bobId);
         host.orderSave(order);
-        playUntil("the order at Bob and Cid", () -> bob.takeSaveOrder() != null && cid.takeSaveOrder() != null);
+        playUntil("the order at Bob", () -> bob.takeSaveOrder() != null); // one at a time: each PC takes its order once
+        playUntil("the order at Cid", () -> cid.takeSaveOrder() != null);
         assertEquals(-1, host.takeFrozenLeaver(), "not before the save is done");
         host.saved(1, 9, null);
         bob.saved(1, 9, null);
@@ -1360,6 +1361,49 @@ class LoopbackSetupTest {
         assertFalse(cid.departures().waiting());
         assertFalse(host.closed());
         assertFalse(cid.closed());
+    }
+
+    /** A save ordered while a player who left frozen is on their way out doesn't wait for their PC. */
+    @Test
+    void theNextSaveDoesntWaitForAPlayerWhoLeavesFrozen() throws Exception {
+        playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        int bobId = idOf(host, "Bob");
+        freezeSave(bobId, null);
+        host.orderSave(new SaveOrder(2, 720, CampaignRecord.Kind.SAVE, 0, host.campaign(), true));
+        playUntil("the next order at Cid", () -> cid.takeSaveOrder() != null);
+        host.saved(2, 10, null);
+        cid.saved(2, 10, null);
+        playUntil("the next save done without Bob", () -> cid.takeSaveDone(2) != null);
+        assertEquals("", host.takeSaveDone(2));
+        bob.leave();
+        playUntil("Bob gone", () -> host.players().size() == 2);
+        assertFalse(host.departures().waiting());
+    }
+
+    /** A leaver whose own PC couldn't save stays: frozen, they would have no city to come back to. They may ask again. */
+    @Test
+    void aPlayerWhosePcCouldntSaveDoesntLeaveFrozen() throws Exception {
+        playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        int bobId = idOf(host, "Bob");
+        bob.askFreeze();
+        playUntil("Bob's ask at the host", () -> host.takeFreezeAsk() == bobId);
+        freezeSave(bobId, "disk full");
+        assertFalse(host.campaign().inSlot(1).frozen());
+        assertEquals(-1, host.takeFrozenLeaver());
+        bob.askFreeze();
+        playUntil("Bob's second ask at the host", () -> host.takeFreezeAsk() == bobId);
+    }
+
+    /** Save 1, Leave and freeze's of player {@code leaver} (Bob), made on every PC but, with a {@code problem}, his. */
+    private void freezeSave(int leaver, String problem) throws Exception {
+        host.orderSave(new SaveOrder(1, 660, CampaignRecord.Kind.SAVE, 0, host.campaign(), false, leaver));
+        host.takeSaveOrder();
+        playUntil("the order at Bob", () -> bob.takeSaveOrder() != null);
+        playUntil("the order at Cid", () -> cid.takeSaveOrder() != null);
+        host.saved(1, 9, null);
+        bob.saved(1, problem == null ? 9 : 0, problem);
+        cid.saved(1, 9, null);
+        playUntil("the save done at Bob", () -> bob.takeSaveDone(1) != null);
     }
 
     /** SOS-194: the host's Freeze them reaches every PC as Freeze, and marks the player frozen, not removed. */

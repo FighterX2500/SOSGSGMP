@@ -37,6 +37,11 @@ final class SaveRound {
         return true;
     }
 
+    /** Whether player {@code id} reported and has the save. */
+    boolean saved(int id) {
+        return hashes.get(id) != null;
+    }
+
     boolean complete() {
         for (Map.Entry<Integer, Long> e : hashes.entrySet())
             if (e.getValue() == null && !problems.containsKey(e.getKey()))
