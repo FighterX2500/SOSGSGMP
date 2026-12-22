@@ -212,7 +212,7 @@ public final class HostedSetup implements SetupSession {
         if (replaced)
             return;
         Node.Event e;
-        while (!closed && !waitingToPlay() && (e = node.poll()) != null) {
+        while (!closed && !waitingToPlay() && !departures.settling() && (e = node.poll()) != null) {
             switch (e) {
                 case Node.Event.Connected c -> {
                     // A late PC: refused when it says hello.
@@ -684,13 +684,13 @@ public final class HostedSetup implements SetupSession {
     }
 
     /**
-     * Host, Continue without them: a lost player's PC may still be there, so it is told it was removed and dropped, and
-     * leaves as one gone does.
+     * Host, Continue without them or Freeze them: a lost player's PC may still be there, so it is told which and dropped,
+     * and leaves as one gone does.
      */
-    private void dropLost(Departures.Gone g) {
+    private void dropLost(Departures.Gone g, Refusal why) {
         for (Map.Entry<Integer, Integer> p : new ArrayList<>(joined.entrySet()))
             if (p.getValue() == g.playerId()) {
-                refuse(p.getKey(), Refusal.REMOVED);
+                refuse(p.getKey(), why);
                 joined.remove(p.getKey());
             }
         players.removeIf(p -> p.id() == g.playerId());
@@ -698,7 +698,7 @@ public final class HostedSetup implements SetupSession {
         views.gone(g.slot());
         if (saveRound != null && saveRound.report(g.playerId(), 0, "was removed"))
             saveDoneWhenComplete();
-        notes.add(g.name() + ", lost, is removed");
+        notes.add(g.name() + ", lost, is dropped: " + why);
     }
 
     /** A spectator's PC left: nobody holds and nobody is asked (spec §11); the engine hears of it from the next frame. */
@@ -755,7 +755,7 @@ public final class HostedSetup implements SetupSession {
         } else {
             for (Departures.Gone g : departures.gone())
                 if (departures.lost(g.playerId()))
-                    dropLost(g);
+                    dropLost(g, choice == Departures.Choice.FREEZE ? Refusal.FROZEN : Refusal.REMOVED);
             campaign = choice == Departures.Choice.FREEZE ? campaign.freezing(slotsOf(departures.gone()))
                     : campaign.removing(slotsOf(departures.gone()));
         }
@@ -962,6 +962,16 @@ public final class HostedSetup implements SetupSession {
         candidate.accepted = true;
         node.send(candidate.peer, new Message.Start(false)); // its lobby hands over to a setup that waits for the snapshot
         notes.add(candidate.name + " may join");
+    }
+
+    @Override
+    public void endJoin(Refusal refusal) {
+        if (candidate == null || !candidate.accepted)
+            throw new IllegalStateException("SOSGSGMP: nobody is joining");
+        notes.add(candidate.name + " can't join after all: " + refusal);
+        refuse(candidate.peer, refusal);
+        candidate = null;
+        candidatePick = null;
     }
 
     @Override

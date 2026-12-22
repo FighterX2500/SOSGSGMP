@@ -477,6 +477,8 @@ final class MpFactions implements MpFactionScreens {
 			status.add(PICK_STATUS);
 		else if (!f.ready())
 			status.add(READY_STATUS);
+		else if (setup.isHost() && !f.enoughPlayers())
+			status.add(FactionStep.ALONE);
 		else if (setup.isHost() && f.canInitialize())
 			status.add(INITIALIZE_STATUS);
 		else if (setup.isHost() && f.canBuildForSettling())

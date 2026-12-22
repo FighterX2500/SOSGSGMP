@@ -47,7 +47,7 @@ final class MpSaves {
 	private boolean loggedWaiting;
 	/** Host: whether the panel's line says the waiting save waits for the unpause. */
 	private boolean shownUnpause;
-	/** Host: a save that ends the session has the views in its way closed; each view is asked once. */
+	/** Host: a save that waits for no viewer has the views in its way closed; each view is asked once. */
 	private final View[] closing = new View[LobbySettings.MAX_SLOTS];
 	private boolean closingViews;
 	/** The latest save's outcome for the panel; empty before the first. */
@@ -140,9 +140,26 @@ final class MpSaves {
 
 	/** Host: as {@link #canSave()} for a save that ends the session: it doesn't wait for a viewer, it closes the views in its way. */
 	boolean canSaveToExit() {
+		return canSaveClosingViews(false);
+	}
+
+	/**
+	 * Host: as {@link #canSave()} for a save every PC has to have, since every PC restarts from its own copy (a hot-join's
+	 * founding save): a spectator may watch a city for hours, so their views are closed too.
+	 */
+	boolean canSaveOnEveryPc() {
+		return canSaveClosingViews(true);
+	}
+
+	/** Host: views close for no save any more: the one they were closed for won't come. */
+	void keepViews() {
+		closingViews = false;
+	}
+
+	private boolean canSaveClosingViews(boolean spectatorsToo) {
 		if (saveRefusal() != null)
 			return false;
-		if (!engine.viewOpen())
+		if (!engine.viewOpen(spectatorsToo))
 			return true;
 		closingViews = true;
 		ViewRequests views = setup.views();
@@ -150,7 +167,7 @@ final class MpSaves {
 			View v = engine.view(slot);
 			if (EnginePlay.viewLive(v) && v != closing[slot] && v.thaw() < 0) {
 				closing[slot] = v;
-				log.line("a save that ends the session closes the view of slot " + slot);
+				log.line("a save closes the view of slot " + slot);
 				views.end(slot);
 			}
 		}
@@ -212,7 +229,6 @@ final class MpSaves {
 	 */
 	void saveAndFreeze(int leaver) {
 		waiting = null;
-		closingViews = false;
 		order(CampaignRecord.Kind.SAVE, false, leaver, engine.stepPastPeers());
 	}
 
@@ -224,7 +240,6 @@ final class MpSaves {
 	/** Host: as {@link #saveAndExit()}, for player {@code quitter}'s Quit to menu or Exit (SOS-79). Check {@link #canSaveToExit()} first. */
 	void saveAndExit(int quitter) {
 		waiting = null;
-		closingViews = false;
 		order(CampaignRecord.Kind.SAVE, true, quitter, engine.stepPastPeers());
 	}
 
@@ -238,6 +253,7 @@ final class MpSaves {
 		Campaign c = setup.campaign();
 		int keep = kind == CampaignRecord.Kind.AUTO ? Math.max(1, S.get().autoSaveFiles.get()) : 0;
 		setup.orderSave(new SaveOrder(store.nextNumber(c.id()), step, kind, keep, c, exit, quitter));
+		closingViews = false;
 		begin(setup.takeSaveOrder()); // open from here on: another save asked for in this frame waits its turn
 		autoClock.restart();
 	}

@@ -25,7 +25,9 @@ public enum Refusal {
     /** A running game: an eliminated player comes back only to watch, at a resume (spec §11 Elimination). */
     ELIMINATED("You were eliminated in this campaign. You can come back to watch when it is resumed."),
     /** A running game: no room for another entry in the campaign, the players who left included (owner, 2026-11-17). */
-    GAME_FULL("The game is full: the campaign has room for 16 players, those who left included.");
+    GAME_FULL("The game is full: the campaign has room for 16 players, those who left included."),
+    /** Hot-join: the save every PC restarts from, or the one to pick on, failed again and again. */
+    NOT_SAVED("You couldn't join: the host's game couldn't save the campaign on every PC. Try again later.");
 
     public final String text;
 

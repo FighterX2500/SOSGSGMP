@@ -575,11 +575,16 @@ public final class EnginePlay implements EnginePort {
      * applies. A spectator's view doesn't count: a resume goes on without them (spec §11), and they may watch for hours.
      */
     public boolean viewOpen() {
+        return viewOpen(false);
+    }
+
+    /** Host: as {@link #viewOpen()}; {@code spectatorsToo}: a spectator's view counts as well. */
+    public boolean viewOpen(boolean spectatorsToo) {
         long step = Engine.step();
         if (step >= viewBegunAt && step <= viewBegunUntil)
             return true; // a battle's load restarts the steps, so an old begin can lie ahead of them
         for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++)
-            if (viewLive(Engine.view(slot)) && !spectator(slot))
+            if (viewLive(Engine.view(slot)) && (spectatorsToo || !spectator(slot)))
                 return true;
         return false;
     }

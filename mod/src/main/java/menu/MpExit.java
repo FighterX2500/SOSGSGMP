@@ -116,6 +116,7 @@ final class MpExit implements MpEscapeMenu.Actions {
 			int id = i.next();
 			if (!present(id)) {
 				i.remove();
+				saves.keepViews();
 				log.line(name(id) + " left before their Leave and freeze save");
 				continue;
 			}

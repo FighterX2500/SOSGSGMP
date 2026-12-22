@@ -8,6 +8,7 @@ import sosgsgmp.campaign.SaveOrder;
 import sosgsgmp.lobby.Builds;
 import sosgsgmp.lobby.LobbyPlayer;
 import sosgsgmp.lobby.LobbySettings;
+import sosgsgmp.lobby.Refusal;
 import sosgsgmp.log.SessionLog;
 import sosgsgmp.net.ConditionedNode;
 import sosgsgmp.net.Message;
@@ -137,7 +138,7 @@ public final class JoinedSetup implements SetupSession {
     @Override
     public void update() {
         Node.Event e;
-        while (!closed && !replaced && step.pendingBuild() == 0 && !waitingToPlay() && (e = node.poll()) != null) {
+        while (!closed && !replaced && step.pendingBuild() == 0 && !waitingToPlay() && !departures.settling() && (e = node.poll()) != null) {
             switch (e) {
                 case Node.Event.Connected c -> {
                     // Only the host's connection, made in the lobby.
@@ -379,8 +380,15 @@ public final class JoinedSetup implements SetupSession {
             case Message.GoneChoice c when link != null -> {
                 Departures.Choice choice = c.choice() == Message.GoneChoice.CONTINUE ? Departures.Choice.CONTINUE
                         : c.choice() == Message.GoneChoice.FREEZE ? Departures.Choice.FREEZE : Departures.Choice.RETURN;
-                if (departures.chosen(c.holdStep(), choice) && choice == Departures.Choice.RETURN)
+                if (!departures.chosen(c.holdStep(), choice))
+                    return;
+                if (choice == Departures.Choice.RETURN)
                     close("The host chose to return to the last save. Resume the campaign from Load Saved Lobby.");
+                else if (departures.lost(localPlayerId())) // this PC was silent: the host goes on without it
+                    close((choice == Departures.Choice.FREEZE ? Refusal.FROZEN : Refusal.REMOVED).text);
+                else
+                    for (Departures.Gone g : departures.gone()) // the lost ones too, whom the host drops now
+                        forget(g.playerId());
             }
             case Message.Leave l -> close("The host closed the game.");
             case Message.Unsupported u -> close("The host runs another version of the mod (protocol " + u.version() + ").");
@@ -403,6 +411,11 @@ public final class JoinedSetup implements SetupSession {
         }
         if (!departures.heard(new Departures.Gone(id, nameOf(id), factions.slotOf(id)), hold))
             return;
+        forget(id);
+    }
+
+    /** Player {@code id} is out of the game: off the roster, their cursor too. */
+    private void forget(int id) {
         List<LobbyPlayer> left = new ArrayList<>(players);
         left.removeIf(p -> p.id() == id);
         players = List.copyOf(left);

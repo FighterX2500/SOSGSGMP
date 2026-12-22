@@ -70,6 +70,12 @@ final class Resend {
         }
     }
 
+    /** Whether {@code peer} hasn't acknowledged everything sent to it. */
+    boolean waiting(int peer) {
+        Line l = lines.get(peer);
+        return l != null && !l.kept.isEmpty();
+    }
+
     /** What {@code peer} lacks after having our first {@code received}, to send again in order. */
     List<byte[]> after(int peer, long received) {
         Line l = line(peer);

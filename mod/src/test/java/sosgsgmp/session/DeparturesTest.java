@@ -17,6 +17,22 @@ class DeparturesTest {
     private static final Departures.Gone DAN = new Departures.Gone(3, "Dan", 5);
 
     @Test
+    void afterTheChoiceTheHoldSettlesUntilTheGameRanOn() {
+        for (Departures.Choice c : List.of(Departures.Choice.CONTINUE, Departures.Choice.FREEZE)) {
+            Departures d = new Departures();
+            d.heard(BOB, 130);
+            assertFalse(d.settling());
+            assertTrue(d.chosen(130, c));
+            assertTrue(d.settling(), "the sessions read nothing more yet");
+            d.continued();
+            assertFalse(d.settling());
+            d.heard(CID, 160);
+            assertTrue(d.waiting());
+            assertEquals(160, d.holdStep());
+        }
+    }
+
+    @Test
     void aSecondDropJoinsTheOpenHold() {
         Departures d = new Departures();
         assertFalse(d.waiting());

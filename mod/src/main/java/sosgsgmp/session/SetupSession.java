@@ -348,6 +348,11 @@ public interface SetupSession {
         throw new UnsupportedOperationException("SOSGSGMP: only the host sends a snapshot");
     }
 
+    /** Host: the accepted PC's join ends, and it is told why. */
+    default void endJoin(sosgsgmp.lobby.Refusal refusal) {
+        throw new IllegalStateException("SOSGSGMP: only the host ends a join");
+    }
+
     /** Host: the joining PC's pick, once, to check on the live world; else null. */
     default FactionPick takeJoinPick() {
         return null;

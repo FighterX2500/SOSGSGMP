@@ -158,6 +158,14 @@ public final class Departures {
         choice = null;
     }
 
+    /**
+     * Whether the host chose to play on and the game side hasn't run on yet ({@link #continued}). The sessions read no
+     * message meanwhile: the next may be about the next hold, or a drop that isn't in this one.
+     */
+    boolean settling() {
+        return choice == Choice.CONTINUE || choice == Choice.FREEZE;
+    }
+
     /** Whether a hold is open and the host hasn't chosen yet. */
     public boolean waiting() {
         return holdStep >= 0 && choice == null;
