@@ -74,7 +74,8 @@ import world.WORLD;
  * folder instead of a new game; the joining PC learns it from the lobby; {@code oldest}, over IP: open Load Saved Lobby,
  * scroll its list to the end, pick the oldest save and host it with Host (IP), with a shot of the list before and after:
  * SOS-228), {@code crash} (this PC's game stops dead at
- * this step, as a crash or a pulled cable leaves the others: SOS-65), {@code ongone} (host: {@code continue},
+ * this step, as a crash or a pulled cable leaves the others; {@code view}: once a view of its city is on its way, before
+ * the viewer has the city), {@code ongone} (host: {@code continue},
  * {@code freeze} (SOS-194) or {@code return} when a player left), {@code onmissing} (host, a resume: {@code remove},
  * the default, or {@code freeze}: how Start leaves out the campaign's players not in the lobby, as the lobby's question
  * answers it), {@code freeze} (join: at this step choose the escape
@@ -116,6 +117,8 @@ public final class MpAutopilot {
 	private final String onDesync;
 	private final long save;
 	private final long crash;
+	/** This PC's game stops dead once a view of its city is logged ({@code crash=view}). */
+	private final boolean crashAtView;
 	/** Join: the step to propose a deal to the host at (SOS-72); -1 for none. */
 	private final long deal;
 	/** Join: the step from which to cancel every treaty with the host at once (SOS-76); -1 for none. */
@@ -261,7 +264,8 @@ public final class MpAutopilot {
 		save = Long.parseLong(m.getOrDefault("save", "-1"));
 		resumeOldest = m.getOrDefault("resume", "0").equals("oldest");
 		resume = m.getOrDefault("resume", "0").equals("1") || resumeOldest;
-		crash = Long.parseLong(m.getOrDefault("crash", "-1"));
+		crashAtView = "view".equals(m.get("crash"));
+		crash = crashAtView ? -1 : Long.parseLong(m.getOrDefault("crash", "-1"));
 		deal = Long.parseLong(m.getOrDefault("deal", "-1"));
 		dealCancel = Long.parseLong(m.getOrDefault("dealcancel", "-1"));
 		manualDeals = m.containsKey("manualdeals");
@@ -611,6 +615,17 @@ public final class MpAutopilot {
 		}
 		VIEW.inters().yesNo.deactivate();
 		freezeStage = 3;
+		return false;
+	}
+
+	/** Whether another player's view of this PC's city is logged and hasn't frozen yet. */
+	private static boolean viewComing(SetupSession setup, EnginePlay engine) {
+		int local = setup.factions().slotOf(setup.localPlayerId());
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
+			sosdet.View v = engine.view(slot);
+			if (v != null && v.owner == local && v.state() == sosdet.View.SCHEDULED)
+				return true;
+		}
 		return false;
 	}
 
@@ -1022,7 +1037,7 @@ public final class MpAutopilot {
 		}
 		if (corrupt >= 0 && step >= corrupt && first("corrupt"))
 			corruptWorld(step);
-		if (crash >= 0 && step >= crash) {
+		if (crash >= 0 && step >= crash || crashAtView && viewComing(setup, engine)) {
 			event("crash", "\"step\":" + step);
 			Runtime.getRuntime().halt(1); // no goodbye to the host: the connection just drops
 		}
