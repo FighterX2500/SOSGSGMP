@@ -33,7 +33,7 @@ import sosgsgmp.setup.TitlesMode;
 public final class Protocol {
 
     /** Raise whenever any message's layout changes. */
-    public static final int VERSION = 38;
+    public static final int VERSION = 39;
 
     /** Largest message accepted, in bytes. */
     public static final int MAX_MESSAGE = 64 * 1024;
@@ -131,7 +131,12 @@ public final class Protocol {
                 }
                 case Message.Running r -> {
                     out.writeByte(RUNNING);
-                    out.writeBoolean(r.returning());
+                    out.writeBoolean(r.back() != null);
+                    if (r.back() != null) {
+                        out.writeLong(r.back().campaign());
+                        out.writeByte(r.back().slot());
+                        out.writeInt(r.back().save());
+                    }
                 }
                 case Message.Restarted r -> out.writeByte(RESTARTED);
                 case Message.JoinPick p -> {
@@ -483,7 +488,7 @@ public final class Protocol {
             case ROSTER -> roster(in);
             case REFUSED -> new Message.Refused(refusal(in.readUnsignedByte()), refusalDetail(in));
             case START -> new Message.Start(in.readBoolean());
-            case RUNNING -> new Message.Running(in.readBoolean());
+            case RUNNING -> new Message.Running(in.readBoolean() ? comeBack(in) : null);
             case RESTARTED -> new Message.Restarted();
             case JOIN_PICK -> new Message.JoinPick(pick(in));
             case JOIN_PICKED -> new Message.JoinPicked(text(in, MAX_REASON, "join problem"));
@@ -676,6 +681,7 @@ public final class Protocol {
             out.writeBoolean(p.removed());
             out.writeBoolean(p.eliminated());
             out.writeBoolean(p.frozen());
+            out.writeInt(p.save());
         }
     }
 
@@ -698,13 +704,25 @@ public final class Protocol {
             boolean frozen = in.readBoolean();
             if (frozen && removed)
                 throw new IOException("SOSGSGMP: campaign player in slot " + slot + " both frozen and removed");
-            players.add(new Campaign.Player(key, name2, slot, removed, eliminated, frozen));
+            int save = in.readInt();
+            if (save < 0 || save > 0 && !frozen)
+                throw new IOException("SOSGSGMP: campaign player in slot " + slot + " comes back from save " + save);
+            players.add(new Campaign.Player(key, name2, slot, removed, eliminated, frozen, save));
         }
         try {
             return new Campaign(id, name, seed, difficulty, players, titles);
         } catch (IllegalArgumentException e) {
             throw new IOException(e.getMessage(), e);
         }
+    }
+
+    private static Message.ComeBack comeBack(DataInputStream in) throws IOException {
+        long campaign = in.readLong();
+        int slot = in.readUnsignedByte();
+        int save = in.readInt();
+        if (slot >= LobbySettings.MAX_SLOTS || save < 0)
+            throw new IOException("SOSGSGMP: a player back in slot " + slot + " from save " + save);
+        return new Message.ComeBack(campaign, slot, save);
     }
 
     private static Message.SaveAt saveAt(DataInputStream in) throws IOException {

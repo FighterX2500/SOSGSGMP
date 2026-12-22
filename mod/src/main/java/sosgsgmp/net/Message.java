@@ -125,10 +125,18 @@ public sealed interface Message {
 
     /**
      * Hot-join (SOS-190), host to a PC that said hello after the start, after its Welcome: the game is under way, and the
-     * host is asked whether it joins; {@code returning}: it is a frozen player of the campaign, asked whether it comes back
-     * (spec §11 Freezing a player, SOS-195).
+     * host is asked whether it joins; {@code back}: it is a frozen player of the campaign, asked whether it comes back
+     * (spec §11 Freezing a player), else null.
      */
-    record Running(boolean returning) implements Message {}
+    record Running(ComeBack back) implements Message {}
+
+    /** What a frozen player comes back to: the campaign, their slot in it, and the save their city froze in (0: unknown). */
+    record ComeBack(long campaign, int slot, int save) {
+        public ComeBack {
+            if (slot < 0 || save < 0)
+                throw new IllegalArgumentException("SOSGSGMP: a player back in slot " + slot + " from save " + save);
+        }
+    }
 
     /** Hot-join, the joining PC to the host: its race, faction and spot on the host's world, picked on a snapshot. */
     record JoinPick(FactionPick pick) implements Message {

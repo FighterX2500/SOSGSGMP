@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -88,13 +89,18 @@ public final class CampaignStore {
         return null;
     }
 
-    /** This PC's latest save of campaign {@code campaignId}, the highest number, or null: a frozen player's (SOS-195). */
-    public CampaignRecord latest(long campaignId) {
-        CampaignRecord latest = null;
+    /**
+     * The save this PC's frozen player in {@code slot} of campaign {@code campaignId} comes back from (spec §11 Freezing a
+     * player): save {@code number}, or the newest older one that is {@code usable} (its game save is there). Never a newer
+     * one: the host's world never saw it. {@code number} 0, from before it was kept: the newest. Null when there is none.
+     */
+    public CampaignRecord comeBack(long campaignId, int slot, int number, Predicate<CampaignRecord> usable) {
+        CampaignRecord best = null;
         for (CampaignRecord r : all())
-            if (r.campaign().id() == campaignId && (latest == null || r.number() > latest.number()))
-                latest = r;
-        return latest;
+            if (r.campaign().id() == campaignId && r.slot() == slot && (number == NO_SAVE || r.number() <= number)
+                    && (best == null || r.number() > best.number()) && usable.test(r))
+                best = r;
+        return best;
     }
 
     /** The number the host gives its next save of {@code campaignId}: one past the highest this PC has. */

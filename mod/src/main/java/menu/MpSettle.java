@@ -386,6 +386,8 @@ public final class MpSettle implements CORE_STATE.Constructor {
 				status.add(PLACE).add(setup.isHost() ? STAND_IN : "");
 			else if (!f.ready())
 				status.add("Press Ready when your city-state is where you want it.");
+			else if (setup.isHost() && !f.enoughPlayers())
+				status.add(FactionStep.ALONE);
 			else if (setup.isHost() && f.canInitialize())
 				status.add("Every player has settled. Initialize World carves every city-state into this world and starts every player's game.");
 			else if (setup.isHost())

@@ -29,8 +29,8 @@ public final class JoinedLobby implements LobbySession {
     private boolean handedOver;
     /** Hot-join (SOS-190): the game is under way, and the host is asked whether this PC joins it. */
     private boolean running;
-    /** With {@link #running}: this PC's player is frozen in the campaign and comes back (SOS-195). */
-    private boolean returning;
+    /** With {@link #running}: this PC's player is frozen in the campaign and comes back to this; else null. */
+    private Message.ComeBack comeBack;
     /** The host's Start: a resume's missing players are frozen at the start, not removed. */
     private boolean freezeMissing;
     private List<LobbyPlayer> players = List.of();
@@ -105,7 +105,7 @@ public final class JoinedLobby implements LobbySession {
             }
             case Message.Running r -> { // hot-join (SOS-190): the host is asked whether this PC joins, or comes back (SOS-195)
                 running = true;
-                returning = r.returning();
+                comeBack = r.back();
             }
             case Message.Leave l -> close("The host closed the lobby.");
             case Message.Unsupported u -> close("The host runs another version of the mod (protocol " + u.version() + ").");
@@ -128,8 +128,8 @@ public final class JoinedLobby implements LobbySession {
     }
 
     @Override
-    public boolean returning() {
-        return returning;
+    public Message.ComeBack comeBack() {
+        return comeBack;
     }
 
     @Override

@@ -7,6 +7,7 @@ import java.util.Map;
 
 import sosgsgmp.lobby.Builds;
 import sosgsgmp.lobby.Lobby;
+import sosgsgmp.campaign.Campaign;
 import sosgsgmp.lobby.LobbyPlayer;
 import sosgsgmp.lobby.LobbySettings;
 import sosgsgmp.lobby.LobbyState;
@@ -192,6 +193,11 @@ public final class HostedLobby implements LobbySession {
     @Override
     public boolean canStart() {
         return state == LobbyState.OPEN && lobby.canStart();
+    }
+
+    @Override
+    public List<Campaign.Player> missing() {
+        return lobby.missing();
     }
 
     @Override

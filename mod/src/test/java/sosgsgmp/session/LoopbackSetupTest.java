@@ -370,6 +370,81 @@ class LoopbackSetupTest {
         assertFalse(host.factions().canInitialize(), "Cid isn't ready");
         cid.leave();
         until("Cid gone from the host", host.factions()::canInitialize);
+        bob.leave();
+        until("Bob gone too", () -> host.players().size() == 1);
+        assertFalse(host.factions().canInitialize(), "nobody left to play with");
+        assertFalse(host.factions().enoughPlayers());
+    }
+
+    /** The last joiner leaves after Initialize was pressed, before the world is built: it isn't. */
+    @Test
+    void theWorldIsntBuiltForAHostLeftAlone() throws Exception {
+        confirmMap();
+        cid.leave();
+        until("Cid gone", () -> host.players().size() == 2);
+        host.pick(pick("Ann", 10, 10));
+        bob.pick(pick("Bob", 60, 60));
+        until("both located", () -> host.factions().table().size() == 2 && bob.factions().canReady());
+        host.ready(true);
+        bob.ready(true);
+        until("both ready", host.factions()::canInitialize);
+        bob.leave();
+        host.initialize();
+        until("Bob gone", () -> host.players().size() == 1);
+        for (int i = 0; i < 5; i++)
+            host.update();
+        assertFalse(host.factions().initialized());
+        assertFalse(host.closed());
+    }
+
+    /** Two drops one after the other: a joining PC hears the second hold only once its game ran on from the first. */
+    @Test
+    void aSecondDropRightAfterTheChoiceOpensItsOwnHold() throws Exception {
+        EngineLinkTest.FakePort hp = new EngineLinkTest.FakePort();
+        playing(hp, new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        hp.step = 500;
+        int cidId = idOf(host, "Cid");
+        cid.leave();
+        playUntil("the hold for Cid", () -> bob.departures().waiting());
+        host.chooseGone(Departures.Choice.CONTINUE);
+        host.departures().continued();
+        hp.step = 900;
+        host.say("after the choice"); // more than the choice waits at Bob's game
+        playUntil("the choice at Bob", () -> bob.departures().choice() == Departures.Choice.CONTINUE);
+        for (int i = 0; i < 20; i++) {
+            bob.update();
+            Thread.sleep(5);
+        }
+        assertFalse(said(bob, "after the choice"), "nothing is read until Bob's game ran on");
+        assertEquals(List.of("Ann", "Bob"), names(bob.players()));
+        assertEquals(-1, idOrNone(bob, cidId));
+        bob.departures().continued();
+        playUntil("the rest at Bob", () -> said(bob, "after the choice"));
+    }
+
+    private static int idOrNone(SetupSession s, int id) {
+        for (LobbyPlayer p : s.players())
+            if (p.id() == id)
+                return id;
+        return -1;
+    }
+
+    /** A lost player the host goes on without leaves every other PC's roster and map too. */
+    @Test
+    void aLostPlayerRemovedByTheHostLeavesEveryRoster() throws Exception {
+        System.setProperty(NetConditions.PROPERTY, "delay=0");
+        playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        int id = idOf(host, "Cid");
+        cid.cursor(Cursors.WORLD, 1, 1);
+        playUntil("Cid's cursor at Bob", () -> at(bob, id, 1, 1));
+        cid.testNetwork().outage(12);
+        cid.testNetwork().cutAll();
+        playUntil("Cid lost", 10_000, () -> host.departures().lost(id) && bob.departures().lost(id));
+        host.chooseGone(Departures.Choice.CONTINUE);
+        playUntil("the choice at Bob", () -> bob.departures().choice() == Departures.Choice.CONTINUE);
+        assertEquals(List.of("Ann", "Bob"), names(host.players()));
+        assertEquals(List.of("Ann", "Bob"), names(bob.players()));
+        assertFalse(at(bob, id, 1, 1));
     }
 
     private static boolean said(SetupSession s, String line) {
@@ -882,6 +957,37 @@ class LoopbackSetupTest {
         assertFalse(host2.closed() || next[0].closed() || next[1].closed() || next[2].closed());
     }
 
+    /** The host's saves for a join failed for good: the PC let in is told why and goes, and another may ask. */
+    @Test
+    void aJoinTheHostCantSaveForEndsWithTheReason() throws Exception {
+        playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        HostedLobby h = lobby;
+        JoinedLobby jd = join(h, "Dan");
+        playUntil("Dan's ask at the host", () -> {
+            jd.update();
+            return "Dan".equals(host.joinAsk());
+        });
+        host.answerJoin(null);
+        playUntil("Dan let in", () -> {
+            jd.update();
+            return jd.state() == LobbyState.STARTED;
+        });
+        FakeWorld danWorld = new FakeWorld();
+        SetupSession dan = jd.handOver(danWorld, danWorld);
+        host.endJoin(Refusal.NOT_SAVED);
+        assertNull(host.joining());
+        playUntil("Dan told", () -> {
+            dan.update();
+            return dan.closed();
+        });
+        assertEquals(Refusal.NOT_SAVED.text, dan.closedReason());
+        JoinedLobby je = join(h, "Eve");
+        playUntil("Eve's ask at the host", () -> {
+            je.update();
+            return "Eve".equals(host.joinAsk());
+        });
+    }
+
     /** Every PC loaded the world, landed and plays with these engines. */
     private void playing(EnginePort hp, EnginePort bp, EnginePort cp) throws Exception {
         initialize();
@@ -1008,7 +1114,7 @@ class LoopbackSetupTest {
         JoinedLobby jc = join(h, "Cid");
         untilLobbies("Cid refused", () -> jc.state() == LobbyState.CLOSED);
         assertEquals(Refusal.NOT_IN_CAMPAIGN.text, jc.closedReason());
-        assertFalse(h.canStart(), "Ann isn't in");
+        assertTrue(h.canStart(), "Bob could start without Ann, whose slot is 0");
         JoinedLobby ja = join(h, "Ann");
         untilLobbies("Ann joined", () -> h.players().size() == 2 && ja.players().size() == 2);
         assertEquals(new LobbySettings.Resume(c, 3), ja.settings().resume(), "the joiner knows what resumes");
@@ -1342,13 +1448,15 @@ class LoopbackSetupTest {
 
         SaveOrder order = new SaveOrder(1, 660, CampaignRecord.Kind.SAVE, 0, host.campaign(), false, bobId);
         host.orderSave(order);
-        playUntil("the order at Bob and Cid", () -> bob.takeSaveOrder() != null && cid.takeSaveOrder() != null);
+        playUntil("the order at Bob", () -> bob.takeSaveOrder() != null); // one at a time: each PC takes its order once
+        playUntil("the order at Cid", () -> cid.takeSaveOrder() != null);
         assertEquals(-1, host.takeFrozenLeaver(), "not before the save is done");
         host.saved(1, 9, null);
         bob.saved(1, 9, null);
         cid.saved(1, 9, null);
         playUntil("the save done at Bob", () -> bob.takeSaveDone(1) != null);
         assertTrue(host.campaign().inSlot(1).frozen(), "the next save keeps Bob frozen");
+        assertEquals(1, host.campaign().inSlot(1).save(), "and that he comes back from this one");
         assertFalse(host.campaign().inSlot(2).frozen());
         assertEquals(bobId, host.takeFrozenLeaver());
         assertEquals(-1, host.takeFrozenLeaver(), "once");
@@ -1360,6 +1468,49 @@ class LoopbackSetupTest {
         assertFalse(cid.departures().waiting());
         assertFalse(host.closed());
         assertFalse(cid.closed());
+    }
+
+    /** A save ordered while a player who left frozen is on their way out doesn't wait for their PC. */
+    @Test
+    void theNextSaveDoesntWaitForAPlayerWhoLeavesFrozen() throws Exception {
+        playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        int bobId = idOf(host, "Bob");
+        freezeSave(bobId, null);
+        host.orderSave(new SaveOrder(2, 720, CampaignRecord.Kind.SAVE, 0, host.campaign(), true));
+        playUntil("the next order at Cid", () -> cid.takeSaveOrder() != null);
+        host.saved(2, 10, null);
+        cid.saved(2, 10, null);
+        playUntil("the next save done without Bob", () -> cid.takeSaveDone(2) != null);
+        assertEquals("", host.takeSaveDone(2));
+        bob.leave();
+        playUntil("Bob gone", () -> host.players().size() == 2);
+        assertFalse(host.departures().waiting());
+    }
+
+    /** A leaver whose own PC couldn't save stays: frozen, they would have no city to come back to. They may ask again. */
+    @Test
+    void aPlayerWhosePcCouldntSaveDoesntLeaveFrozen() throws Exception {
+        playing(new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort(), new EngineLinkTest.FakePort());
+        int bobId = idOf(host, "Bob");
+        bob.askFreeze();
+        playUntil("Bob's ask at the host", () -> host.takeFreezeAsk() == bobId);
+        freezeSave(bobId, "disk full");
+        assertFalse(host.campaign().inSlot(1).frozen());
+        assertEquals(-1, host.takeFrozenLeaver());
+        bob.askFreeze();
+        playUntil("Bob's second ask at the host", () -> host.takeFreezeAsk() == bobId);
+    }
+
+    /** Save 1, Leave and freeze's of player {@code leaver} (Bob), made on every PC but, with a {@code problem}, his. */
+    private void freezeSave(int leaver, String problem) throws Exception {
+        host.orderSave(new SaveOrder(1, 660, CampaignRecord.Kind.SAVE, 0, host.campaign(), false, leaver));
+        host.takeSaveOrder();
+        playUntil("the order at Bob", () -> bob.takeSaveOrder() != null);
+        playUntil("the order at Cid", () -> cid.takeSaveOrder() != null);
+        host.saved(1, 9, null);
+        bob.saved(1, problem == null ? 9 : 0, problem);
+        cid.saved(1, 9, null);
+        playUntil("the save done at Bob", () -> bob.takeSaveDone(1) != null);
     }
 
     /** SOS-194: the host's Freeze them reaches every PC as Freeze, and marks the player frozen, not removed. */
@@ -1410,6 +1561,7 @@ class LoopbackSetupTest {
         });
         assertTrue(host.joinReturning());
         assertTrue(jc.returning(), "Cid hears that he comes back");
+        assertEquals(new Message.ComeBack(host.campaign().id(), 2, 0), jc.comeBack());
         host.answerJoin(null);
         playUntil("Cid let in", () -> {
             jc.update();
@@ -1740,7 +1892,7 @@ class LoopbackSetupTest {
             return "Cid".equals(host.joinAsk()) && jc.running();
         });
         assertTrue(host.joinReturning(), "Cid comes back from his freeze");
-        assertTrue(jc.returning());
+        assertEquals(new Message.ComeBack(c.id(), 2, 3), jc.comeBack(), "from the save the host resumed");
     }
 
     /** A resume started with Remove them: as before, Cid is removed, and his hello in play is a new player's. */

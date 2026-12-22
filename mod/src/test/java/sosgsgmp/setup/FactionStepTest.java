@@ -113,7 +113,9 @@ class FactionStepTest {
 
     @Test
     void theHostsOwnReadyCountsAndShowsOnItsPc() {
-        FactionStep h = FactionStep.host(0, List.of(), RULE);
+        FactionStep h = FactionStep.host(0, List.of(7), RULE);
+        h.onPick(7, pick("Bob", 60, 60));
+        h.onReady(7, true);
         assertFalse(h.canReady());
         h.onPick(0, pick("Ann", 10, 10));
         assertTrue(h.canReady());
@@ -125,6 +127,9 @@ class FactionStepTest {
         h.onReady(0, false);
         assertFalse(h.ready());
         assertFalse(h.canInitialize(), "pressing Ready again takes it back");
+        h.onReady(0, true);
+        h.remove(7);
+        assertFalse(h.canInitialize(), "alone, there is no game to start");
     }
 
     @Test

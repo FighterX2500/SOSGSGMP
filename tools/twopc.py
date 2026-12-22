@@ -264,6 +264,9 @@ def main():
                     help="no second PC: the joiner runs on this PC too (data folder inst\\2, over loopback)")
     ap.add_argument("--local-joiner", action="store_true",
                     help="a second joiner on this PC (data folder inst\\3, over loopback): three PCs (SOS-65)")
+    ap.add_argument("--swap-host", action="store_true",
+                    help="with --resume --here: the last run's joiner hosts, and its host joins, or stays away with"
+                         " --no-joiner: any player can host a resume")
     ap.add_argument("--no-joiner", action="store_true", help="with --resume: the second PC's joiner isn't started")
     ap.add_argument("--players", type=int, default=0, help="the host starts with this many players (default: every PC started)")
     ap.add_argument("--start-after", type=int, default=0, help="the host keeps the lobby open this many seconds first")
@@ -399,6 +402,9 @@ def main():
         fail("--on-missing freeze is for --resume or --campaign: a new game has nobody missing")
     if args.no_joiner and not args.resume:
         fail("--no-joiner is for --resume")
+    if args.swap_host and not (args.resume and args.here):
+        fail("--swap-host is for --resume with --here")
+    host_k, joiner_k = (str(REMOTE_K), "1") if args.swap_host else ("1", str(REMOTE_K))  # their data folders
     if args.hot_join >= 0 and args.resume:
         fail("--hot-join is for a new game or --campaign, not --resume")
     cmds = []  # (who, step, lines) still to send, in the order given
@@ -430,7 +436,7 @@ def main():
         fail("a game still runs on this PC or the second one; close it first")
     if args.resume:
         # the campaign saves, records and player keys of the last run stay; only its events go
-        local = INST / "1" / "songsofsyx"
+        local = INST / host_k / "songsofsyx"
         local3 = INST / "3" / "songsofsyx"
         rdir = "%s\\inst\\%d" % (REMOTE_ROOT, REMOTE_K)
         if not any((local / c).is_dir() for c in CAMPAIGNS):
@@ -444,7 +450,7 @@ def main():
             for m in MODS:
                 shutil.rmtree(local3 / "mods" / m, ignore_errors=True)
                 shutil.copytree(MOD_DIRS.get(m, REAL / "mods" / m), local3 / "mods" / m)
-        local2 = INST / str(REMOTE_K) / "songsofsyx"
+        local2 = INST / joiner_k / "songsofsyx"
         if args.here:
             (local2 / EVENTS).unlink(missing_ok=True)
             for m in MODS:
@@ -654,7 +660,7 @@ def main():
     if args.hot_join >= 0:
         sys.exit(0 if hot_join_verdict(evs, done) else 1)
     if args.no_joiner or args.local_joiner or (args.resume and players < len(who_all)):
-        sys.exit(0 if resume_without_verdict(evs, done, who_all, args.no_joiner, args.on_missing == "freeze") else 1)
+        sys.exit(0 if resume_without_verdict(evs, done, who_all, args.no_joiner, args.on_missing == "freeze", 0 if args.swap_host else 1) else 1)
     after = -1
     desync_ok = True
     if args.corrupt >= 0:
@@ -988,7 +994,11 @@ def seed_campaign(data, seed):
     home = data / "sosgsgmp"
     (home / "campaigns").mkdir(parents=True, exist_ok=True)
     (home / "saves").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(rec, home / "campaigns" / rec.name)
+    text = rec.read_text(encoding="utf-8")
+    if ".key=" not in text:  # a joining player's record in the host's reports names no keys: the host's own does
+        host = REAL / "sosgsgmp" / "campaigns" / rec.name
+        text += "".join(l + "\n" for l in host.read_text(encoding="utf-8").splitlines() if re.match(r"player\.\d+\.key=", l))
+    (home / "campaigns" / rec.name).write_text(text, encoding="utf-8", newline="\n")
     shutil.copy2(save, home / "saves" / save.name)
     signed = key - (1 << 64) if key >= 1 << 63 else key
     (home / "lobby.properties").write_text("format=1\nplayerKey=%d\n" % signed, encoding="utf-8")
@@ -1055,7 +1065,7 @@ def hot_join_verdict(evs, done):
     return bool(ok)
 
 
-def resume_without_verdict(evs, done, who_all, joiner_missing, froze_missing=False):
+def resume_without_verdict(evs, done, who_all, joiner_missing, froze_missing=False, missing_slot=1):
     """A resume without a player, or with one the host removed earlier: the host plays on; a removed joiner is refused.
     With froze_missing, the host started with the missing players frozen instead of removed."""
     ok = done.get("host", {}).get("event") == "done"
@@ -1071,7 +1081,7 @@ def resume_without_verdict(evs, done, who_all, joiner_missing, froze_missing=Fal
     retired = [e for e in evs["host"] if e["event"] == kind]
     log("host: %s at the start: %s" % ("frozen" if froze_missing else "removed", [e["slot"] for e in retired]))
     if joiner_missing:
-        ok = ok and any(e["slot"] == 1 and e["step"] <= 300 for e in retired)  # the joiner's slot, in the first world part
+        ok = ok and any(e["slot"] == missing_slot and e["step"] <= 300 for e in retired)  # the joiner's slot, in the first world part
     if froze_missing:
         ok = ok and not any(e["event"] == "retired" for e in evs["host"])  # frozen, not removed
     log("RESULT: %s" % ("PASS" if ok else "FAIL"))

@@ -88,6 +88,8 @@ public final class HostedSetup implements SetupSession {
     /** Players whose Leave and freeze save is done: their PC leaves without a hold. And those the host is yet to freeze. */
     private final List<Integer> leavingFrozen = new ArrayList<>();
     private final List<Integer> toFreeze = new ArrayList<>();
+    /** By slot: the last campaign save that player's PC made, the one their city comes back from after a freeze. */
+    private final Map<Integer, Integer> lastSaves = new HashMap<>();
     private int doneNumber;
     private String doneOutcome;
     /** The engine's streams once this PC plays; null before. */
@@ -200,7 +202,10 @@ public final class HostedSetup implements SetupSession {
             // whoever of the campaign is missing is frozen or removed at the start, as the host chose (spec §11
             // Resuming), and saves say so from now; a missing player's hello in play is then a return from a freeze
             List<Integer> missing = Campaign.missingSlots(campaign, slots.values());
-            campaign = freezeMissing ? campaign.freezing(missing) : campaign.removing(missing);
+            int resumed = settings.resume().number();
+            for (int slot : slots.values())
+                lastSaves.put(slot, resumed); // every PC in the lobby has it
+            campaign = freezeMissing ? campaign.freezing(missing, slot -> resumed) : campaign.removing(missing);
             factions = FactionStep.resumed(players.get(0).id(), slots);
             announceLoading(Loading.Kind.WORLD_INITIALIZATION, ++loadingKey, "Loading the campaign. Every PC loads the world.", true);
             sendAll(new Message.SlotMap(factions.transfer(), factions.slotMap()));
@@ -212,7 +217,7 @@ public final class HostedSetup implements SetupSession {
         if (replaced)
             return;
         Node.Event e;
-        while (!closed && !waitingToPlay() && (e = node.poll()) != null) {
+        while (!closed && !waitingToPlay() && !departures.settling() && (e = node.poll()) != null) {
             switch (e) {
                 case Node.Event.Connected c -> {
                     // A late PC: refused when it says hello.
@@ -509,8 +514,11 @@ public final class HostedSetup implements SetupSession {
                 relay(new Message.Chat(id, Chat.clean(c.text())));
             }
             case Message.Saved s when id != null && saveRound != null && s.number() == saveRound.order.number() -> {
-                if (saveRound.report(id, s.hash(), s.problem().isEmpty() ? null : s.problem()))
+                if (saveRound.report(id, s.hash(), s.problem().isEmpty() ? null : s.problem())) {
+                    if (saveRound.saved(id))
+                        lastSaves.put(factions.slotOf(id), s.number());
                     saveDoneWhenComplete();
+                }
             }
             case Message.QuitAsk q when id != null && link != null -> {
                 if (!quitAsked) {
@@ -684,13 +692,13 @@ public final class HostedSetup implements SetupSession {
     }
 
     /**
-     * Host, Continue without them: a lost player's PC may still be there, so it is told it was removed and dropped, and
-     * leaves as one gone does.
+     * Host, Continue without them or Freeze them: a lost player's PC may still be there, so it is told which and dropped,
+     * and leaves as one gone does.
      */
-    private void dropLost(Departures.Gone g) {
+    private void dropLost(Departures.Gone g, Refusal why) {
         for (Map.Entry<Integer, Integer> p : new ArrayList<>(joined.entrySet()))
             if (p.getValue() == g.playerId()) {
-                refuse(p.getKey(), Refusal.REMOVED);
+                refuse(p.getKey(), why);
                 joined.remove(p.getKey());
             }
         players.removeIf(p -> p.id() == g.playerId());
@@ -698,7 +706,7 @@ public final class HostedSetup implements SetupSession {
         views.gone(g.slot());
         if (saveRound != null && saveRound.report(g.playerId(), 0, "was removed"))
             saveDoneWhenComplete();
-        notes.add(g.name() + ", lost, is removed");
+        notes.add(g.name() + ", lost, is dropped: " + why);
     }
 
     /** A spectator's PC left: nobody holds and nobody is asked (spec §11); the engine hears of it from the next frame. */
@@ -755,8 +763,8 @@ public final class HostedSetup implements SetupSession {
         } else {
             for (Departures.Gone g : departures.gone())
                 if (departures.lost(g.playerId()))
-                    dropLost(g);
-            campaign = choice == Departures.Choice.FREEZE ? campaign.freezing(slotsOf(departures.gone()))
+                    dropLost(g, choice == Departures.Choice.FREEZE ? Refusal.FROZEN : Refusal.REMOVED);
+            campaign = choice == Departures.Choice.FREEZE ? campaign.freezing(slotsOf(departures.gone()), this::lastSave)
                     : campaign.removing(slotsOf(departures.gone()));
         }
     }
@@ -895,7 +903,7 @@ public final class HostedSetup implements SetupSession {
         node.send(peer, new Message.Welcome(candidate.id, new LobbySettings(difficulty, LobbySettings.MAX_PLAYERS)
                 .withTitles(titles) // a newcomer picks titles as the campaign's setting says (spec §5 Titles)
                 .withDevTools(devTools))); // and its engine session has the others' developer tools
-        node.send(peer, new Message.Running(known != null));
+        node.send(peer, new Message.Running(known == null ? null : new Message.ComeBack(campaign.id(), known.slot(), known.save())));
         notes.add(h.name() + (known == null ? " asks to join the running game" : " asks to come back from a freeze, slot " + known.slot()));
     }
 
@@ -962,6 +970,25 @@ public final class HostedSetup implements SetupSession {
         candidate.accepted = true;
         node.send(candidate.peer, new Message.Start(false)); // its lobby hands over to a setup that waits for the snapshot
         notes.add(candidate.name + " may join");
+    }
+
+    private int lastSave(int slot) {
+        return lastSaves.getOrDefault(slot, 0);
+    }
+
+    @Override
+    public boolean canComeBack(int slot) {
+        return lastSaves.containsKey(slot);
+    }
+
+    @Override
+    public void endJoin(Refusal refusal) {
+        if (candidate == null || !candidate.accepted)
+            throw new IllegalStateException("SOSGSGMP: nobody is joining");
+        notes.add(candidate.name + " can't join after all: " + refusal);
+        refuse(candidate.peer, refusal);
+        candidate = null;
+        candidatePick = null;
     }
 
     @Override
@@ -1044,6 +1071,10 @@ public final class HostedSetup implements SetupSession {
         // a restart has nobody missing: nothing is frozen or removed at its start
         HostedSetup h = new HostedSetup(node, joined2, players2, keys2, world, factionWorld, s, chat, builds, joined2.keySet(), false);
         h.restartInfo = r;
+        h.lastSaves.clear();
+        h.lastSaves.putAll(lastSaves); // the PC that joins has no copy of the save every other one restarts from
+        if (r.rejoins())
+            h.lastSaves.put(r.rejoinSlot(), campaign.inSlot(r.rejoinSlot()).save());
         h.log = log; // the same file goes on (SOS-246)
         h.newcomerPeer = candidate.peer;
         return h;
@@ -1155,7 +1186,8 @@ public final class HostedSetup implements SetupSession {
             throw new IllegalStateException("SOSGSGMP: save " + order.number() + " while save " + saveRound.order.number() + " is open");
         List<Integer> ids = new ArrayList<>();
         for (LobbyPlayer p : players)
-            ids.add(p.id());
+            if (!leavingFrozen.contains(p.id())) // their PC made its last save and is on its way out: it reports no more
+                ids.add(p.id());
         saveRound = new SaveRound(order, localPlayerId(), ids);
         saveOrder = order;
         sendAll(new Message.SaveAt(order));
@@ -1217,11 +1249,17 @@ public final class HostedSetup implements SetupSession {
         doneOutcome = outcome;
         int leaver = saveRound.order.quitter();
         // Leave and freeze (SOS-194): a leaver still here is frozen now and leaves without a hold; one who dropped
-        // during the save is in the hold for them already, where the host chooses
+        // during the save is in the hold for them already, where the host chooses. One whose PC couldn't save stays in
+        // the game, as their PC does too: their city would have no save to come back from
         if (saveRound.order.freezes() && joined.containsValue(leaver)) {
-            leavingFrozen.add(leaver);
-            toFreeze.add(leaver);
-            campaign = campaign.freezing(List.of(factions.slotOf(leaver)));
+            if (saveRound.saved(leaver)) {
+                leavingFrozen.add(leaver);
+                toFreeze.add(leaver);
+                campaign = campaign.freezing(List.of(factions.slotOf(leaver)), this::lastSave);
+            } else {
+                freezeTaken.remove((Integer) leaver); // they may ask again
+                notes.add(name(leaver) + " couldn't save, so they stay instead of leaving frozen");
+            }
         }
         sendAll(new Message.SaveDone(doneNumber, outcome));
         saveRound = null;

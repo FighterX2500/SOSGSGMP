@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import sosgsgmp.lobby.LobbySettings;
+
 /**
  * The setup after the map (spec §5 Factions and starting locations; setup-factions-step.md §3): every player's picks,
  * the host's Initialize World, every PC's load of that world, its landing party, and the start.
@@ -270,12 +272,20 @@ public final class FactionStep {
         return p != null && p.ready();
     }
 
-    /** Host: every player is ready: each holds a location, as Ready needs one. */
+    /** What the host reads once everyone else left the setup. */
+    public static final String ALONE = "Everyone else has left. A game needs at least 2 players: leave, and open a new lobby.";
+
+    /** Host: whether enough players are still in the setup for a game: one left alone has nobody to play with. */
+    public boolean enoughPlayers() {
+        return order.size() >= LobbySettings.MIN_PLAYERS;
+    }
+
+    /** Host: there is a game to start, and every player is ready: each holds a location, as Ready needs one. */
     private boolean everyoneReady() {
         for (int id : order)
             if (!isReady(id))
                 return false;
-        return !order.isEmpty();
+        return enoughPlayers();
     }
 
     /**

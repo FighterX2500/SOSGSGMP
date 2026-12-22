@@ -155,7 +155,7 @@ final class MpGone {
 	private void tellFrozen() {
 		if (!engine.active())
 			return;
-		for (int slot = 1; slot < toldFrozen.length; slot++) {
+		for (int slot = 0; slot < toldFrozen.length; slot++) {
 			boolean frozen = engine.frozen(slot);
 			if (frozen && !toldFrozen[slot])
 				setup.chat().notice(nameOf(slot) + (frozenSeen && !toldLostSlot[slot] ? " left and is frozen." : " is frozen."));
@@ -175,7 +175,8 @@ final class MpGone {
 	/** Host: why Freeze them can't freeze the players gone now, or null when it can. */
 	private String freezeRefusal(Departures d) {
 		for (Departures.Gone g : d.gone()) {
-			String r = engine.freezeRefusal(g.slot());
+			String r = setup.canComeBack(g.slot()) ? engine.freezeRefusal(g.slot())
+					: "Their PC has no campaign save yet, so there would be no city to come back to.";
 			if (r != null)
 				return g.name() + " can't be frozen now: " + r;
 		}
@@ -311,7 +312,7 @@ final class MpGone {
 	/** Every PC: whether the chat's last word on the player {@code id} was that they lost the connection. */
 	private void markLost(int id, boolean lost) {
 		int slot = setup.factions().slotOf(id);
-		if (slot > 0 && slot < toldLostSlot.length)
+		if (slot >= 0 && slot < toldLostSlot.length)
 			toldLostSlot[slot] = lost;
 	}
 

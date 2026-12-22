@@ -38,12 +38,16 @@ final class MpSaves {
 	/** This PC's open order: held at its step, saved, then waiting for every PC; null otherwise. */
 	private SaveOrder order;
 	private boolean savedHere;
+	/** With {@link #savedHere}: why this PC couldn't save, or null when it did. */
+	private String problemHere;
+	/** After this PC's Leave and freeze save failed here: why; null otherwise. */
+	private String freezeFailed;
 	/** Host: the save that waits for the city views to end; null otherwise. */
 	private CampaignRecord.Kind waiting;
 	private boolean loggedWaiting;
 	/** Host: whether the panel's line says the waiting save waits for the unpause. */
 	private boolean shownUnpause;
-	/** Host: a save that ends the session has the views in its way closed; each view is asked once. */
+	/** Host: a save that waits for no viewer has the views in its way closed; each view is asked once. */
 	private final View[] closing = new View[LobbySettings.MAX_SLOTS];
 	private boolean closingViews;
 	/** The latest save's outcome for the panel; empty before the first. */
@@ -63,19 +67,21 @@ final class MpSaves {
 	/** The step of this PC's last save. */
 	private long savedStep = -1;
 	/**
-	 * The newest autosave every PC made in this session, kept past the autosave slots, or CampaignStore.NO_SAVE: saves a
-	 * PC couldn't make never push out the last one a resume can use (SOS-229).
+	 * The newest autosave every PC has, kept past the autosave slots, or CampaignStore.NO_SAVE: this session's, or the
+	 * save it resumed until it made one. Saves a PC couldn't make never push out the last one a resume can use.
 	 */
-	private int goodAuto = CampaignStore.NO_SAVE;
+	private int goodAuto;
 	/** Host: real time the world ran unpaused since the last save, as vanilla's autosave counts it (SOS-229). */
 	private final AutosaveClock autoClock = new AutosaveClock();
 
-	MpSaves(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpLog log, MpReports reports) {
+	/** {@code resumed}: the save every PC started this session from, or CampaignStore.NO_SAVE for a new game. */
+	MpSaves(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpLog log, MpReports reports, int resumed) {
 		this.setup = setup;
 		this.engine = engine;
 		this.game = game;
 		this.log = log;
 		this.reports = reports;
+		this.goodAuto = resumed;
 	}
 
 	/** This PC's campaign records, in its data folder (an older version's read too, SOS-155). */
@@ -136,17 +142,34 @@ final class MpSaves {
 
 	/** Host: as {@link #canSave()} for a save that ends the session: it doesn't wait for a viewer, it closes the views in its way. */
 	boolean canSaveToExit() {
+		return canSaveClosingViews(false);
+	}
+
+	/**
+	 * Host: as {@link #canSave()} for a save every PC has to have, since every PC restarts from its own copy (a hot-join's
+	 * founding save): a spectator may watch a city for hours, so their views are closed too.
+	 */
+	boolean canSaveOnEveryPc() {
+		return canSaveClosingViews(true);
+	}
+
+	/** Host: views close for no save any more: the one they were closed for won't come. */
+	void keepViews() {
+		closingViews = false;
+	}
+
+	private boolean canSaveClosingViews(boolean spectatorsToo) {
 		if (saveRefusal() != null)
 			return false;
-		if (!engine.viewOpen())
+		closingViews = true; // until the save is ordered: it may still wait for the unpause, and no view opens before it
+		if (!engine.viewOpen(spectatorsToo))
 			return true;
-		closingViews = true;
 		ViewRequests views = setup.views();
 		for (int slot = 0; slot < closing.length; slot++) {
 			View v = engine.view(slot);
 			if (EnginePlay.viewLive(v) && v != closing[slot] && v.thaw() < 0) {
 				closing[slot] = v;
-				log.line("a save that ends the session closes the view of slot " + slot);
+				log.line("a save closes the view of slot " + slot);
 				views.end(slot);
 			}
 		}
@@ -208,7 +231,6 @@ final class MpSaves {
 	 */
 	void saveAndFreeze(int leaver) {
 		waiting = null;
-		closingViews = false;
 		order(CampaignRecord.Kind.SAVE, false, leaver, engine.stepPastPeers());
 	}
 
@@ -220,7 +242,6 @@ final class MpSaves {
 	/** Host: as {@link #saveAndExit()}, for player {@code quitter}'s Quit to menu or Exit (SOS-79). Check {@link #canSaveToExit()} first. */
 	void saveAndExit(int quitter) {
 		waiting = null;
-		closingViews = false;
 		order(CampaignRecord.Kind.SAVE, true, quitter, engine.stepPastPeers());
 	}
 
@@ -234,6 +255,8 @@ final class MpSaves {
 		Campaign c = setup.campaign();
 		int keep = kind == CampaignRecord.Kind.AUTO ? Math.max(1, S.get().autoSaveFiles.get()) : 0;
 		setup.orderSave(new SaveOrder(store.nextNumber(c.id()), step, kind, keep, c, exit, quitter));
+		closingViews = false;
+		begin(setup.takeSaveOrder()); // open from here on: another save asked for in this frame waits its turn
 		autoClock.restart();
 	}
 
@@ -294,8 +317,9 @@ final class MpSaves {
 				hash = game.worldHash();
 				int slot = setup.factions().slotOf(setup.localPlayerId());
 				// this engine's saves hold every playing human's last report: a resume can freeze a missing player (SOSDET 0021)
-				store.write(new CampaignRecord(order.campaign(), order.number(), order.kind(), System.currentTimeMillis(), slot,
-						file, hash, true));
+				CampaignRecord record = new CampaignRecord(order.campaign(), order.number(), order.kind(), System.currentTimeMillis(),
+						slot, file, hash, true);
+				store.write(record);
 				if (order.keep() > 0)
 					for (CampaignRecord gone : store.rotate(order.campaign().id(), order.keep(), goodAuto))
 						game.deleteSave(gone.file());
@@ -306,13 +330,14 @@ final class MpSaves {
 					rejoinFiles = game.rejoinOut();
 					log.line("save " + order.number() + ": the rejoin's files, " + rejoinFiles.length + " bytes");
 				}
-				reports.saved(game.savePath(file), store.recordFile(order.campaign().id(), order.number()));
+				reports.saved(game.savePath(file), record, store.recordFile(order.campaign().id(), order.number()).getFileName().toString());
 			} catch (RuntimeException e) {
 				// the save's own boundary: every PC reports, so the host releases the hold and names this PC's problem
 				log.error("save " + order.number() + " failed", e);
 				problem = e.toString();
 			}
 		}
+		problemHere = problem;
 		if (problem != null)
 			log.line("save " + order.number() + " not made here: " + problem);
 		setup.saved(order.number(), hash, problem);
@@ -347,8 +372,10 @@ final class MpSaves {
 	private void finish(String outcome) {
 		lastDone = new Done(order.number(), outcome, savedFile);
 		savedFile = null;
-		boolean leaving = order.freezes() && order.quitter() == setup.localPlayerId();
-		if (leaving)
+		boolean mine = order.freezes() && order.quitter() == setup.localPlayerId();
+		if (mine && problemHere != null)
+			freezeFailed = problemHere; // the host keeps this player in the game: their city has no save to come back from
+		if (mine && problemHere == null)
 			frozeHere = outcome; // held at the save's step, as its city saved, this PC leaves from there (SOS-194)
 		else
 			engine.release(EnginePlay.Hold.SAVE);
@@ -403,6 +430,13 @@ final class MpSaves {
 	/** After this PC's Leave and freeze save: its outcome, empty when every PC saved; null before (SOS-194). */
 	String frozeHere() {
 		return frozeHere;
+	}
+
+	/** After this PC's Leave and freeze save that it couldn't make: why, once; null otherwise. This player stays. */
+	String takeFreezeFailed() {
+		String f = freezeFailed;
+		freezeFailed = null;
+		return f;
 	}
 
 	/** Whether a save that ends the session is under way: ordered, not yet done. */

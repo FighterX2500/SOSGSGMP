@@ -411,6 +411,30 @@ class SteamNodeTest {
         assertEquals(new Message.Refused(Refusal.JOIN_BUSY), nextMessage(bob).message(), "the refusal arrives");
     }
 
+    /** A lost player removed while their line only went silent hears it once they are back. */
+    @Test
+    void aPlayerRemovedWhileSilentIsToldOnceTheyAreBack() throws Exception {
+        FakeSteam.Port[] port = new FakeSteam.Port[1];
+        SteamNode h = SteamNode.host(() -> port[0] = steam.port(1), 4, 300);
+        nodes.add(h);
+        waitFor("the lobby", () -> h.lobby() != 0);
+        SteamNode bob = join(2, h.lobby());
+        next(bob, e -> e instanceof Node.Event.Connected);
+        int peer = ((Node.Event.Connected) next(h, e -> e instanceof Node.Event.Connected)).peer();
+        bob.send(Node.HOST, hello("Bob"));
+        assertEquals(hello("Bob"), nextMessage(h).message());
+        h.send(peer, new Message.Start(false));
+        assertEquals(new Message.Start(false), nextMessage(bob).message());
+        steam.down(2, true);
+        h.send(peer, new Message.Refused(Refusal.REMOVED));
+        h.disconnect(peer);
+        Thread.sleep(1_000); // well past the limit a line that is up ends at
+        assertTrue(port[0].inSession(2), "the notice still waits for Bob");
+        steam.down(2, false);
+        assertEquals(new Message.Refused(Refusal.REMOVED), nextMessage(bob).message());
+        assertNoMessage(h);
+    }
+
     /** A dropped peer gets what was sent to it; its Steam session closes once it leaves the lobby. */
     @Test
     void aDroppedPeerGetsItsRefusalAndItsSessionClosesWhenItLeaves() throws Exception {

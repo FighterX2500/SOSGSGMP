@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 import sosgsgmp.setup.TitlesMode;
 
@@ -25,9 +26,11 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
      * slot again (they may join the running game again as a new player: a new entry of the same key,
      * {@link Campaign#adding}), and whether that was by elimination (SOS-111): only they may come back, to watch, and no
      * resume waits for them. A frozen player
-     * (spec §11 Freezing a player, SOS-194) left with their city kept: no resume waits for them, and they may come back.
+     * (spec §11 Freezing a player) left with their city kept: no resume waits for them, and they may come back,
+     * from {@code save}: the last campaign save their PC made before they froze, whose number a later save of an
+     * abandoned line of the campaign may exceed. 0 for a player who isn't frozen, or froze before this was kept.
      */
-    public record Player(long key, String name, int slot, boolean removed, boolean eliminated, boolean frozen) {
+    public record Player(long key, String name, int slot, boolean removed, boolean eliminated, boolean frozen, int save) {
         public Player {
             if (name == null || name.isEmpty())
                 throw new IllegalArgumentException("SOSGSGMP: a campaign player without a name (slot " + slot + ")");
@@ -35,6 +38,13 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
                 throw new IllegalArgumentException("SOSGSGMP: campaign player " + name + " in slot " + slot);
             if (frozen && removed)
                 throw new IllegalArgumentException("SOSGSGMP: campaign player " + name + " both frozen and removed");
+            if (save < 0 || save > 0 && !frozen)
+                throw new IllegalArgumentException("SOSGSGMP: campaign player " + name + " comes back from save " + save);
+        }
+
+        /** A player frozen or not, whose save to come back from isn't known. */
+        public Player(long key, String name, int slot, boolean removed, boolean eliminated, boolean frozen) {
+            this(key, name, slot, removed, eliminated, frozen, 0);
         }
 
         /** A player still in the campaign. */
@@ -117,11 +127,15 @@ public record Campaign(long id, String name, int seed, String difficulty, List<P
         return new Campaign(id, name, seed, difficulty, now, titles);
     }
 
-    /** This campaign with the players in {@code slots} frozen (spec §11 Freezing a player, SOS-194). */
-    public Campaign freezing(Collection<Integer> slots) {
+    /**
+     * This campaign with the players in {@code slots} frozen (spec §11 Freezing a player). {@code saveOf}: by
+     * slot, the last campaign save that player's PC made, or 0.
+     */
+    public Campaign freezing(Collection<Integer> slots, IntUnaryOperator saveOf) {
         List<Player> now = new ArrayList<>(players.size());
         for (Player p : players)
-            now.add(slots.contains(p.slot()) && !p.removed() ? new Player(p.key(), p.name(), p.slot(), false, false, true) : p);
+            now.add(slots.contains(p.slot()) && !p.removed()
+                    ? new Player(p.key(), p.name(), p.slot(), false, false, true, saveOf.applyAsInt(p.slot())) : p);
         return new Campaign(id, name, seed, difficulty, now, titles);
     }
 
