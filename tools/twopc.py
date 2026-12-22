@@ -270,7 +270,8 @@ def main():
     ap.add_argument("--no-joiner", action="store_true", help="with --resume: the second PC's joiner isn't started")
     ap.add_argument("--players", type=int, default=0, help="the host starts with this many players (default: every PC started)")
     ap.add_argument("--start-after", type=int, default=0, help="the host keeps the lobby open this many seconds first")
-    ap.add_argument("--crash", default="", help="'remote:STEP' or 'local:STEP': that joiner's game stops dead at STEP (SOS-65)")
+    ap.add_argument("--crash", default="", help="'remote:STEP' or 'local:STEP': that joiner's game stops dead at STEP; 'view' for STEP: as"
+                         " another player's view of its city comes, before they have the city (with --cmd ... view)")
     ap.add_argument("--on-gone", choices=("continue", "freeze", "return"), default="continue",
                     help="the host's choice when a player left: continue without them, freeze them (SOS-194), or return"
                          " to the last save")
@@ -391,7 +392,7 @@ def main():
                         or freeze_who == "local" and not args.local_joiner or freeze_who == "remote" and args.no_joiner):
         fail("--freeze needs 'remote:STEP' (with a joiner) or 'local:STEP' (with --local-joiner)")
     crash_who, _, crash_at = args.crash.partition(":")
-    if args.crash and (crash_who not in ("remote", "local") or not crash_at.isdigit()
+    if args.crash and (crash_who not in ("remote", "local") or not (crash_at.isdigit() or crash_at == "view")
                        or crash_who == "local" and not args.local_joiner or crash_who == "remote" and args.no_joiner):
         fail("--crash is remote:STEP or local:STEP, for a joiner that is started")
     if args.rejoin >= 0 and freeze_who != "local" and not (args.resume and args.local_joiner) and not args.crash:
@@ -650,7 +651,7 @@ def main():
     if args.crash and args.rejoin >= 0:
         sys.exit(0 if crash_rejoin_verdict(evs, done, "join" if crash_who == "remote" else "local") else 1)
     if args.crash:
-        sys.exit(0 if gone_verdict(args, evs, done, local, crash_who, int(crash_at)) else 1)
+        sys.exit(0 if gone_verdict(args, evs, done, local, crash_who, int(crash_at) if crash_at.isdigit() else None) else 1)
     if args.rejoin >= 0:
         sys.exit(0 if rejoin_verdict(evs, done, args.resume, args.on_missing == "freeze") else 1)
     if args.freeze:

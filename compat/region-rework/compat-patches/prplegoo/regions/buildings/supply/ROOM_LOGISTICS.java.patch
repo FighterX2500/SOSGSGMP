@@ -1,7 +1,12 @@
 --- a/prplegoo/regions/buildings/supply/ROOM_LOGISTICS.java
 +++ b/prplegoo/regions/buildings/supply/ROOM_LOGISTICS.java
-@@ -98,2 +98,12 @@
+@@ -72,2 +72,3 @@
+ 		cache.clear();
++		cache.sent.clear(); // SOSGSGMP-RR: a new city sent nothing: a joining player's starts in a copy of the host's game
+ 		tally.clear();
+@@ -97,2 +98,12 @@
  	
++	
 +	/** SOSGSGMP-RR: the city's supply deliveries in total, for the city's save (Region rework's script save). */
 +	public sosgsgmp.rr.state.SupplySent supplySent() {
 +		return cache.sent;
@@ -11,5 +16,4 @@
 +	public int deliver(RESOURCE res, int am) {
 +		return cache.deliver(res, am);
 +	}
-+	
- 	public int goReserve(int mx, int my, ShortCoo coo) {
+ 	

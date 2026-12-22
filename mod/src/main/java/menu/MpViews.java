@@ -111,7 +111,7 @@ final class MpViews {
 	 */
 	private void divisions(int local) {
 		int every = engine.hashInterval();
-		for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
 			View v = engine.view(slot);
 			if (v == null || v.battle() || !v.frozen() || v.viewer != local && v.owner != local)
 				continue;
@@ -129,7 +129,7 @@ final class MpViews {
 
 	/** Every view's state as this PC sees it, into the playtest log when it changes: the freeze, the thaw, the reloads. */
 	private void watch() {
-		for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
 			View v = engine.view(slot);
 			int state = v == null ? -1 : v.state();
 			if (v == watched[slot] && state == watchedStates[slot])
@@ -155,7 +155,7 @@ final class MpViews {
 	// ---------------------------------------------------------------- the host
 
 	private void host(ViewRequests r) {
-		for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
 			View v = engine.view(slot);
 			if (v != null && v.state() != View.ENDED && v.state() != View.CANCELLED)
 				r.opened(v.viewer, v.owner);
@@ -214,7 +214,7 @@ final class MpViews {
 		if (out != null) {
 			int sent = 0;
 			// an assault's viewers all freeze at one step, and every viewer already here loads it again (SOS-151)
-			for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++) {
+			for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
 				View v = engine.view(slot);
 				if (v != null && v.owner == local && v.frozen() && (v.freeze == engine.step() || v.rejoinAt() == engine.step())) {
 					r.city(v.viewer, engine.step(), out);
@@ -227,7 +227,7 @@ final class MpViews {
 			if (sent == 0)
 				throw new IllegalStateException("SOSGSGMP: the engine handed out a city at step " + engine.step() + " for no view");
 		}
-		for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
 			View v = engine.view(slot);
 			if (v == null || v.owner != local)
 				continue;
@@ -266,20 +266,16 @@ final class MpViews {
 		}
 		int local = r.local();
 		View v = engine.view(local);
-		boolean open = v != null && v.state() != View.ENDED && v.state() != View.CANCELLED; // the engine keeps an ended view
-		byte[] hashes = r.takeHashes(open, engine.viewingHere());
 		if (v == null)
 			return;
 		if (v != seen) {
 			seen = v;
 			seenState = -1;
 			closeSent = caughtUpLogged = desyncLogged = false;
-			r.dropTape();
-			r.takeHashes(false, false); // late pieces of an older view: this one's come after its freeze
 		}
 		if (v.state() == View.LOADING && engine.step() == v.freeze) {
 			loading(v);
-			byte[] city = r.takeCity(v.freeze);
+			byte[] city = r.takeFirstCity(v.freeze);
 			if (city != null) {
 				engine.viewIn(city);
 				log.line("viewin: " + name(v.owner) + "'s city, " + city.length + " bytes, loading at step " + engine.step());
@@ -295,6 +291,7 @@ final class MpViews {
 		if (engine.viewingHere()) {
 			for (byte[] t = r.takeTape(); t != null; t = r.takeTape())
 				engine.viewTapeIn(t);
+			byte[] hashes = r.takeHashes(); // over a slow link they wait here from the city on, while it loads
 			if (hashes.length > 0)
 				engine.viewHashIn(hashes);
 			limits(r, v);
@@ -326,7 +323,7 @@ final class MpViews {
 	/** The players whose view of the same owner froze at {@code v}'s rejoin step; empty for none (a restart). */
 	private String joined(View v) {
 		StringBuilder names = new StringBuilder();
-		for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
 			View o = engine.view(slot);
 			if (o != null && o != v && o.owner == v.owner && o.freeze == v.rejoinAt()) {
 				if (names.length() > 0)
@@ -420,6 +417,8 @@ final class MpViews {
 					+ ", thawed at step " + v.thaw());
 			if (v.why() != View.CLOSED)
 				message(ended(v));
+		} else if (v.state() == View.RUNNING && !v.loaded()) {
+			log.line("viewlost: " + name(v.owner) + "'s PC went before its city came; this PC's own city runs on at step " + engine.step());
 		} else if (v.state() == View.RUNNING && was == View.LOADING) {
 			log.line(String.format(Locale.ROOT, "viewloaded: %s's city at step %d, the load took %.0f ms", name(v.owner),
 					engine.step(), engine.lastViewLoadMs()));
@@ -502,7 +501,7 @@ final class MpViews {
 			return BATTLE;
 		if (open(engine.view(local)))
 			return VIEWING;
-		for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++) {
 			View v = engine.view(slot);
 			if (open(v) && v.owner == local)
 				return VIEWED;
