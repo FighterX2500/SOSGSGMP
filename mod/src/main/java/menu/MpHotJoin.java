@@ -156,18 +156,23 @@ final class MpHotJoin {
 		phase = Phase.PICKING;
 	}
 
-	/** The phase's save failed: it is made again, or, after {@link #SAVE_TRIES} in a row, the joining PC is told and goes. */
+	/** The phase's save failed: it is made again, unless the join ends. */
 	private void saveAgain(String why) {
-		failedSaves++;
-		log.line("hot-join: " + why + (failedSaves < SAVE_TRIES ? "; saving again" : "; the join ends"));
-		if (failedSaves < SAVE_TRIES) {
+		if (!endAfterFailures(why))
 			saveDue = true;
-			return;
-		}
+	}
+
+	/** Counts a failed save; after {@link #SAVE_TRIES} in a row the joining PC is told and goes. Whether the join ended. */
+	private boolean endAfterFailures(String why) {
+		failedSaves++;
+		log.line("hot-join: " + why + (failedSaves < SAVE_TRIES ? "" : "; the join ends"));
+		if (failedSaves < SAVE_TRIES)
+			return false;
 		String name = setup.joining();
 		setup.endJoin(Refusal.NOT_SAVED);
 		setup.say(name + " can't join: the campaign couldn't be saved.");
 		reset("no save");
+		return true;
 	}
 
 	/** The newcomer's pick, checked on the live world; a good one orders the founding save. */
@@ -197,11 +202,13 @@ final class MpHotJoin {
 		boolean returning = setup.joinReturning();
 		byte[] rejoinFiles = returning ? saves.takeRejoinFiles() : null;
 		if (!d.outcome().isEmpty() || d.file() == null || returning && rejoinFiles == null) {
+			String why = "the founding save " + d.number() + " failed: " + d.outcome();
 			if (returning) { // nothing for the returning PC to press: the save is made again
-				saveAgain("the founding save " + d.number() + " failed: " + d.outcome());
+				saveAgain(why);
 				return;
 			}
-			log.line("hot-join: the founding save " + d.number() + " failed: " + d.outcome());
+			if (endAfterFailures(why))
+				return;
 			setup.answerJoinPick("Not every game could save (" + d.outcome() + "). Press Ready again.");
 			phase = Phase.PICKING;
 			return;

@@ -161,9 +161,9 @@ final class MpSaves {
 	private boolean canSaveClosingViews(boolean spectatorsToo) {
 		if (saveRefusal() != null)
 			return false;
+		closingViews = true; // until the save is ordered: it may still wait for the unpause, and no view opens before it
 		if (!engine.viewOpen(spectatorsToo))
 			return true;
-		closingViews = true;
 		ViewRequests views = setup.views();
 		for (int slot = 0; slot < closing.length; slot++) {
 			View v = engine.view(slot);
