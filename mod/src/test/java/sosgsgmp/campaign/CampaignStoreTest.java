@@ -36,6 +36,16 @@ public class CampaignStoreTest {
     }
 
     @Test
+    void theReportsCopyNamesNoPlayerKey() {
+        CampaignRecord r = record(3, CampaignRecord.Kind.AUTO, 1_700_000_000_000L);
+        String report = r.toReport();
+        assertFalse(report.contains(".key="));
+        for (Campaign.Player p : r.campaign().players())
+            assertFalse(report.contains(Long.toHexString(p.key())), p.name());
+        assertEquals(r.toText().replaceAll("player\\.\\d+\\.key=.*\n", ""), report, "all the rest");
+    }
+
+    @Test
     void aRemovedPlayerStaysListedAndIsKeptByTheRecord() {
         Campaign c = CAMPAIGN_FOR_TESTS.removing(java.util.Set.of(0));
         assertEquals(List.of(new Campaign.Player(-5, "Ann", 0, true), CAMPAIGN_FOR_TESTS.players().get(1)), c.players());

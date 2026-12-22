@@ -988,7 +988,11 @@ def seed_campaign(data, seed):
     home = data / "sosgsgmp"
     (home / "campaigns").mkdir(parents=True, exist_ok=True)
     (home / "saves").mkdir(parents=True, exist_ok=True)
-    shutil.copy2(rec, home / "campaigns" / rec.name)
+    text = rec.read_text(encoding="utf-8")
+    if ".key=" not in text:  # a joining player's record in the host's reports names no keys: the host's own does
+        host = REAL / "sosgsgmp" / "campaigns" / rec.name
+        text += "".join(l + "\n" for l in host.read_text(encoding="utf-8").splitlines() if re.match(r"player\.\d+\.key=", l))
+    (home / "campaigns" / rec.name).write_text(text, encoding="utf-8", newline="\n")
     shutil.copy2(save, home / "saves" / save.name)
     signed = key - (1 << 64) if key >= 1 << 63 else key
     (home / "lobby.properties").write_text("format=1\nplayerKey=%d\n" % signed, encoding="utf-8")

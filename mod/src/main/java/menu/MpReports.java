@@ -10,6 +10,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.HashSet;
 import java.util.Set;
 
+import sosgsgmp.campaign.CampaignRecord;
 import sosgsgmp.campaign.DataLayout;
 import sosgsgmp.game.DataFolders;
 import sosgsgmp.lobby.LobbyPrefs;
@@ -142,14 +143,17 @@ final class MpReports {
 		return n;
 	}
 
-	/** A joining PC saved the campaign: the save and its record go to the host after what waits. */
-	void saved(Path save, Path record) {
+	/**
+	 * A joining PC saved the campaign: the save and its record {@code r}, without the players' keys, go to the host after
+	 * what waits, the record under its file's name {@code record}.
+	 */
+	void saved(Path save, CampaignRecord r, String record) {
 		if (outbox == null)
 			return;
 		add(save, () -> {
 		});
-		add(record, () -> {
-		});
+		outbox.add(record, r.toReport().getBytes(StandardCharsets.UTF_8), () -> {
+		}); // a few hundred bytes: never too large
 	}
 
 	private void add(Path file, Runnable done) {
@@ -160,12 +164,12 @@ final class MpReports {
 		}
 	}
 
-	/** Whether this PC's lobby settings let it send reports; on when they can't be read. */
+	/** Whether this PC's lobby settings let it send reports; off when they can't be read, as they may say so. */
 	private boolean on() {
 		try {
 			return LobbyPrefs.load(layout.lobbyPrefsToRead()).reports;
 		} catch (IOException e) {
-			return true;
+			return false;
 		}
 	}
 

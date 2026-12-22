@@ -315,8 +315,9 @@ final class MpSaves {
 				hash = game.worldHash();
 				int slot = setup.factions().slotOf(setup.localPlayerId());
 				// this engine's saves hold every playing human's last report: a resume can freeze a missing player (SOSDET 0021)
-				store.write(new CampaignRecord(order.campaign(), order.number(), order.kind(), System.currentTimeMillis(), slot,
-						file, hash, true));
+				CampaignRecord record = new CampaignRecord(order.campaign(), order.number(), order.kind(), System.currentTimeMillis(),
+						slot, file, hash, true);
+				store.write(record);
 				if (order.keep() > 0)
 					for (CampaignRecord gone : store.rotate(order.campaign().id(), order.keep(), goodAuto))
 						game.deleteSave(gone.file());
@@ -327,7 +328,7 @@ final class MpSaves {
 					rejoinFiles = game.rejoinOut();
 					log.line("save " + order.number() + ": the rejoin's files, " + rejoinFiles.length + " bytes");
 				}
-				reports.saved(game.savePath(file), store.recordFile(order.campaign().id(), order.number()));
+				reports.saved(game.savePath(file), record, store.recordFile(order.campaign().id(), order.number()).getFileName().toString());
 			} catch (RuntimeException e) {
 				// the save's own boundary: every PC reports, so the host releases the hold and names this PC's problem
 				log.error("save " + order.number() + " failed", e);

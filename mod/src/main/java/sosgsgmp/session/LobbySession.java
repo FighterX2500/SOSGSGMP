@@ -2,6 +2,7 @@ package sosgsgmp.session;
 
 import java.util.List;
 
+import sosgsgmp.campaign.Campaign;
 import sosgsgmp.lobby.LobbyPlayer;
 import sosgsgmp.lobby.LobbySettings;
 import sosgsgmp.lobby.LobbyState;
@@ -44,8 +45,15 @@ public interface LobbySession {
     /** Whether Start Lobby is active on this PC: the host's, with 2 or more players, not yet started. */
     boolean canStart();
 
-    /** The host starts the lobby, removing a resume's missing players. Check {@link #canStart()} first. */
+    /** The host's: a resume's players not in the lobby, whom a start leaves out; empty for a new game or on a joining PC. */
+    default List<Campaign.Player> missing() {
+        return List.of();
+    }
+
+    /** The host starts the lobby with nobody {@link #missing}. Check {@link #canStart()} first. */
     default void start() {
+        if (!missing().isEmpty())
+            throw new IllegalStateException("SOSGSGMP: a start without " + missing() + " needs the host's word on them");
         start(false);
     }
 

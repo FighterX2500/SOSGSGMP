@@ -55,6 +55,15 @@ public record CampaignRecord(Campaign campaign, int number, Kind kind, long time
     }
 
     public String toText() {
+        return text(true);
+    }
+
+    /** As {@link #toText} without the players' keys, which stand for who they are: for the host's reports (spec §11). */
+    public String toReport() {
+        return text(false);
+    }
+
+    private String text(boolean keys) {
         StringBuilder b = new StringBuilder();
         line(b, "format", FORMAT);
         line(b, "campaign", Long.toHexString(campaign.id()));
@@ -65,7 +74,8 @@ public record CampaignRecord(Campaign campaign, int number, Kind kind, long time
         line(b, "players", campaign.players().size());
         for (int i = 0; i < campaign.players().size(); i++) {
             Campaign.Player p = campaign.players().get(i);
-            line(b, "player." + i + ".key", Long.toHexString(p.key()));
+            if (keys)
+                line(b, "player." + i + ".key", Long.toHexString(p.key()));
             line(b, "player." + i + ".name", p.name());
             line(b, "player." + i + ".slot", p.slot());
             line(b, "player." + i + ".removed", p.removed());

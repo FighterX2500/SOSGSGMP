@@ -13,6 +13,7 @@ import snake2d.util.datatypes.COORDINATE;
 import snake2d.util.gui.GuiSection;
 import snake2d.util.gui.clickable.CLICKABLE;
 import snake2d.util.gui.renderable.RENDEROBJ;
+import sosgsgmp.campaign.Campaign;
 import sosgsgmp.campaign.CampaignRecord;
 import sosgsgmp.lobby.LobbyPlayer;
 import sosgsgmp.game.DataFolders;
@@ -51,6 +52,8 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 	private WorldGenAdapter world;
 	/** A resume's own save on this PC, once the lobby's settings name it (SOS-64); null for a new game. */
 	private CampaignRecord resumed;
+	/** The missing players the open Start question names. */
+	private List<Campaign.Player> startWithout = List.of();
 	/** Why this PC left a resume lobby by itself: it lacks the save. Null otherwise. */
 	private String resumeProblem;
 	/** A frozen player's PC coming back into the running game (SOS-195): no snapshot; the host's restart, then its own save. */
@@ -102,11 +105,10 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			protected void clickA() {
 				if (!session.canStart())
 					return;
-				LobbySettings ls = session.settings();
-				if (ls != null && ls.resume() != null && !missing(ls.resume(), session.players()).isEmpty())
-					askStart(ls.resume());
-				else
+				if (session.missing().isEmpty())
 					session.start();
+				else
+					askStart();
 			}
 
 			@Override
@@ -240,9 +242,10 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 	}
 
 	/** The host's Start with players of the resume missing: the question, Freeze them only for a save that can freeze. */
-	private void askStart(LobbySettings.Resume r) {
+	private void askStart() {
 		boolean canFreeze = resumed != null && resumed.lastReports();
-		startQuestion.clear().add("Start without ").add(missing(r, session.players())).add("?");
+		startWithout = session.missing();
+		startQuestion.clear().add("Start without ").add(names(startWithout)).add("?");
 		startQuestion.adjustWidth();
 		startInfo.clear().add(canFreeze ? FREEZE_INFO : OLD_SAVE_INFO);
 		startAsk = canFreeze ? startAskFreeze : startAskRemove;
@@ -251,8 +254,12 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 	/** The question's answer: the lobby starts, its missing players frozen or removed on every PC. */
 	private void startWithout(boolean freeze) {
 		startAsk = null;
-		if (session != null && session.canStart())
+		if (session == null || !session.canStart())
+			return;
+		if (session.missing().equals(startWithout))
 			session.start(freeze);
+		else if (!session.missing().isEmpty()) // someone came or went since the question: it names who is missing now
+			askStart();
 	}
 
 	/** Leave and Escape come here. A lobby already closed has nothing to leave: it goes back at once. */
@@ -467,8 +474,8 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 					: session.running()
 					? "The game is under way. The host is asked whether you can join it with a city-state of your own."
 					: !session.isHost() ? "Waiting for the host to start."
-					: ls != null && ls.resume() != null && !missing(ls.resume(), players).isEmpty()
-							? "Still missing: " + missing(ls.resume(), players) + (resumed != null && resumed.lastReports()
+					: !session.missing().isEmpty()
+							? "Still missing: " + names(session.missing()) + (resumed != null && resumed.lastReports()
 									? ". Wait for them, or start without them: you choose then whether they are frozen or removed."
 									: ". Wait for them, or start now: they are removed from the campaign, and can join its game again only as a new player.")
 							: session.canStart() ? "Start the lobby when everyone is in." : "Waiting for players. Start needs 2 or more.");
@@ -481,16 +488,10 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 		}
 	}
 
-	/** The campaign's players not in the lobby yet, by name. */
-	private static String missing(LobbySettings.Resume r, List<LobbyPlayer> in) {
+	private static String names(List<Campaign.Player> players) {
 		StringBuilder b = new StringBuilder();
-		for (var p : r.campaign().playing()) {
-			boolean here = false;
-			for (LobbyPlayer l : in)
-				here |= l.name().equals(p.name());
-			if (!here)
-				b.append(b.length() == 0 ? "" : ", ").append(p.name());
-		}
+		for (Campaign.Player p : players)
+			b.append(b.length() == 0 ? "" : ", ").append(p.name());
 		return b.toString();
 	}
 

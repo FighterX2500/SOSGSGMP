@@ -176,10 +176,16 @@ final class MpMenu {
 
 	private static LobbyPrefs loadPrefs(Path file) {
 		try {
-			return LobbyPrefs.load(file);
+			LobbyPrefs p = LobbyPrefs.load(file);
+			if (!p.damaged.isEmpty())
+				LOG.err("SOSGSGMP: " + file + " has settings that can't be read, now at their defaults: " + p.damaged
+						+ "; the file as it was: " + LobbyPrefs.keepDamaged(file));
+			return p;
 		} catch (IOException e) {
-			LOG.err("SOSGSGMP: can't read " + file + ", using defaults: " + e.getMessage());
-			return LobbyPrefs.defaults();
+			LOG.err("SOSGSGMP: can't read " + file + ", using defaults: " + e);
+			LobbyPrefs p = LobbyPrefs.defaults();
+			p.keyIsNew = false; // not saved at once: the file may only be locked now, and it holds who this player is
+			return p;
 		}
 	}
 
