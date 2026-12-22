@@ -862,6 +862,39 @@ final class MpAutopilotCommands {
 			}
 			return b.toString();
 		}
+		case "garrisonkit": { // per garrison division, the share of its target of each piece it would carry into a battle / the share the city has now; "garrisonkit max" sets every piece in use to its most
+			LIST<settlement.stats.equip.EquipBattle> equip = STATS.EQUIP().BATTLE_ALL();
+			int n = equip.size();
+			double[] have = new double[n], need = new double[n];
+			for (ENTITY e : SETT.ENTITIES().getAllEnts())
+				if (e instanceof Humanoid h && !e.isRemoved() && h.division() != null && h.division().army() == GAME.ARMIES().player())
+					for (int k = 0; k < n; k++) {
+						have[k] += equip.get(k).stat().indu().get(h.indu());
+						need[k] += equip.get(k).target(h.division());
+					}
+			if (a.length > 1) {
+				int set = 0;
+				for (Div d : GAME.ARMIES().player().divisions())
+					for (settlement.stats.equip.EquipBattle e : equip)
+						if (d.menNrOf() > 0 && e.target(d) > 0) {
+							e.targetSet(d, e.max());
+							set++;
+						}
+				return set + " targets set, each a command";
+			}
+			StringBuilder b = new StringBuilder("garrisonkit:");
+			for (world.army.WDIV w : world.region.RD.MILITARY().divisions(FACTIONS.player().capitolRegion())) {
+				b.append(" [").append(w.name()).append(" men ").append(w.men());
+				for (int k = 0; k < n; k++) {
+					double target = w.target().equip(equip.get(k));
+					if (target > 0)
+						b.append(' ').append(equip.get(k).resource().key).append(String.format(Locale.ROOT, " %.2f/%.2f", w.equip(equip.get(k)) / target,
+								Math.min(1, (have[k] + SETT.ROOMS().STOCKPILE.tally().amountReservable.get(equip.get(k).resource())) / need[k])));
+				}
+				b.append(']');
+			}
+			return b.toString();
+		}
 		case "stationkit": { // a stationed army's kit in this city (or division N's): per training the division's target / its soldiers' mean, per equipment its target / their total
 			int only = a.length > 1 ? Integer.parseInt(a[1]) : -1;
 			LIST<settlement.stats.colls.StatsBattle.StatTraining> training = STATS.BATTLE().TRAINING_ALL;
