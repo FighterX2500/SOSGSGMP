@@ -67,19 +67,21 @@ final class MpSaves {
 	/** The step of this PC's last save. */
 	private long savedStep = -1;
 	/**
-	 * The newest autosave every PC made in this session, kept past the autosave slots, or CampaignStore.NO_SAVE: saves a
-	 * PC couldn't make never push out the last one a resume can use (SOS-229).
+	 * The newest autosave every PC has, kept past the autosave slots, or CampaignStore.NO_SAVE: this session's, or the
+	 * save it resumed until it made one. Saves a PC couldn't make never push out the last one a resume can use.
 	 */
-	private int goodAuto = CampaignStore.NO_SAVE;
+	private int goodAuto;
 	/** Host: real time the world ran unpaused since the last save, as vanilla's autosave counts it (SOS-229). */
 	private final AutosaveClock autoClock = new AutosaveClock();
 
-	MpSaves(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpLog log, MpReports reports) {
+	/** {@code resumed}: the save every PC started this session from, or CampaignStore.NO_SAVE for a new game. */
+	MpSaves(SetupSession setup, EnginePlay engine, WorldSetupAdapter game, MpLog log, MpReports reports, int resumed) {
 		this.setup = setup;
 		this.engine = engine;
 		this.game = game;
 		this.log = log;
 		this.reports = reports;
+		this.goodAuto = resumed;
 	}
 
 	/** This PC's campaign records, in its data folder (an older version's read too, SOS-155). */

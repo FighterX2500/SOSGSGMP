@@ -10,6 +10,7 @@ import game.save.GameLoader;
 import snake2d.CORE_STATE;
 import sosgsgmp.campaign.Campaign;
 import sosgsgmp.campaign.CampaignRecord;
+import sosgsgmp.campaign.CampaignStore;
 import sosgsgmp.game.EnginePlay;
 import sosgsgmp.game.WorldSetupAdapter;
 import sosgsgmp.lobby.LobbyPlayer;
@@ -155,7 +156,8 @@ public final class MpWorldLoad implements CORE_STATE.Constructor {
 			autopilot.roads(game.activeEntries());
 		}
 		MpReports reports = new MpReports(setup, log);
-		MpSaves saves = new MpSaves(setup, engine, game, log, reports);
+		MpSaves saves = new MpSaves(setup, engine, game, log, reports,
+				resumed == null ? CampaignStore.NO_SAVE : restart != null ? restart.number() : resumed.number());
 		MpExit exit = new MpExit(setup, engine, game, saves, log);
 		MpPlay play = new MpPlay(setup, engine, game, log, saves, exit, reports);
 		GAME.addAfterUpdate(play);

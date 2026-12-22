@@ -5,6 +5,7 @@ import java.util.List;
 import sosgsgmp.campaign.Campaign;
 import sosgsgmp.lobby.LobbyPlayer;
 import sosgsgmp.lobby.LobbySettings;
+import sosgsgmp.net.Message;
 import sosgsgmp.lobby.LobbyState;
 import sosgsgmp.log.SessionLog;
 import sosgsgmp.setup.FactionWorld;
@@ -28,7 +29,12 @@ public interface LobbySession {
 
     /** With {@link #running}: this PC's player is frozen in the campaign, and the host is asked whether they come back (SOS-195). */
     default boolean returning() {
-        return false;
+        return comeBack() != null;
+    }
+
+    /** With {@link #returning}: what this PC's player comes back to; null otherwise. */
+    default Message.ComeBack comeBack() {
+        return null;
     }
 
     /** Everyone in the lobby, the host first; empty until a joining PC is welcomed. */

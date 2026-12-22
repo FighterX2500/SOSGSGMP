@@ -1456,6 +1456,7 @@ class LoopbackSetupTest {
         cid.saved(1, 9, null);
         playUntil("the save done at Bob", () -> bob.takeSaveDone(1) != null);
         assertTrue(host.campaign().inSlot(1).frozen(), "the next save keeps Bob frozen");
+        assertEquals(1, host.campaign().inSlot(1).save(), "and that he comes back from this one");
         assertFalse(host.campaign().inSlot(2).frozen());
         assertEquals(bobId, host.takeFrozenLeaver());
         assertEquals(-1, host.takeFrozenLeaver(), "once");
@@ -1560,6 +1561,7 @@ class LoopbackSetupTest {
         });
         assertTrue(host.joinReturning());
         assertTrue(jc.returning(), "Cid hears that he comes back");
+        assertEquals(new Message.ComeBack(host.campaign().id(), 2, 0), jc.comeBack());
         host.answerJoin(null);
         playUntil("Cid let in", () -> {
             jc.update();
@@ -1890,7 +1892,7 @@ class LoopbackSetupTest {
             return "Cid".equals(host.joinAsk()) && jc.running();
         });
         assertTrue(host.joinReturning(), "Cid comes back from his freeze");
-        assertTrue(jc.returning());
+        assertEquals(new Message.ComeBack(c.id(), 2, 3), jc.comeBack(), "from the save the host resumed");
     }
 
     /** A resume started with Remove them: as before, Cid is removed, and his hello in play is a new player's. */

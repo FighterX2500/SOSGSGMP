@@ -175,7 +175,8 @@ final class MpGone {
 	/** Host: why Freeze them can't freeze the players gone now, or null when it can. */
 	private String freezeRefusal(Departures d) {
 		for (Departures.Gone g : d.gone()) {
-			String r = engine.freezeRefusal(g.slot());
+			String r = setup.canComeBack(g.slot()) ? engine.freezeRefusal(g.slot())
+					: "Their PC has no campaign save yet, so there would be no city to come back to.";
 			if (r != null)
 				return g.name() + " can't be frozen now: " + r;
 		}

@@ -6,6 +6,7 @@ import java.util.List;
 import init.constant.C;
 import init.sprite.UI.UI;
 import menu.GUI.COLORS;
+import snake2d.LOG;
 import snake2d.SPRITE_RENDERER;
 import snake2d.util.color.COLOR;
 import snake2d.util.color.OPACITY;
@@ -309,6 +310,7 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			session.update();
 			log.frame();
 			findResumed();
+			findComeBack();
 			refresh();
 			steamFailure();
 			if (mp.autopilot != null)
@@ -343,6 +345,26 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 		}
 		resumeProblem = "You don't have save " + r.number() + " of " + r.campaign().name()
 				+ (own == null ? "." : ": its game save is gone from the saves folder.");
+		session.leave();
+	}
+
+	/**
+	 * A frozen player coming back (spec §11 Freezing a player): this PC's save their city froze in, looked up before the
+	 * host answers. A PC without it, or an older one, has no city to come back with: it leaves, saying why.
+	 */
+	private void findComeBack() {
+		Message.ComeBack back = session.comeBack();
+		if (back == null || resumed != null || resumeProblem != null)
+			return;
+		resumed = MpSaves.store().comeBack(back.campaign(), back.slot(), back.save(),
+				r -> Files.exists(DataFolders.layout().save(r.file())));
+		if (resumed != null) {
+			LOG.ln("SOSGSGMP: coming back from this PC's save " + resumed.number() + " (the city froze in save " + back.save() + ")");
+			return;
+		}
+		resumeProblem = (back.save() == 0 ? "This PC has no save of the campaign to come back with."
+				: "Your city froze in save " + back.save() + " of the campaign, and this PC has neither it nor an older one.")
+				+ " Join from the PC you played on.";
 		session.leave();
 	}
 
@@ -394,7 +416,7 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 
 	/**
 	 * A frozen player's PC coming back (SOS-195): once the host's restart is here and its slot map with it, this PC loads
-	 * its own latest save of the campaign, the one its city froze in; every load then reads the host's world.
+	 * its own save its city froze in ({@link #findComeBack}); every load then reads the host's world.
 	 */
 	private void comeBack() {
 		if (restarted == null)
@@ -409,10 +431,9 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 		if (restarted.factions() == null || !restarted.factions().initialized())
 			return;
 		Message.Restart r = restarted.restartInfo();
-		CampaignRecord own = MpSaves.store().latest(r.campaign().id());
-		if (own == null || own.slot() != r.rejoinSlot() || !Files.exists(DataFolders.layout().save(own.file())))
-			throw new IllegalStateException("SOSGSGMP: this PC has no save of " + r.campaign().name() + " in slot "
-					+ r.rejoinSlot() + " to come back from" + (own == null ? "" : " (its latest: save " + own.number() + ")"));
+		CampaignRecord own = resumed;
+		if (own == null || own.slot() != r.rejoinSlot())
+			throw new IllegalStateException("SOSGSGMP: a restart for slot " + r.rejoinSlot() + ", and this PC comes back from " + own);
 		SetupSession next = restarted;
 		restarted = null;
 		leaveMenu(new MpWorldLoad(next, own));
