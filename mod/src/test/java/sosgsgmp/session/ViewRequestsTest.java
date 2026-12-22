@@ -156,20 +156,47 @@ class ViewRequestsTest {
         assertNull(pcs[1].received(0, new Message.ViewHashes(1, bytes)));
     }
 
-    @Test
-    void hashesThatArriveWhileTheViewLoadsWaitForIt() {
-        hashesArrive((byte) 1, (byte) 2); // over a slow link they come right behind the city
-        assertEquals(0, pcs[1].takeHashes(true, false).length);
-        hashesArrive((byte) 3);
-        assertArrayEquals(new byte[] {1, 2, 3}, pcs[1].takeHashes(true, true), "the first piece holds the header");
+    private void cityArrives(long step) {
+        assertNull(pcs[1].received(0, new Message.ViewCity(1, step, 1, 0, new byte[1])));
+    }
+
+    private void tapeArrives(int b) {
+        assertNull(pcs[1].received(0, new Message.ViewTape(1, new byte[] {(byte) b})));
     }
 
     @Test
-    void hashesLeftFromAnEndedViewDontReachTheNextOne() {
+    void hashesThatArriveWhileTheViewLoadsWaitForIt() {
+        cityArrives(900);
+        hashesArrive((byte) 1, (byte) 2); // over a slow link they come right behind the city
+        assertNotNull(pcs[1].takeFirstCity(900));
+        hashesArrive((byte) 3);
+        assertArrayEquals(new byte[] {1, 2, 3}, pcs[1].takeHashes(), "the first piece holds the header");
+    }
+
+    /**
+     * A viewer that stalled: the next view's city, tape and hashes are here before its own game hears that the view began,
+     * right behind what the last one left.
+     */
+    @Test
+    void aViewersPcFarBehindKeepsWhatCameForTheNextViewAndDropsWhatTheLastLeft() {
+        cityArrives(900);
+        assertNotNull(pcs[1].takeFirstCity(900));
         hashesArrive((byte) 1);
-        assertEquals(0, pcs[1].takeHashes(false, false).length);
-        hashesArrive((byte) 2);
-        assertArrayEquals(new byte[] {2}, pcs[1].takeHashes(true, true));
+        tapeArrives(1);
+        assertArrayEquals(new byte[] {1}, pcs[1].takeHashes());
+        assertArrayEquals(new byte[] {1}, pcs[1].takeTape());
+        hashesArrive((byte) 2, (byte) 3); // the last steps, which this PC never took
+        tapeArrives(2);
+        tapeArrives(3);
+        cityArrives(1500);
+        tapeArrives(4);
+        hashesArrive((byte) 4);
+        hashesArrive((byte) 5);
+        assertNull(pcs[1].takeFirstCity(1470), "another step's");
+        assertNotNull(pcs[1].takeFirstCity(1500));
+        assertArrayEquals(new byte[] {4, 5}, pcs[1].takeHashes());
+        assertArrayEquals(new byte[] {4}, pcs[1].takeTape(), "the battle's first step");
+        assertNull(pcs[1].takeTape());
     }
 
     @Test
@@ -265,10 +292,6 @@ class ViewRequestsTest {
         assertArrayEquals(new byte[] {1, 2}, pcs[1].takeTape());
         assertArrayEquals(new byte[] {3}, pcs[1].takeTape());
         assertNull(pcs[1].takeTape());
-        pcs[2].tape(1, new byte[] {4});
-        flush();
-        pcs[1].dropTape();
-        assertNull(pcs[1].takeTape(), "an older watch's tape goes");
     }
 
     @Test

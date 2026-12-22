@@ -217,7 +217,7 @@ final class MpPlay implements ACTION {
 
 	private void spectator() {
 		if (setup.isHost()) {
-			for (int slot = 0; slot < LobbySettings.MAX_PLAYERS; slot++)
+			for (int slot = 0; slot < LobbySettings.MAX_SLOTS; slot++)
 				if (engine.spectator(slot) && !setup.campaign().inSlot(slot).eliminated())
 					setup.eliminated(slot);
 				else if (engine.spectator(slot) && engine.view(slot) == null && engine.peerStep(slot) >= 0

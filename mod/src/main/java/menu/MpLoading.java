@@ -117,7 +117,7 @@ public final class MpLoading {
 	private String joining(View v) {
 		StringBuilder b = new StringBuilder();
 		int n = 0;
-		for (int slot = 0; slot < sosgsgmp.lobby.LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < sosgsgmp.lobby.LobbySettings.MAX_SLOTS; slot++) {
 			View o = engine.view(slot);
 			if (o != null && o.owner == v.owner && o.freeze == v.freeze && o.state() != View.CANCELLED && o.state() != View.ENDED) {
 				b.append(n++ == 0 ? "" : " and ").append(name(o.viewer));
@@ -128,7 +128,7 @@ public final class MpLoading {
 
 	/** True when a view of {@code owner} loads at {@code step}: a player joins, rather than a vote restarting the battle. */
 	private boolean joinsAt(int owner, long step) {
-		for (int slot = 0; slot < sosgsgmp.lobby.LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < sosgsgmp.lobby.LobbySettings.MAX_SLOTS; slot++) {
 			View o = engine.view(slot);
 			if (o != null && o.owner == owner && o.freeze == step && o.state() != View.CANCELLED && o.state() != View.ENDED)
 				return true;
@@ -138,7 +138,7 @@ public final class MpLoading {
 
 	private boolean joiningMany(View v) {
 		int n = 0;
-		for (int slot = 0; slot < sosgsgmp.lobby.LobbySettings.MAX_PLAYERS; slot++) {
+		for (int slot = 0; slot < sosgsgmp.lobby.LobbySettings.MAX_SLOTS; slot++) {
 			View o = engine.view(slot);
 			if (o != null && o.owner == v.owner && o.freeze == v.freeze && o.state() != View.CANCELLED && o.state() != View.ENDED)
 				n++;

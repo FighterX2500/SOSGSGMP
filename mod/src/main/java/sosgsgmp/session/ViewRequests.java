@@ -76,8 +76,18 @@ public final class ViewRequests {
      */
     private final TreeMap<Long, byte[]> done = new TreeMap<>();
     private final ByteArrayOutputStream hashes = new ByteArrayOutputStream();
-    /** The battle's tape, in the pieces it came in: each is whole for the engine (SOS-109). */
+    /** The battle's tape, in the pieces it came in: each is whole for the engine. */
     private final ArrayDeque<byte[]> tape = new ArrayDeque<>();
+    /**
+     * By each city's step, where the hashes and the tape stood as its first piece came: the owner sends a view's after its
+     * city, so what stood before belongs to an older view.
+     */
+    private final TreeMap<Long, Mark> marks = new TreeMap<>();
+    /** The hashes' bytes and the tape's pieces taken so far. */
+    private long hashesTaken, tapeTaken;
+
+    /** A place in the hashes, in bytes, and in the tape, in pieces, both since this PC began to play. */
+    private record Mark(long hashes, long tape) {}
 
     // ---------------------------------------------------------------- this PC as the owner
 
@@ -150,8 +160,28 @@ public final class ViewRequests {
         if (done.isEmpty())
             return null; // every frame of a hold until it comes: nothing boxed
         byte[] c = done.remove(step);
-        if (c != null)
+        if (c != null) {
             done.headMap(step).clear();
+            marks.headMap(step).clear();
+        }
+        return c;
+    }
+
+    /**
+     * As {@link #takeCity} for a view's first city: what an older view left of hashes and tape goes with it. What came for
+     * this one stays, though this PC, behind the others, may only now hear that the view began.
+     */
+    public byte[] takeFirstCity(long step) {
+        byte[] c = takeCity(step);
+        if (c == null)
+            return null;
+        Mark m = marks.get(step);
+        while (tapeTaken < m.tape())
+            takeTape();
+        byte[] h = takeHashes();
+        int old = (int) Math.max(0, m.hashes() - (hashesTaken - h.length));
+        hashes.write(h, old, h.length - old);
+        hashesTaken -= h.length - old;
         return c;
     }
 
@@ -161,28 +191,16 @@ public final class ViewRequests {
             return NONE;
         byte[] h = hashes.toByteArray();
         hashes.reset();
+        hashesTaken += h.length;
         return h;
     }
 
     /** The next piece of the battle's tape, or null. It waits here while this PC loads the battle. */
     public byte[] takeTape() {
-        return tape.poll();
-    }
-
-    /** A new view starts: what is left of an older watch's tape goes. */
-    public void dropTape() {
-        tape.clear();
-    }
-
-    /**
-     * Viewer, every frame: the hashes for the engine, none until the view runs. Over a slow link they arrive right behind
-     * the city, while it loads, and they wait: the first piece holds the stream's header. With no view open, what's left
-     * of the last one goes, so it can't reach the next.
-     */
-    public byte[] takeHashes(boolean viewOpen, boolean running) {
-        if (!viewOpen)
-            hashes.reset();
-        return running ? takeHashes() : NONE;
+        byte[] t = tape.poll();
+        if (t != null)
+            tapeTaken++;
+        return t;
     }
 
     // ---------------------------------------------------------------- the owner's side
@@ -445,6 +463,7 @@ public final class ViewRequests {
             if (c.offset() != 0)
                 return "a city piece at " + c.offset() + " of a view's city that didn't start";
             cityStep = c.step();
+            marks.put(cityStep, new Mark(hashesTaken + hashes.size(), tapeTaken + tape.size()));
             city = new byte[c.total()];
             cityHave = 0;
         }
