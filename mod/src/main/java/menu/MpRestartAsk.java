@@ -16,8 +16,8 @@ import util.gui.misc.GButt;
 final class MpRestartAsk extends MpWindow {
 
 	private static final int WIDTH = 380;
-	private static final String NOTE = "More than half of the players must say Yes; a tie fails. With no answer in 30 seconds"
-			+ " your vote counts as No.";
+	private static final String NOTE = "More than half of the players must say Yes; a tie fails. If you don't answer within 30"
+			+ " seconds, your vote counts as No.";
 	private final long until = System.nanoTime() + RestartTally.ANSWER_MS * 1_000_000L;
 	private final Str left = new Str(32);
 

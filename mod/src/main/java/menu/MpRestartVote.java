@@ -59,7 +59,7 @@ final class MpRestartVote {
 		return new GButt.ButtPanel("Restart battle") {
 			@Override
 			public void hoverInfoGet(GUI_BOX text) {
-				((GBox) text).text("Ask every player to restart this battle from its start. More than half must say Yes within 30"
+				((GBox) text).text("Ask every player to restart this battle from the beginning. More than half must say Yes within 30"
 						+ " seconds.");
 			}
 

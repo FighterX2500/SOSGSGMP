@@ -214,16 +214,16 @@ final class MpGone {
 			return "";
 		boolean someLost = leftCount(d) < d.gone().size();
 		if (!setup.isHost())
-			return who + (someLost ? "The game goes on when they are heard again, unless the host continues without them"
+			return who + (someLost ? "The game goes on when they are back, unless the host continues without them"
 					+ " or returns to the last save." : "Waiting for the host to continue without them, or to return to the"
 					+ " last save.");
 		String refusal = refusal(d);
 		if (someLost) // the window has room for a few lines: the buttons say the rest
-			return who + "The game goes on by itself when they are heard again; you can wait as long as you like."
+			return who + "The game goes on by itself when they are back. You can wait as long as you like."
 					+ (refusal == null ? "" : "\n" + refusal);
-		return who + "Continue without them: they are removed from the campaign; their regions become free and their"
-				+ " armies disband.\nFreeze them: they keep their capital until they come back, as it was at their last"
-				+ " save; their other regions become free.\nReturn to the last save: the session ends, and Load Saved Lobby"
+		return who + "Continue without them: they are removed from the campaign, their regions become free and their"
+				+ " armies disband.\nFreeze them: until they come back, they keep their capital as it was at their last"
+				+ " save. Their other regions become free.\nReturn to the last save: the session ends, and Load Saved Lobby"
 				+ " resumes the campaign with them." + (refusal == null ? "" : "\n" + refusal);
 	}
 
@@ -250,7 +250,7 @@ final class MpGone {
 			LOG.ln("SOSGSGMP: the host is silent for " + silent / 1000 + " s");
 		}
 		String text = "Lost the connection to the host: waiting, " + clock(silent) + ".\nThe game goes on when the host is"
-				+ " back. Leave the game: this PC leaves the session; the host can continue without you or return to the"
+				+ " back. Leave the game: this PC leaves the session, and the host can continue without you or return to the"
 				+ " last save.";
 		if (!text.equals(shownText) || !VIEW.inters().fullScreen.isActivated()) {
 			shownText = text;

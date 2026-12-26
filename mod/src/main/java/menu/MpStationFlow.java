@@ -153,8 +153,8 @@ public final class MpStationFlow {
 	void invaded(int host, String invasion) {
 		String refusal = views.askRefusal(host);
 		if (refusal != null) {
-			setup.chat().notice(invasion + " Your army stationed there fights in their city; " + views.name(host)
-					+ " commands it, since you can't view the city now (" + refusal + ")", host);
+			setup.chat().notice(invasion + " Your army stationed there fights in their city. " + views.name(host)
+					+ " commands it because you can't view the city now. " + refusal, host);
 			decline(host);
 			return;
 		}

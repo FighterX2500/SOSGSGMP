@@ -51,16 +51,16 @@ final class MpPlayerWindow extends ISidePanel {
 	/** Beside vanilla's faction list, whose rows are {@code C.SG*264} wide, in the side panels' width. */
 	private static final int WIDTH = C.MIN_WIDTH - C.SG * 264 - 48;
 	private static final int TAB_WIDTH = 140;
-	private static final String BUY_D = "Buy: what you pay for one item from them on the market, their export price and the toll, as your Import depot lists them. Your tariff on them comes back to your treasury.";
-	private static final String SELL_D = "Sell: what reaches you for one item sold to them on the market, your export price less their tariff on you, as your Export depot's hover shows it. They pay the toll.";
-	private static final String NOT_SOLD = "Their Export depot doesn't take it: they don't sell it.";
-	private static final String NOT_BOUGHT = "Their Import depot doesn't take it: they don't buy it.";
-	private static final String NOT_EXPORTED = "Your Export depot doesn't take it: you don't sell it.";
+	private static final String BUY_D = "Buy: what you pay for one item from them on the market. It is their export price plus the toll, as your Import depot lists them. Your tariff on them comes back to your treasury.";
+	private static final String SELL_D = "Sell: what you get for one item sold to them on the market. It is your export price minus their tariff on you, as your Export depot's hover shows it. They pay the toll.";
+	private static final String NOT_SOLD = "They don't sell it: their Export depot doesn't take it.";
+	private static final String NOT_BOUGHT = "They don't buy it: their Import depot doesn't take it.";
+	private static final String NOT_EXPORTED = "You don't sell it: your Export depot doesn't take it.";
 	private static final String EXPORTED = "Exported";
 	private static final String IMPORTED = "Imported";
 	private static final String[] PERIODS = { "This year", "Last year", "All time" }; // TradeTally's periods, in order
-	private static final String TRADED_D = "Exported: what you sold them on the market; imported: what you bought from them. Items @ the average price in denari, tolls and tariffs settled. Deals don't count.";
-	private static final String NO_BOOSTS = "Another player's boosts come from their city, which runs on their PC: not shown yet.";
+	private static final String TRADED_D = "Exported: what you sold them on the market; imported: what you bought from them. Each line shows items @ the average price in denari, after tolls and tariffs. Deals don't count.";
+	private static final String NO_BOOSTS = "Another player's boosts aren't shown yet: they come from their city, which runs on their PC.";
 
 	private final CLICKABLE.ClickSwitch sw;
 	private final MpPlayerDiplomacy dip;
@@ -154,12 +154,11 @@ final class MpPlayerWindow extends ISidePanel {
 				GBox b = (GBox) text;
 				if (v != null && v.watches(slot)) {
 					b.title("Watch battle");
-					b.text("Join this player's battle against NPCs and watch it live. While you watch, your own city waits"
-							+ " where it stopped.");
+					b.text("Join this player's battle against NPCs and watch it live. While you watch, your own city is paused.");
 				} else {
 					b.title("View city");
-					b.text("Ask to watch this player's city live. They allow or refuse; while you watch, your own city waits"
-							+ " where it stopped.");
+					b.text("Ask to watch this player's city live. They can allow or refuse. While you watch,"
+							+ " your own city is paused.");
 				}
 				if (refusal != null) {
 					b.NL(4);

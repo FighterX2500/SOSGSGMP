@@ -154,11 +154,11 @@ final class MpDeals {
 				continue;
 			String who = name(a.to());
 			lastAnswer = switch (a.outcome()) {
-				case ACCEPTED -> who + " accepted your deal.";
-				case DECLINED -> who + " declined your deal.";
-				case EXPIRED -> "Your deal to " + who + " expired unanswered.";
-				case REFUSED -> "Your deal to " + who + " no longer held when they accepted it, so nothing changed.";
-				case DROPPED -> "Your deal to " + who + " was dropped: they left the game.";
+				case ACCEPTED -> who + " accepted your offer.";
+				case DECLINED -> who + " declined your offer.";
+				case EXPIRED -> "Your offer to " + who + " expired unanswered.";
+				case REFUSED -> "Your offer to " + who + " was no longer valid when they accepted it, so nothing changed.";
+				case DROPPED -> "Your offer to " + who + " was dropped because they left the game.";
 			};
 			LOG.ln("SOSGSGMP: deal " + id + ": " + lastAnswer);
 			setup.chat().notice(lastAnswer);

@@ -253,7 +253,7 @@ final class MpPlay implements ACTION {
 			else if (me >= 0 && PlayerStations.fights(me, slot, (int) n[2]))
 				views.defend(slot, line); // spec §9: a stationed army fights in their city, commanded from a view (SOS-234)
 			else
-				setup.chat().notice(line + " Click here to open their window and View city.", slot);
+				setup.chat().notice(line + " Click here to open their window, then View city to watch.", slot);
 		}
 		List<LobbyPlayer> players = setup.players();
 		for (int i = 0; i < players.size(); i++) { // the log notes each invasion's end, as the world reads it (SOS-143)

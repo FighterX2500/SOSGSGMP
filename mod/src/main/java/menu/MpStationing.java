@@ -27,12 +27,12 @@ final class MpStationing extends GuiSection {
 	private static final String MINE = "Your armies near their capital";
 	private static final String THEIRS = "Their armies stationed at your capital";
 	private static final String STATION_D = "Station this army at their capital. It stays a field army beside their city, eats"
-			+ " its own supplies and defends their capital with them. Moving it ends the stationing.";
-	private static final String SUPPLY_D = "Fill this army's supplies from your own stockpiles, as much as they hold.";
-	private static final String SEND_D = "Send this army away: it stays where it stands, stationed no more.";
+			+ " its own supplies and helps them defend their capital. Moving it ends the stationing.";
+	private static final String SUPPLY_D = "Fill this army's supplies from your own stockpiles, as far as your stock allows.";
+	private static final String SEND_D = "Send this army away. It stays where it stands but is no longer stationed here.";
 	private static final String GIVE_D = "Let them command this army's soldiers in their city. You still command them while"
 			+ " you view the city.";
-	private static final String TAKE_D = "Take back the command of this army's soldiers in their city: only you command them,"
+	private static final String TAKE_D = "Take back command of this army's soldiers in their city. Only you command them,"
 			+ " while you view the city.";
 
 	private final int slot;
@@ -106,7 +106,7 @@ final class MpStationing extends GuiSection {
 
 			@Override
 			public void hoverInfoGet(GUI_BOX text) {
-				explain(text, "Call back", "End this army's stationing: it stays where it stands.",
+				explain(text, "Call back", "End this army's stationing. It stays where it stands.",
 						PlayerStations.endRefusal(PlayerStations.mineNear(slot, k)));
 			}
 		}, row.getLastX1(), row.getLastY1());

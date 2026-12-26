@@ -59,7 +59,7 @@ final class MpDesync {
 			if (h.edit()) { // a gone player's city-state comes off the map (SOS-188): no window, no choice
 				message = null;
 				resyncChosen = setup.isHost();
-				setup.chat().notice("A city-state whose player is gone is removed from the map.");
+				setup.chat().notice("A city-state is being removed from the map because its player is gone.");
 			} else if (engine.battle() != null) { // a battle recovers by itself (spec §8 Desyncs): no window, no choice
 				message = null;
 				resyncChosen = setup.isHost();

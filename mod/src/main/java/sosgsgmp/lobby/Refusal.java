@@ -7,7 +7,7 @@ public enum Refusal {
     STARTED("The game has already started."),
     NOT_IN_CAMPAIGN("You aren't a player of the campaign this lobby resumes."),
     ALREADY_JOINED("A PC with your player key is already in the lobby. If one PC's profile was copied from the other, delete"
-            + " sosgsgmp\\lobby.properties (an older version's: saves\\profile\\SOSGSGMP-lobby.properties) on one of them: it gets a new key."),
+            + " sosgsgmp\\lobby.properties (in older versions saves\\profile\\SOSGSGMP-lobby.properties) on one of them. That PC then gets a new key."),
     REMOVED("The host removed you from this campaign. You can join it again as a new player while its game is running."),
     TOO_SLOW("Your PC couldn't keep up with the game, so the host dropped it. You can come back to watch at the next resume."),
     WRONG_GAME("Your Songs of Syx isn't the host's build. Everyone needs the same build of the game."),
@@ -25,7 +25,7 @@ public enum Refusal {
     /** A running game: an eliminated player comes back only to watch, at a resume (spec §11 Elimination). */
     ELIMINATED("You were eliminated in this campaign. You can come back to watch when it is resumed."),
     /** A running game: no room for another entry in the campaign, the players who left included (owner, 2026-11-17). */
-    GAME_FULL("The game is full: the campaign has room for 16 players, those who left included."),
+    GAME_FULL("The game is full. The campaign has room for 16 players, including those who left."),
     /** Hot-join: the save every PC restarts from, or the one to pick on, failed again and again. */
     NOT_SAVED("You couldn't join: the host's game couldn't save the campaign on every PC. Try again later.");
 

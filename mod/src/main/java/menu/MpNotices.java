@@ -97,25 +97,25 @@ final class MpNotices {
 			case Notice.WAR -> a + " declared war on " + b + ".";
 			case Notice.PEACE -> a + " and " + b + " made peace.";
 			case Notice.VASSAL -> a + " became the vassal of " + b + ".";
-			case Notice.SIEGE -> "The capital of " + a + " is under siege.";
-			case Notice.ASSAULT -> a + " is assaulting the capital of " + b + ".";
+			case Notice.SIEGE -> a + "'s capital is under siege.";
+			case Notice.ASSAULT -> a + " is assaulting " + b + "'s capital.";
 			case Notice.BATTLE -> a + " and " + b + " are fighting a battle.";
 			case Notice.TARIFF -> n.second() == setup.factions().slotOf(setup.localPlayerId())
 					? a + " set a tariff of " + n.value() + "% on you." : null;
 			case Notice.SPEED_VOTE -> a + " voted for speed " + n.value() + "x.";
-			case Notice.ALLY_JOINED -> a + " joined the battle of " + b + ".";
-			case Notice.ALLY_OUT -> a + " stayed out of the battle of " + b + ".";
+			case Notice.ALLY_JOINED -> a + " joined " + b + "'s battle.";
+			case Notice.ALLY_OUT -> a + " stayed out of " + b + "'s battle.";
 			case Notice.ARMY_LEFT -> a + " retreated from the battle.";
 			case Notice.STANCE_PASSED -> n.first() == setup.factions().slotOf(setup.localPlayerId()) ? passedText(b, n) : null;
-			case Notice.RESTART -> n.value() == 1 ? "The vote restarts " + battle(n.second(), n.first()) + " from its start."
-					: battle(n.second(), n.first()) + " couldn't restart: it ended, or a player joined or left it, or a prompt was open.";
+			case Notice.RESTART -> n.value() == 1 ? "The vote restarts " + battle(n.second(), n.first()) + " from the beginning."
+					: battle(n.second(), n.first()) + " couldn't restart because it ended, a player joined or left it, or a prompt was open.";
 			case Notice.SALLY_EMPTY -> n.first() == setup.factions().slotOf(setup.localPlayerId())
-					? "Nobody sallies out: no soldiers stand in your capital or within 4 tiles of it." : null;
-			case Notice.STATIONED -> a + " stationed an army at the capital of " + b + ".";
-			case Notice.STATION_ENDED -> "An army of " + a + " is no longer stationed at the capital of " + b + stationEnd(n.value());
+					? "Nobody sallied out: you have no soldiers in your capital or within 4 tiles of it." : null;
+			case Notice.STATIONED -> a + " stationed an army at " + b + "'s capital.";
+			case Notice.STATION_ENDED -> "An army of " + a + " is no longer stationed at " + b + "'s capital" + stationEnd(n.value());
 			case Notice.STATION_SUPPLIED -> a + " supplied the army of " + b + " stationed at its capital.";
 			case Notice.STATION_GRANT -> n.value() == 1 ? a + " gave " + b + " command of its soldiers stationed in " + b
-					+ "'s city." : a + " took back the command of its soldiers stationed in " + b + "'s city.";
+					+ "'s city." : a + " took back command of its soldiers stationed in " + b + "'s city.";
 			default -> throw new IllegalArgumentException("SOSGSGMP: a notice of kind " + n.kind());
 		};
 	}

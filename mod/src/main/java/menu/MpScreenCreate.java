@@ -152,7 +152,7 @@ final class MpScreenCreate extends GUI.Shadower implements SC {
 	private CLICKABLE worldButton(CharSequence label, boolean living) {
 		CharSequence tip = living ? "The world is built around the host. Every other player then picks a spot on the real map, "
 				+ "with its kingdoms, borders and roads, and their city-state is carved there."
-				: "The world is built as in vanilla, around every player's capital, picked on the bare terrain.";
+				: "The world is built as in vanilla, around the capitals the players pick on the bare terrain.";
 		return new GUI.Button(UI.FONT().H2.getText(label)) {
 			@Override
 			protected void clickA() {

@@ -114,11 +114,11 @@ final class MpHotJoin {
 		}
 		saveDue = true;
 		if (setup.joinReturning()) { // no snapshot or pick: their city stands, frozen (SOS-195)
-			setup.say(name + " comes back. Every game saves and reloads for a moment.");
+			setup.say(name + " is coming back. Every game saves and reloads for a moment.");
 			phase = Phase.FOUNDING;
 			return;
 		}
-		setup.say(name + " joins the game. Once they have picked a spot, every game saves and reloads for a moment.");
+		setup.say(name + " is joining the game. Once they have picked a spot, every game saves and reloads for a moment.");
 		phase = Phase.SNAPSHOT;
 	}
 

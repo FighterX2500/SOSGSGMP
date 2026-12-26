@@ -1243,10 +1243,10 @@ def b11():
         r = run.wait(lambda: (lambda r: r if not r.startswith("refused") else None)(run.cmd("L", "sally")) or run.sleep(3), 120,
                      "L's sally accepted")
         run.check(r.startswith("sallying"), "L sallies out: %s" % r)
-        run.wait(lambda: any("Nobody sallies out" in e.get("text", "") and e.get("t", 0) >= t0
+        run.wait(lambda: any("Nobody sallied out" in e.get("text", "") and e.get("t", 0) >= t0
                              for e in run.events("L", "chatline")) or run.sleep(1), 60, "L's notice of a sally with nobody")
         run.check(True, "L hears that nobody sallies out")
-        run.check(not any("Nobody sallies out" in e.get("text", "") for w in ("H", "J") for e in run.events(w, "chatline")),
+        run.check(not any("Nobody sallied out" in e.get("text", "") for w in ("H", "J") for e in run.events(w, "chatline")),
                   "only L hears it")
         run.check("battle none" in state(run, "L") and "sally -1" in state(run, "L"), "no battle for L: %s" % state(run, "L"))
         for w in WHO:
@@ -2113,7 +2113,7 @@ def r_station(name, title):
             r = run.wait(lambda: (lambda r: r if r.startswith("army") or "still" not in r else None)(run.cmd("J", "station"))
                          or run.sleep(5), 120, "J's army standing still to station")
             run.check(r.startswith("army"), "J stations its army at H's capital: %s" % r)
-            run.wait(lambda: chat_has(run, "stationed an army at the capital of") or run.sleep(1), 60, "the chat's stationing line")
+            run.wait(lambda: chat_has(run, "stationed an army at ") or run.sleep(1), 60, "the chat's stationing line")
             line = same_stations(run, "after J stationed")
             run.check(line.count("[%d at %d army %d " % (SLOT["J"], SLOT["H"], j[0])) == 1,
                       "J's army %d is stationed at H's capital: %s" % (j[0], line))
@@ -2228,7 +2228,7 @@ def r_colleague(name, title):
             r = run.wait(lambda: (lambda r: r if r.startswith("proposed") else None)(run.cmd("L", "pact")) or run.sleep(3),
                          120, "L's pact proposal")
             # the host's autopilot accepts an incoming deal by itself and may get there before this command
-            run.wait(lambda: chat_since(run, "L", t_pact, "Host accepted your deal")
+            run.wait(lambda: chat_since(run, "L", t_pact, "Host accepted your offer")
                      or run.cmd("H", "accept").startswith("accepted 1") or run.sleep(2), 120, "H accepts L's pact")
             diplo = run.cmd("H", "diplo")
             say("relations:", diplo)
@@ -2398,7 +2398,7 @@ def s_always(name, title):
             run.cmd("J", "target %d" % SLOT["H"])
             r = run.cmd("J", "stationmarch")
             run.check(r.startswith("army"), "J's army takes the map's Station at H's capital: %s" % r)
-            run.wait(lambda: chat_has(run, "stationed an army at the capital of") or run.sleep(1), 120, "the chat's stationing line")
+            run.wait(lambda: chat_has(run, "stationed an army at ") or run.sleep(1), 120, "the chat's stationing line")
             line = same_stations(run, "after J stationed")
             before = stationed_men(line, SLOT["J"], SLOT["H"], j[0])
             run.check(before > 0 and "granted false" in line, "J's stationed army has %d men, H doesn't command it: %s" % (before, line))

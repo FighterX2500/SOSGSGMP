@@ -52,13 +52,13 @@ final class MpFactions implements MpFactionScreens {
 	private static final double PICK_CHECK_SECONDS = 0.5;
 	static final int SIDE_WIDTH = 420;
 	private static final int ROW_GAP = 2;
-	private static final String PICK_STATUS = "Pick your race, customize your faction and place your capital. Then press Ready; pressing it again lets you change them.";
+	private static final String PICK_STATUS = "Pick your race, customize your faction and place your capital. Then press Ready. Press it again to change your picks.";
 	private static final String READY_STATUS = "Press Ready when your city is where you want it.";
 	private static final CharSequence READY_INFO = "While you are ready your picks can't change. The host can initialize the world once every player is ready.";
-	private static final String INITIALIZE_STATUS = "Every player is ready. Initialize World builds the world and starts every player's game; the picks can't change after it.";
+	private static final String INITIALIZE_STATUS = "Every player is ready. Initialize World builds the world and starts every player's game. The picks can't change after that.";
 	/** A living world's players (SOS-187), the host too (SOS-214): no location on the terrain. */
 	private static final String SETTLE_LATER_STATUS = "Pick your race and customize your faction, then press Ready. Once the world is built, you pick where your city-state goes on its real map, with its kingdoms, borders and roads.";
-	private static final String BUILD_STATUS = "Every player is ready. Build World builds the world; then every player, you too, picks their spot on it.";
+	private static final String BUILD_STATUS = "Every player is ready. Press Build World to build the world. Then every player, including you, picks their spot on it.";
 
 	final WorldViewGenerator g;
 	final SetupSession setup;
@@ -464,9 +464,9 @@ final class MpFactions implements MpFactionScreens {
 		if (setup.closed())
 			status.add(setup.closedReason());
 		else if (f.initialized())
-			status.add(setup.isHost() ? "Sending the world to every player." : "The host built the world; getting it.");
+			status.add(setup.isHost() ? "Sending the world to every player." : "The host built the world. Getting a copy of it...");
 		else if (f.settling())
-			status.add(setup.isHost() ? "Sending the world to every player." : "The host built the world; getting it to settle on.");
+			status.add(setup.isHost() ? "Sending the world to every player." : "The host built the world. Getting a copy of it so you can settle...");
 		else if (!named)
 			status.add("Your faction needs a name.");
 		else if (mine != null && mine.refused() != null)

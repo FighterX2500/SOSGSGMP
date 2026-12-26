@@ -187,7 +187,7 @@ public final class PlayerTerms {
     /** Why the deal can't go ahead for a reason of its own, before the engine's checks; null when it can. */
     public String refusal() {
         if (atOnce() && hasGoodsOrMoney())
-            return (chosen == Term.WAR ? "Declare War" : "Cancel All Agreements") + " applies at once: it takes no money, goods or regions.";
+            return (chosen == Term.WAR ? "Declare War" : "Cancel All Agreements") + " applies at once, so it can't include money, goods or regions.";
         return null;
     }
 
