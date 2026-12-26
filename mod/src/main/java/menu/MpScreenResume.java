@@ -178,7 +178,7 @@ final class MpScreenResume extends GUI.Shadower implements SC {
 			note.add("No campaign saves on this PC yet: the host saves a campaign from the multiplayer panel while playing.");
 		else
 			note.add("You host as ").add(mp.prefs.name).add(", on port ").add(mp.prefs.port)
-					.add(" over IP (set both on Create Lobby). Every player of the campaign has to join before the game can start.");
+					.add(" over IP (set both on Create Lobby). You can wait for players who are missing, or start without them.");
 		if (!store.problems().isEmpty())
 			error.add(store.problems().size()).add(" campaign record(s) couldn't be read: ").add(store.problems().get(0));
 	}
