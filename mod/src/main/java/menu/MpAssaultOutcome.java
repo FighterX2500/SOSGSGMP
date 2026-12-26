@@ -59,10 +59,10 @@ final class MpAssaultOutcome extends MpWindow {
 	/** The defender's and every other player's notice of what the attacker took (SOS-92 D). */
 	static String termsText(CharSequence attacker, CharSequence defender, int kind, int percent, int credits, int moved, int killed, int freed) {
 		if (kind == AssaultTerms.ELIMINATE)
-			return attacker + " eliminated " + defender + ": " + percent + "% of its money (" + String.format(Locale.ENGLISH, "%,d", credits)
-					+ ") and goods. Its city is neutral now, and " + defender + " watches as a spectator." + peopleText(moved, killed, freed);
+			return attacker + " eliminated " + defender + " and took " + percent + "% of its money (" + String.format(Locale.ENGLISH, "%,d", credits)
+					+ ") and goods. Its city is now neutral, and " + defender + " watches as a spectator." + peopleText(moved, killed, freed);
 		return kind == AssaultTerms.SACK
-				? attacker + " sacked " + defender + "'s capital: " + percent + "% of its money (" + String.format(Locale.ENGLISH, "%,d", credits) + ") and goods, and made peace."
+				? attacker + " sacked " + defender + "'s capital, took " + percent + "% of its money (" + String.format(Locale.ENGLISH, "%,d", credits) + ") and goods, and made peace."
 						+ peopleText(moved, killed, freed)
 				: defender + " is now " + attacker + "'s vassal, with a tribute of " + percent + "%.";
 	}
@@ -80,10 +80,10 @@ final class MpAssaultOutcome extends MpWindow {
 					: "Your capital held against " + them + ". Their " + men + " men are lost.";
 		case Assault.TAKEN:
 			return attacker ? "Your army reached " + them + "'s throne."
-					: them + "'s army reached your throne. They choose what they take: a share of your money and goods and some of your people, or you as their vassal.";
+					: them + "'s army reached your throne. They now choose whether to take a share of your money and goods and some of your people or make you their vassal.";
 		default:
-			return attacker ? "After five days your army withdrew from " + them + "'s capital. The siege goes on, with a new wait."
-					: them + "'s army withdrew after five days. The siege goes on, with a new wait.";
+			return attacker ? "After five days your army withdrew from " + them + "'s capital. The siege goes on, and its wait starts over."
+					: them + "'s army withdrew after five days. The siege goes on, and its wait starts over.";
 		}
 	}
 

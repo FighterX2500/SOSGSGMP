@@ -105,7 +105,7 @@ public final class MpLoading {
 			long rejoin = v.rejoinAt(); // another viewer joins: the owner and this view's viewer load again (SOS-151)
 			if (rejoin >= 0 && step <= rejoin + LATE && isNew(Loading.Kind.VIEW_START, rejoin))
 				open(Loading.Kind.VIEW_START, rejoin, (joinsAt(v.owner, rejoin) ? "Another player joins " + name(v.owner)
-						+ (battle(v) ? "'s battle." : "'s city.") : "The battle restarts from its start.") + WAIT); // or a vote restarts it (SOS-231)
+						+ (battle(v) ? "'s battle." : "'s city.") : "The battle restarts from the beginning.") + WAIT); // or a vote restarts it
 			long thaw = v.thaw();
 			if (thaw >= 0 && step <= thaw + LATE && isNew(Loading.Kind.VIEW_END, thaw))
 				open(Loading.Kind.VIEW_END, thaw, name(v.viewer) + " is returning from " + name(v.owner)

@@ -316,7 +316,7 @@ final class MpViews {
 		boolean restart = joined.isEmpty(); // no view froze there: a restart the players voted for
 		log.line("viewrejoin: " + name(v.owner) + "'s city again, " + city.length + " bytes, loading at step " + engine.step() + " as "
 				+ (restart ? "the battle restarts" : joined + " joined"));
-		message(restart ? "The battle restarts from its start. It reloads for a few seconds."
+		message(restart ? "The battle restarts from the beginning. It reloads for a few seconds."
 				: joined + " joined " + subject(v) + ". It reloads for a few seconds.");
 	}
 
@@ -477,7 +477,7 @@ final class MpViews {
 			holdSince = now;
 		if (now - holdSince >= HOLD_NOTICE_NANOS && !shown(hostHold)) {
 			hostHold = new MpViewNotice("The host is " + (engine.step() == v.freeze ? "opening" : "reloading") + " a view of "
-					+ subject(v) + ". The game waits until it is open, a few seconds.", false);
+					+ subject(v) + ". The game waits a few seconds until it is open.", false);
 			hostHold.open();
 		}
 	}
@@ -602,12 +602,12 @@ final class MpViews {
 	/** Why the view ended, for the viewer: the spec's messages, with the owner's name. */
 	private String ended(View v) {
 		if (v.battle())
-			return v.reason() == null ? "The watch of " + subject(v) + " ended." : v.reason();
+			return v.reason() == null ? "You are no longer watching " + subject(v) + "." : v.reason();
 		String name = name(v.owner);
 		return switch (v.why()) {
 			case View.NOT_CAUGHT_UP -> "Your PC couldn't catch up with " + name + "'s city.";
 			case View.FELL_BEHIND -> "Your PC fell behind " + name + "'s city for too long.";
-			case View.DESYNC -> "The view lost step with " + name + "'s city.";
+			case View.DESYNC -> "The view went out of sync with " + name + "'s city.";
 			default -> "The view of " + name + "'s city ended: " + v.reason();
 		};
 	}

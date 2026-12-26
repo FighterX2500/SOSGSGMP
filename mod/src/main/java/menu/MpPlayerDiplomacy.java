@@ -58,13 +58,13 @@ final class MpPlayerDiplomacy extends GuiSection {
 	private static final String TITLE = "What do you wish to offer?";
 	private static final String YOU_GET = "You get";
 	private static final String TAKE_OUT = "Click to take it out of the deal.";
-	private static final String THEIR_MONEY = "Their treasury is on their PC: whether they have the money is checked when the deal applies.";
+	private static final String THEIR_MONEY = "Their treasury is on their PC, so the game checks whether they have the money when the deal applies.";
 	/** The deal list's rows, as vanilla's: their height, and the most there can be. */
 	private static final int ROW_H = 32;
 	private static final int ENTRIES = 256;
 	private static final int E_HEADER = 0, E_TERM = 1, E_CREDITS = 2, E_GOOD = 3, E_REGION = 4;
-	private static final String TARIFF_D = "Your tariff on what this player sells you. It's cut from what they get and paid into your treasury. From 0% to 80%; 20% until you set it. It applies at once.";
-	private static final String WAITING = "Your proposal waits for their answer; it expires unanswered after 30 days.";
+	private static final String TARIFF_D = "Your tariff on what this player sells you. It's cut from what they get and paid into your treasury. You can set it from 0% to 80%; it starts at 20%. A change applies at once.";
+	private static final String WAITING = "Your proposal is waiting for their answer. Without one, it expires after 30 days.";
 
 	private final Faction f;
 	private final int slot;
@@ -154,7 +154,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 			@Override
 			public void hoverInfoGet(GUI_BOX text) {
 				GBox b = (GBox) text;
-				b.text("Applies at once: " + f.name + " doesn't answer it.");
+				b.text("It applies at once. " + f.name + " doesn't have to agree.");
 				if (dealWhy != null)
 					b.error(dealWhy);
 			}
@@ -177,7 +177,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 			@Override
 			public void hoverInfoGet(GUI_BOX text) {
 				GBox b = (GBox) text;
-				b.text("Applies at once: " + f.name + " doesn't answer it. When your armies meet, both of you fight the battle in real time.");
+				b.text("It applies at once. " + f.name + " doesn't have to agree. When your armies meet, both of you fight the battle in real time.");
 				if (dealWhy != null)
 					b.error(dealWhy);
 			}
@@ -287,7 +287,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 				: t.treaty == DealBook.NO_TREATY ? "" : ": " + MpDeals.treatyName(t.treaty);
 		return f.name + " proposes" + treaty + ". "
 				+ f.name + " gives " + MpDeals.gives(t.fromCredits, t.fromGoods()) + regionsText(t.fromRegions()) + "; you give "
-				+ MpDeals.gives(t.toCredits, t.toGoods()) + regionsText(t.toRegions()) + ". It expires unanswered after 30 days.";
+				+ MpDeals.gives(t.toCredits, t.toGoods()) + regionsText(t.toRegions()) + ". Without an answer, it expires after 30 days.";
 	}
 
 	private static String regionsText(int[] regions) {
@@ -493,7 +493,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 		end.addRightC(16, new GStat() {
 			@Override
 			public void update(GText text) {
-				text.add("Theirs on you: ").add(PlayerDeals.tariff(slot, PlayerDeals.own())).add('%');
+				text.add("Their tariff on you: ").add(PlayerDeals.tariff(slot, PlayerDeals.own())).add('%');
 			}
 		});
 		pop.addDown(8, end);
@@ -521,7 +521,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 				b.title("Set Tariff");
 				b.text(TARIFF_D);
 				b.NL(4);
-				b.textLL("Theirs on you");
+				b.textLL("Their tariff on you");
 				b.tab(6);
 				b.add(b.text().add(PlayerDeals.tariff(slot, PlayerDeals.own())).add('%'));
 				if (tariffWhy != null)
@@ -648,7 +648,7 @@ final class MpPlayerDiplomacy extends GuiSection {
 			public void hoverInfoGet(GUI_BOX text) {
 				GBox g = (GBox) text;
 				g.title("Tribute");
-				g.text("What the vassal pays its overlord each year, in percent of its worth. Choose Protector or Vassal first.");
+				g.text("What the vassal pays its overlord each year, as a percentage of its worth. Choose Protector or Vassal first.");
 			}
 		};
 		b.icon(UI.icons().s.money);

@@ -26,7 +26,7 @@ final class MpStationDefend extends MpWindow {
 		this.flow = flow;
 		this.host = host;
 		String text = hostName + "'s city is being invaded and you have troops stationed there. Watch the city to command"
-				+ " them, or decline and " + hostName + " commands them. With no answer in 30 seconds, " + hostName
+				+ " them. If you decline, or don't answer within 30 seconds, " + hostName
 				+ " commands them.";
 		inner.add(new RENDEROBJ.RenderImp(WIDTH, UI.FONT().M.getHeight(text, WIDTH)) {
 			@Override

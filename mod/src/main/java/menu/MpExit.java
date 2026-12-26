@@ -145,17 +145,17 @@ final class MpExit implements MpEscapeMenu.Actions {
 	@Override
 	public CharSequence freezeRefusal() {
 		if (setup.isHost())
-			return "The host can't leave frozen: Quit saves the campaign and ends the session.";
+			return "The host can't use Leave and freeze. Quit saves the campaign and ends the session.";
 		if (!setup.playing() || setup.closed() || outcome != null)
 			return "The game isn't running.";
 		if (freezeAsked || quitting || saves.saving())
 			return "A campaign save is under way.";
 		if (engine.anyBattle())
-			return "No leaving frozen during a battle.";
+			return "You can't leave and freeze during a battle.";
 		if (engine.assault() != null)
-			return "No leaving frozen during an assault.";
+			return "You can't leave and freeze during an assault.";
 		if (engine.assaultTaken() != null)
-			return "No leaving frozen while an attacker chooses what to take.";
+			return "You can't leave and freeze while an attacker chooses what to take.";
 		return null;
 	}
 
@@ -163,8 +163,8 @@ final class MpExit implements MpEscapeMenu.Actions {
 	public void leaveFrozen() {
 		if (freezeRefusal() != null)
 			return;
-		confirm("Leave and freeze? Every player saves the campaign, then you leave. Your capital waits, frozen, until you come"
-				+ " back; your other regions become free land, your vassals go free and your wars end.", this::freezeConfirmed);
+		confirm("Leave and freeze? Every player saves the campaign, then you leave. Your capital stays frozen until you come"
+				+ " back. Your other regions become free land, your vassals go free and your wars end.", this::freezeConfirmed);
 	}
 
 	/** The player confirmed Leave and freeze: the host is asked. Test tooling calls it too. */
@@ -260,8 +260,8 @@ final class MpExit implements MpEscapeMenu.Actions {
 		};
 		GButt.ButtPanel cancel = new GButt.ButtPanel("Cancel");
 		// vanilla's prompt shows about five lines: the campaign is saved either way
-		MpPrompt.show("Quit the game? The campaign is saved first.\nLeave and freeze: the others play on; your capital waits,"
-				+ " frozen, for you.\nEnd for everyone: the session ends for all.", freeze, end, cancel);
+		MpPrompt.show("Quit the game? The campaign is saved first.\nLeave and freeze: the others play on, and your capital stays"
+				+ " frozen until you come back.\nEnd for everyone: the session ends for every player.", freeze, end, cancel);
 	}
 
 	/** The player confirmed: the host's save is ordered as soon as one can start, or asked of the host. Test tooling calls it too. */

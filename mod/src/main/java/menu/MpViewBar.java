@@ -25,7 +25,7 @@ import view.main.VIEW;
  */
 final class MpViewBar extends Interrupter {
 
-	private static final String WATCHING = "Only watching: orders are dropped.";
+	private static final String WATCHING = "You are only watching: your orders do nothing.";
 	private static final String CLOSING = "Closing the view; your city loads back...";
 	/** "Only watching", or an attacker's or an ally's line instead. */
 	private final String line;

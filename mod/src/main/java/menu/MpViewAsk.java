@@ -20,8 +20,8 @@ final class MpViewAsk extends MpWindow {
 	MpViewAsk(MpViews views, int viewer, String name) {
 		super("View request");
 		this.viewer = viewer;
-		String text = name + " asks to view your city. They would see it live until they close the view; nothing in it"
-				+ " can be changed. No answer in 30 seconds refuses.";
+		String text = name + " wants to view your city. They will see it live until they close the view, and they can't"
+				+ " change anything in it. If you don't answer within 30 seconds, the request is refused.";
 		inner.add(new RENDEROBJ.RenderImp(WIDTH, UI.FONT().M.getHeight(text, WIDTH)) { // as high as the text wraps: 3 lines left the buttons over it (G82A)
 			@Override
 			public void render(SPRITE_RENDERER r, float ds) {

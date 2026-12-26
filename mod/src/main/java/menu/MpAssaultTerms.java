@@ -54,9 +54,9 @@ final class MpAssaultTerms extends MpWindow {
 		inCity = PlayerSieges.peopleInCity(defender);
 		people = new int[inCity.length * AssaultTerms.FATES];
 		limit = AssaultTerms.peopleLimit(inCity);
-		inner.add(text("Your army reached " + FACTIONS.getByIndex(defender).name + "'s throne. Take a share of their money and"
-				+ " goods, carried home by caravan, remove some of their people, and make peace; or make them your vassal."
-				+ " Without a choice in two minutes, " + AssaultTerms.DEFAULT_PERCENT
+		inner.add(text("Your army reached " + FACTIONS.getByIndex(defender).name + "'s throne. You can make peace and take a share of their money and"
+				+ " goods, carried home by caravan, and remove some of their people. Or you can make them your vassal."
+				+ " If you don't choose within two minutes, " + AssaultTerms.DEFAULT_PERCENT
 				+ "% of the money and goods is taken and no one is removed."), 0, 0);
 		inner.add(new GSliderInt(sack, 260, true, false), 0, inner.body().y2() + 12);
 		inner.addRightC(8, percent(sack));
@@ -68,7 +68,7 @@ final class MpAssaultTerms extends MpWindow {
 		inner.addRightC(8, percent(tribute));
 		inner.addRightC(8, choose("Vassal", AssaultTerms.VASSALAGE, tribute));
 		inner.add(text("Eliminate takes " + AssaultTerms.ELIMINATE_SHARE + "% of their money, goods and people. Their city becomes"
-				+ " neutral and they can only watch from then on. Anyone you gave no fate is freed."), 0, inner.body().y2() + 12);
+				+ " neutral and they can only watch from then on. Anyone whose fate you didn't choose is freed."), 0, inner.body().y2() + 12);
 		inner.add(choose("Eliminate", AssaultTerms.ELIMINATE, eliminate), 0, inner.body().y2() + 8);
 	}
 
@@ -89,7 +89,7 @@ final class MpAssaultTerms extends MpWindow {
 
 	/** One row per race in the city, with a slider per fate under the fates' names. */
 	private void addPeople() {
-		inner.add(text("People, up to " + limit + ". The moved arrive as prisoners. Moving lowers your mercy, killing lowers it"
+		inner.add(text("Choose up to " + limit + " people. Those you move arrive as prisoners. Moving lowers your mercy, killing lowers it"
 				+ " twice as much, and freeing raises it."), 0, inner.body().y2() + 12);
 		int y = inner.body().y2() + 8;
 		for (int f = 0; f < FATES.length; f++)

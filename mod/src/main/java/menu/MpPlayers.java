@@ -248,7 +248,7 @@ public final class MpPlayers {
 		} else if (DepotPrice.highestAsked(cap, p.toll) > 0) {
 			row(b, "Your export price to sell, at most", DepotPrice.highestAsked(cap, p.toll));
 		} else {
-			b.textLL("No export price sells to them: the toll alone reaches their highest import price.");
+			b.textLL("You can't sell to them at any price: the toll alone reaches their highest import price.");
 			b.NL();
 		}
 		if (!DepotPrice.buys(p.paid(), cap)) {

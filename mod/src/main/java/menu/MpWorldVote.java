@@ -19,7 +19,7 @@ import view.main.VIEW;
 public final class MpWorldVote {
 
 	private static final String HOVER = "Ask every player to go back to the map step for a new world. More than half must say"
-			+ " Yes within 30 seconds; a tie keeps this world. Races and factions stay; every location and Ready are cleared.";
+			+ " Yes within 30 seconds; a tie keeps this world. Races and factions stay, but every location and Ready are cleared.";
 
 	private final SetupSession setup;
 	/** The window asking this PC's player, while their answer is due; null otherwise. */
@@ -74,7 +74,7 @@ public final class MpWorldVote {
 				if (v.callerId() != setup.localPlayerId()) {
 					closeAsk();
 					ask = new MpRestartAsk("A new world?", v.vote(), name(v.callerId()) + " proposes a new world. Everyone goes back"
-							+ " to the map step, where the host generates a new one; races and factions stay, every location and"
+							+ " to the map step, where the host generates a new one. Races and factions stay, but every location and"
 							+ " Ready are cleared. Go back?", this::answer);
 					ask.open();
 				}

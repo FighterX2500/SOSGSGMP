@@ -90,9 +90,9 @@ public final class MpSettle implements CORE_STATE.Constructor {
 		/** The status box's least height, in lines; it grows to the host's longest text, so the buttons under it fit. */
 		private static final int STATUS_LINES = 9;
 		private static final CharSequence TITLE = "Place your city-state";
-		private static final String PLACE = "Click where your city-state goes: 6 tiles or more from every town and every"
-				+ " other player. Hovering a spot shows its land, climate and road links; the tooltip says why a spot can't be"
-				+ " used. A region of a large kingdom breaks away as a new neutral state; unowned land becomes one.";
+		private static final String PLACE = "Click where your city-state goes, at least 6 tiles from every town and every"
+				+ " other player. Hover a spot to see its land, climate and road links, or why it can't be"
+				+ " used. A region of a large kingdom breaks away as a new neutral state. Unowned land becomes a new neutral state too.";
 		private static final String STAND_IN = " Your town on this map is a stand-in: it becomes a neutral state when the"
 				+ " world is initialized.";
 
@@ -379,7 +379,7 @@ public final class MpSettle implements CORE_STATE.Constructor {
 			if (setup.closed())
 				status.add(setup.closedReason());
 			else if (f.initialized())
-				status.add(setup.isHost() ? "Carving every city-state in and sending the world to every player." : "The host is carving every city-state in; getting the world.");
+				status.add(setup.isHost() ? "Carving every city-state into the world and sending it to every player." : "The host is carving every city-state into the world. Waiting to get a copy...");
 			else if (mine != null && mine.refused() != null)
 				status.add("Your spot was refused: ").add(mine.refused()).add(". Pick another.");
 			else if (mine == null || !mine.pick().hasLocation())

@@ -60,7 +60,7 @@ class GameFilesTest {
         assertEquals(1, game.size());
         assertTrue(game.get(0).startsWith("The game's own files differ"), game.get(0));
         GameFiles reordered = new GameFiles(9, List.of(ENGINE, RR, MOD));
-        assertEquals(List.of("The mods are in another order than the host's: SOSDET, SOS GSG MP, Region rework."),
+        assertEquals(List.of("Your mods are in a different order from the host's. The host's order is: SOSDET, SOS GSG MP, Region rework."),
                 HOST.differences(reordered));
         assertNotEquals(HOST.checksum(), reordered.checksum());
     }

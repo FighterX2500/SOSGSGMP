@@ -193,7 +193,7 @@ final class MpSaves {
 		if (engine.assaultTaken() != null)
 			return "No saves while an attacker chooses what to take.";
 		if (engine.desyncHold() != null)
-			return engine.desyncHold().edit() ? "No saves while a city-state comes off the map."
+			return engine.desyncHold().edit() ? "No saves while a city-state is being removed from the map."
 					: "No saves while the worlds differ.";
 		return null;
 	}
@@ -460,7 +460,7 @@ final class MpSaves {
 			return "Saving the campaign (save " + order.number() + ")...";
 		if (waiting == null)
 			return status;
-		return waitsForUnpause() ? "The campaign saves once the game is unpaused." : "The campaign saves once no player is viewing a city.";
+		return waitsForUnpause() ? "The campaign will be saved once the game is unpaused." : "The campaign will be saved once no player is viewing a city.";
 	}
 
 	/** Counts changes to {@link #status()}, so the panel redraws only when it moves. */

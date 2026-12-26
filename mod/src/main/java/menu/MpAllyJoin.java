@@ -18,7 +18,7 @@ final class MpAllyJoin extends MpWindow {
 		super("Join the battle?");
 		int fighter = engine.allyFighter();
 		String text = (fighter >= 0 ? engine.factionName(fighter) + "'s" : "An ally's") // who fights, with several allies (SOS-161)
-				+ " battle is starting within reach of your army. Join it, or stay out. With no answer in 30 seconds your army stays out.";
+				+ " battle is starting within reach of your army. If you don't answer within 30 seconds, your army stays out.";
 		inner.add(new RENDEROBJ.RenderImp(WIDTH, UI.FONT().M.getHeight(text, WIDTH)) {
 			@Override
 			public void render(SPRITE_RENDERER r, float ds) {

@@ -87,10 +87,10 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 	private final GText startQuestion = new GText(UI.FONT().H2, 128);
 	private final GText startInfo = new GText(UI.FONT().M, 512);
 	private static final int START_INFO_WIDTH = 900;
-	private static final String FREEZE_INFO = "Freeze them: their cities wait as this save has them, and they can come back"
+	private static final String FREEZE_INFO = "Freeze them: their cities wait as they are in this save, and they can come back"
 			+ " into the running game. Remove them: their regions become free and their armies disband.";
 	private static final String OLD_SAVE_INFO = "This save is from an older version of the mod, so they can't be frozen."
-			+ " Remove them: their regions become free and their armies disband.";
+			+ " If you remove them, their regions become free and their armies disband.";
 
 	MpScreenLobby(MpMenu mp) {
 		this.mp = mp;
@@ -363,7 +363,7 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 			return;
 		}
 		resumeProblem = (back.save() == 0 ? "This PC has no save of the campaign to come back with."
-				: "Your city froze in save " + back.save() + " of the campaign, and this PC has neither it nor an older one.")
+				: "Your city was frozen in save " + back.save() + " of the campaign, and this PC has neither that save nor an older one.")
 				+ " Join from the PC you played on.";
 		session.leave();
 	}
@@ -491,18 +491,18 @@ final class MpScreenLobby extends GUI.Shadower implements SC {
 		switch (session.state()) {
 			case CONNECTING -> status.add("Connecting to the host...");
 			case OPEN -> status.add(session.running() && session.returning()
-					? "The game is under way. The host is asked whether you can come back to your city."
+					? "The game is under way. Asking the host whether you can come back to your city."
 					: session.running()
-					? "The game is under way. The host is asked whether you can join it with a city-state of your own."
+					? "The game is under way. Asking the host whether you can join it with a city-state of your own."
 					: !session.isHost() ? "Waiting for the host to start."
 					: !session.missing().isEmpty()
 							? "Still missing: " + names(session.missing()) + (resumed != null && resumed.lastReports()
-									? ". Wait for them, or start without them: you choose then whether they are frozen or removed."
-									: ". Wait for them, or start now: they are removed from the campaign, and can join its game again only as a new player.")
+									? ". Wait for them, or start without them and choose whether to freeze or remove them."
+									: ". Wait for them, or start now. Starting now removes them from the campaign, and they can join its game again only as new players.")
 							: session.canStart() ? "Start the lobby when everyone is in." : "Waiting for players. Start needs 2 or more.");
 			case STARTED -> status.add(session.running() && session.returning()
-					? "The host lets you back in. Every game saves and reloads with your city in it..."
-					: session.running() ? "The host lets you in. Getting a copy of the world to pick your spot on..."
+					? "The host let you back in. Every game saves and reloads with your city in it..."
+					: session.running() ? "The host let you in. Getting a copy of the world so you can pick your spot..."
 					: resumed != null ? "The lobby has started. Loading your save of the campaign..."
 					: "The lobby has started. Building the game for the map...");
 			case CLOSED -> status.add(resumeProblem != null ? resumeProblem : session.closedReason());

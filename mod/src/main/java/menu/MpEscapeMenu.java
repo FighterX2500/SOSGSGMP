@@ -56,7 +56,7 @@ public final class MpEscapeMenu {
 
 	private static final int REASON_WIDTH = 520;
 	/** Under Leave and freeze while it can run (owner, 2026-11-12; SOS-203). */
-	private static final CharSequence FREEZE_INFO = "Quit now and keep your city: it waits, frozen, and you continue later.";
+	private static final CharSequence FREEZE_INFO = "Quit now and keep your city. It stays frozen, and you continue later.";
 
 	private MpEscapeMenu() {
 	}

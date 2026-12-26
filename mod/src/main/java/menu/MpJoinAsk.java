@@ -16,10 +16,10 @@ final class MpJoinAsk extends MpWindow {
 
 	MpJoinAsk(MpHotJoin hotJoin, String name, boolean returning) {
 		super(returning ? "Coming back" : "Join request");
-		String text = returning ? name + " wants to come back. Their city goes on where it stopped; every game saves and"
+		String text = returning ? name + " wants to come back. Their city goes on where it stopped, and every game saves and"
 				+ " reloads for a moment."
 				: name + " asks to join the game with a city-state of their own. They pick a spot on a copy of the"
-				+ " world while everyone plays on; then every game saves and reloads for a moment.";
+				+ " world while everyone plays on. Then every game saves and reloads for a moment.";
 		inner.add(new RENDEROBJ.RenderImp(WIDTH, UI.FONT().M.getHeight(text, WIDTH)) {
 			@Override
 			public void render(SPRITE_RENDERER r, float ds) {

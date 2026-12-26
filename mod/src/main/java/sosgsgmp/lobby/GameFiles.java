@@ -128,7 +128,7 @@ public record GameFiles(long game, List<Mod> mods) {
             if (named(joiner.mods, m.name) == null)
                 out.add(m.label() + ": the host has it enabled, you don't.");
         if (out.isEmpty() && !mods.equals(joiner.mods))
-            out.add("The mods are in another order than the host's: " + String.join(", ", names(mods)) + ".");
+            out.add("Your mods are in a different order from the host's. The host's order is: " + String.join(", ", names(mods)) + ".");
         if (out.size() > MAX_LINES) {
             int more = out.size() - MAX_LINES;
             out = new ArrayList<>(out.subList(0, MAX_LINES));

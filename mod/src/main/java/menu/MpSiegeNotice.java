@@ -20,8 +20,8 @@ final class MpSiegeNotice extends MpWindow {
 
 	MpSiegeNotice(int assaultInDays) {
 		super("Your capital is besieged");
-		String text = "Your capital is besieged. You can sally out against the besiegers at any time before the assault: "
-				+ "Sally out here, on your capital's region panel, or in the multiplayer panel. The assault can start in " + assaultInDays
+		String text = "You can sally out against the besiegers at any time before the assault: "
+				+ "here, on your capital's region panel, or in the multiplayer panel. The assault can start in " + assaultInDays
 				+ (assaultInDays == 1 ? " day." : " days.");
 		inner.add(new RENDEROBJ.RenderImp(WIDTH, UI.FONT().M.getHeight(text, WIDTH)) {
 			@Override
@@ -51,7 +51,7 @@ final class MpSiegeNotice extends MpWindow {
 			@Override
 			public void hoverInfoGet(GUI_BOX text) {
 				GBox b = (GBox) text;
-				b.text("Fight the besiegers now: the siege asks you, as at its start.");
+				b.text("Fight the besiegers now. The siege asks you again, as it did when it began.");
 				String why = PlayerSieges.sallyRefusal();
 				if (why != null)
 					b.error(why);

@@ -90,9 +90,9 @@ public final class MpJoinSettle implements CORE_STATE.Constructor {
 		private static final int STATUS_LINES = 6;
 		private static final String NO_NAME = "Your faction needs a name: Customize Faction. ";
 		private static final CharSequence TITLE = "Place your city-state";
-		private static final String PLACE = "Pick your race and customize your faction, then pick where your city-state goes:"
-				+ " 6 tiles or more from every town and every player's capital. Ready sends it to the host. Everyone plays on"
-				+ " meanwhile.";
+		private static final String PLACE = "Pick your race and customize your faction, then pick where your city-state goes,"
+				+ " at least 6 tiles from every town and every player's capital. Press Ready to send it to the host. Everyone else"
+				+ " keeps playing meanwhile.";
 
 		private final SetupSession setup;
 		private final WorldSetupAdapter game;
@@ -185,7 +185,7 @@ public final class MpJoinSettle implements CORE_STATE.Constructor {
 			Player p = FACTIONS.player();
 			ownRow.clear().add(p.name.length() == 0 ? "Your faction" : p.name).add(" (you): ").add(p.race().info.name);
 			if (taken || restarted != null)
-				ownRow.add(", taken by the host");
+				ownRow.add(", accepted by the host");
 			else if (sent)
 				ownRow.add(", sent to the host");
 			else if (ownX != FactionPick.NONE)
@@ -270,10 +270,10 @@ public final class MpJoinSettle implements CORE_STATE.Constructor {
 			if (setup.closed())
 				status.add(setup.closedReason());
 			else if (restarted != null)
-				status.add("The host took your spot. Every game saved and is restarting with your city-state in the world;"
-						+ " getting the host's save.");
+				status.add("The host accepted your spot. Every game saved and is restarting with your city-state in the world."
+						+ " Getting the host's save...");
 			else if (taken)
-				status.add("The host took your spot. Every game saves now, then all of them reload with your city-state.");
+				status.add("The host accepted your spot. Every game saves now, then all of them reload with your city-state.");
 			else if (sent)
 				status.add("Waiting for the host to check your spot on the live world.");
 			else if (!answer.isEmpty())
@@ -349,7 +349,7 @@ public final class MpJoinSettle implements CORE_STATE.Constructor {
 
 			@Override
 			protected CharSequence locked() {
-				return Join.this.locked() ? "Your spot went to the host." : null;
+				return Join.this.locked() ? "Your spot was sent to the host." : null;
 			}
 
 			@Override

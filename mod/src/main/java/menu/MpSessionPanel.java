@@ -306,7 +306,7 @@ final class MpSessionPanel extends Interrupter implements MpPanelButton.Panel {
 		else if (loading > 0)
 			status.add("Waiting for ").add(loading).add(loading == 1 ? " player" : " players").add(" to load the world.");
 		else if (!landed)
-			status.add("Every player has the same world. Open your city and place your landing party; the game starts when every player has.");
+			status.add("Every player has the same world. Open your city and place your landing party. The game starts when every player has placed theirs.");
 		else
 			status.add("Waiting for every player's landing party.");
 	}
